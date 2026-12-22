@@ -40,7 +40,8 @@ const st = (screen, name, clicks = [], patch) => ({
 
 const QUESTION_TYPES = ["num", "multi", "graph", "steps", "table", "match", "geo", "open"];
 // Every screen the prototype has; the run fails if this list and the prototype's differ.
-const SCREENS = `class-work class-students class-cards class-goals year-end panel make-board make-question make-form
+const SCREENS =
+  `class-work class-students class-people class-cards class-goals year-end read-only panel make-board make-question make-form
   make-settings make-give review class-live live-board live-question goal report report-page join join-scan join-code
   join-class student-home student-work student-one student-test student-paused student-returned student-offline license
   demo approval approval-doc my-boards`.split(/\s+/);
@@ -60,7 +61,10 @@ const STATES = [
   st("class-students", "add from CSV", [act("add"), act("set", "addWay|csv")]),
   st("class-students", "added from CSV", [act("add"), act("set", "addWay|csv"), act("csv-file")]),
   st("class-students", "supports", [act("profile", 0)]),
-  st("class-students", "remove", [act("profile", 0), act("remove-student", 0)]),
+  st("class-students", "row menu", [act("row-menu", 0)]),
+  st("class-students", "remove", [act("row-menu", 0), act("remove-student", 0)]),
+  st("class-people", "case manager", [act("person", 2)]),
+  st("class-people", "add a person", [act("add-person")]),
   st("class-cards", "cards", [act("show-cards")]),
   st("class-cards", "codes", [act("show-codes")]),
   st("class-cards", "class code", [act("show-class-code")]),
@@ -71,18 +75,33 @@ const STATES = [
   st("live-board", "with a mark", [act("live-pen")]),
   st("live-board", "shown without a name", [act("show-anon")]),
   st("live-question", "answers", [act("send-q")]),
-  st("panel", "closed", [act("panel")]),
-  st("panel", "paused", [".panel " + act("pause")]),
-  st("make-board", "add menu", [act("add-menu")]),
-  st("make-board", "share a copy", [act("share"), act("copy-link")]),
-  ...QUESTION_TYPES.map((t) => st("make-board", `new ${t} question`, [act("add-menu"), act("add-q", t)])),
-  st("make-board", "multiple choice settings, answers kept back", [act("q-settings", 1), act("set", "check|hand")]),
+  st("panel", "closed", [".float " + act("float", "class")]),
+  st("panel", "board panel", [], { float: "board" }),
+  st("panel", "paused", [".float " + act("pause")]),
+  st("panel", "command", [], { dialog: "cmd" }),
+  st("make-board", "add menu", [], { dialog: "add-menu" }),
+  st("make-board", "menu", [], { dialog: "menu" }),
+  st("make-board", "tools menu", [], { dialog: "tools-menu" }),
+  st("make-board", "view menu", [], { dialog: "view-menu" }),
+  st("make-board", "question selected", [], { pick: "q0" }),
+  st("make-board", "actions menu", [], { pick: "q1", dialog: "actions" }),
+  st("make-board", "share a copy", [], { dialog: "share" }),
+  ...QUESTION_TYPES.map((t) => st("make-board", `new ${t} question`, [], { dialog: "add-menu", add: t })),
+  st("make-board", "multiple choice settings, answers kept back", [act("set", "check|hand")], {
+    dialog: "question",
+    q: 1,
+  }),
   st("make-board", "every question", [], { allQuestions: true }),
+  st("make-board", "other things added", [], { dialog: "add-menu", thing: "graph" }),
   st("make-form", "every question", [], { allQuestions: true }),
   st("make-settings", "a test", [`[data-toggle="set.test"]`]),
   st("make-give", "some students", [act("set", "give.who|some")]),
-  st("review", "every mark", [act("my-pen"), act("sticker", 0), act("sticker", 1), act("sticker", 2)]),
-  st("review", "first change", [act("replay-all")]),
+  st("make-give", "fewer questions", [act("fewer")]),
+  st("make-give", "another student", [act("fewer"), act("fewer-add")]),
+  st("review", "stickers", [], { pick: null, stickers: [0, 1, 2] }),
+  st("review", "first step", [], { replay: 0 }),
+  st("review", "done work", [], { openReview: [0, 2] }),
+  st("review", "nothing handed in", [], { openReview: [8, 0] }),
   st("report", "own dates", [act("set", "rep.range|custom")]),
   st("report-page", "as IEP, everything", [], { rep: { range: "year", iep: true }, everything: true }),
   st("report-page", "text to paste", [act("out", "text")]),
@@ -91,14 +110,14 @@ const STATES = [
   st("join", "shared computer", [`[data-toggle="join.shared"]`]),
   st("join-scan", "joined", [act("joined")]),
   st("join-class", "waiting", [act("ask-join")]),
-  st("student-work", "checked and stuck", [act("check", 0), act("check", 1), act("stuck")]),
-  st("student-work", "calculator", [act("calc")]),
-  st("student-work", "hint", [act("hint")]),
-  st("student-work", "hand in", [act("hand-in")]),
-  st("student-work", "answered", [act("point", "q2"), act("draw", "q7"), act("dictate", "q7")]),
+  st("student-work", "checked and stuck", [], { answered: true, stuck: true }),
+  st("student-work", "menu", [], { dialog: "menu" }),
+  st("student-work", "calculator", [], { dialog: "calc" }),
+  st("student-work", "hint", [], { dialog: "hint" }),
+  st("student-work", "hand in", [], { dialog: "hand-in" }),
   ...QUESTION_TYPES.map((t, i) => st("student-one", `question ${t}`, [], { at: i })),
-  st("student-test", "time hidden", [act("time")]),
-  st("student-offline", "back online", [act("online")]),
+  st("student-test", "time hidden", [], { hideTime: true }),
+  st("student-offline", "back online", [], { online: true }),
   st("license", "buying", [act("buy", "card")]),
   st("license", "school", [act("buy", "school")]),
   st("approval", "not ticked", [act("confirm-approval")]),
@@ -110,7 +129,7 @@ async function openPage(browser, [width, height]) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const fragment = readFileSync(PROTOTYPE, "utf8");
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
   await page.route("**/*", (route) => {
     const url = route.request().url();
     if (url.startsWith(HOME))
@@ -161,28 +180,57 @@ async function enter(page, state, look = {}) {
       const fresh = JSON.parse(window.pristine);
       for (const key of Object.keys(proto.state)) if (!(key in fresh)) delete proto.state[key];
       Object.assign(proto.state, fresh);
+      proto.reset();
       proto.look({ theme: "light", text: 100, size: "compact", ...look });
       // Leaving first makes the screen start over.
       proto.go(screen === "license" ? "join" : "license");
-      if (patch?.at !== undefined) proto.state.at = patch.at;
+      const set = proto.state;
+      if (patch?.at !== undefined) set.at = patch.at;
       if (patch?.allQuestions)
-        proto.state.qs = ["num", "multi", "graph", "steps", "table", "match", "geo", "open"].map((type) => ({
+        set.qs = ["num", "multi", "graph", "steps", "table", "match", "geo", "open"].map((type) => ({
           type,
           text: "Solve two-step equations with negative numbers and check",
           answer: "x = 5",
         }));
-      if (patch?.everything) for (const key of Object.keys(proto.state.inc)) proto.state.inc[key] = true;
+      if (patch?.everything) for (const key of Object.keys(set.inc)) set.inc[key] = true;
       proto.go(screen);
       // Leaving the report screens forgets the IEP switch, so it is set once there.
-      if (patch?.rep) Object.assign(proto.state.rep, patch.rep);
+      if (patch?.rep) Object.assign(set.rep, patch.rep);
+      if (patch?.float) set.float = patch.float;
+      if (patch?.pick !== undefined) set.pick = patch.pick;
+      if (patch?.stickers) set.stickers = patch.stickers;
+      if (patch?.replay !== undefined) set.replay = patch.replay;
+      if (patch?.openReview) {
+        [set.sel, set.asg] = patch.openReview;
+        proto.openReview(set.sel);
+      }
+      if (patch?.answered)
+        Object.assign(set.ans, {
+          q0: "5",
+          q0c: "ok",
+          q1: "2",
+          q1c: "no",
+          q2: [[0, 1]],
+          q7: "I put 4 back in.",
+          q7d: true,
+        });
+      if (patch?.stuck) set.stuckMe = true;
+      if (patch?.hideTime) set.showTime = false;
+      if (patch?.online) set.offline = false;
+      if (patch?.q !== undefined) set.q = patch.q;
       proto.redraw();
+      if (patch?.dialog) proto.dialog(patch.dialog);
+      const press = (selector) => document.querySelector(`dialog[open] ${selector}`)?.click();
+      if (patch?.add) press(`[data-act="add-q"][data-arg="${patch.add}"]`);
+      if (patch?.thing) press(`[data-act="add-obj"][data-arg="${patch.thing}"]`);
     },
     { screen: state.screen, patch: state.patch, look },
   );
   for (const selector of state.clicks) {
     const found = await page.evaluate((selector) => {
       const scope = document.querySelector("dialog[open]") ?? document;
-      const el = scope.querySelector(selector);
+      // With hardly any room a floating panel is a dialog, so the same button is found in either.
+      const el = scope.querySelector(selector) ?? scope.querySelector(selector.replace(/^\.float /, ""));
       el?.focus();
       el?.click();
       return !!el;
@@ -251,34 +299,53 @@ async function axe(browser) {
   return found.size;
 }
 
-/** Tab reaches every control with a ring round it; dialogs keep the focus, close on Escape and give it back. */
-async function keyboard(browser) {
+/**
+ * Tab reaches every control, shows a ring round it and leaves it uncovered; dialogs keep the focus, close on Escape and
+ * give it back; Enter on something on the board goes to its tools and Escape comes back.
+ */
+async function keyboard(browser, look, label) {
   const problems = [];
   let states = 0;
   let stops = 0;
   const { page } = await openPage(browser, VIEWPORTS[3]);
   for (const state of STATES) {
-    await enter(page, state);
+    await enter(page, state, look);
     states++;
     const wanted = await page.evaluate(() => {
       const dialog = document.querySelector("dialog[open]");
       const all = [...(dialog ?? document.querySelector("#app")).querySelectorAll("button, input, textarea, a[href]")];
-      const shown = all.filter((el) => el.checkVisibility({ visibilityProperty: true }) && !el.disabled);
+      // The selected thing's bar is made anew as the selection moves; it has its own test below.
+      const shown = all.filter(
+        (el) =>
+          el.checkVisibility({ visibilityProperty: true }) &&
+          !el.disabled &&
+          !el.closest("[data-selection-bar], [inert]"),
+      );
       shown.forEach((el, i) => (el.dataset.kb = i));
       if (!dialog) document.activeElement?.blur();
       return shown.length;
     });
     const reached = new Set();
-    // A date field takes several stops of its own.
-    for (let i = 0; i < wanted * 2 + 12 && reached.size < wanted; i++) {
+    // A date field takes several stops of its own, and the board and what is on it take their own.
+    for (let i = 0; i < wanted * 2 + 40 && reached.size < wanted; i++) {
       await page.keyboard.press("Tab");
       const at = await page.evaluate(() => {
         const el = document.activeElement;
         const s = getComputedStyle(el);
         const dialog = document.querySelector("dialog[open]");
+        const r = el.getBoundingClientRect();
+        const target = el.matches("input[type=checkbox]") ? el.closest("label") : el;
+        // On a board, what has the focus must be on show: its middle, or its start when it is larger than the window.
+        const x = Math.min(r.left + r.width / 2, r.left + 24);
+        const y = Math.min(r.top + r.height / 2, r.top + 24);
+        const hit = document.querySelector(".bd") && !dialog ? document.elementFromPoint(x, y) : el;
         return {
           kb: el.dataset.kb,
-          ring: el.matches("input[type=date]") || (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2),
+          ring:
+            el.matches("input[type=date]") ||
+            (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) ||
+            el.matches("[data-canvas-object]"),
+          covered: el.dataset.kb !== undefined && !(hit && (target.contains(hit) || el.contains(hit))),
           escaped: !!dialog && !dialog.contains(el),
           name: el.outerHTML.slice(0, 90),
         };
@@ -288,6 +355,7 @@ async function keyboard(browser) {
       reached.add(at.kb);
       stops++;
       if (!at.ring) problems.push(`${state.name}: no focus ring on ${at.name}`);
+      if (at.covered) problems.push(`${state.name}: the focus is hidden on ${at.name}`);
     }
     if (reached.size < wanted) problems.push(`${state.name}: Tab reached ${reached.size} of ${wanted} controls`);
     if (await page.$("dialog[open]")) {
@@ -302,20 +370,25 @@ async function keyboard(browser) {
   }
   // Opened by keyboard, a dialog gives the focus back to the very button that opened it.
   const openers = [
-    ["class-work", act("screens")],
     ["class-work", act("look")],
     ["class-work", act("classes")],
     ["class-students", act("add")],
     ["class-students", act("profile", 2)],
+    ["class-students", act("row-menu", 1)],
     ["make-board", act("add-menu")],
-    ["make-board", act("q-settings", 0)],
+    ["make-board", act("menu")],
     ["class-live", act("tools")],
     ["student-work", act("hand-in")],
     ["my-boards", act("delete-board", 0)],
   ];
+  let opened = 0;
   for (const [screen, selector] of openers) {
-    await enter(page, st(screen));
-    await page.focus(selector);
+    await enter(page, st(screen), look);
+    const target = await page.$(`${selector}:visible`);
+    // With hardly any room some of these are only in the menu.
+    if (!target) continue;
+    opened++;
+    await target.focus();
     await page.keyboard.press("Enter");
     const inside = await page.evaluate(() => !!document.activeElement.closest("dialog[open]"));
     await page.keyboard.press("Escape");
@@ -323,10 +396,23 @@ async function keyboard(browser) {
     if (!inside) problems.push(`${screen} ${selector}: focus didn't move into the dialog`);
     if (!back) problems.push(`${screen} ${selector}: focus didn't go back to the button`);
   }
+  // Something on the board: Enter for its tools, Escape back to it.
+  await enter(page, st("make-board"), look);
+  await page.focus('[data-obj="q0"]');
+  await page.keyboard.press("Enter");
+  const tools = await page.evaluate(() =>
+    document.activeElement.closest("[data-selection-bar], .strip") ? document.activeElement.textContent.trim() : "",
+  );
+  if (!tools) problems.push("make-board: Enter on a question didn't go to its tools");
+  if (await page.evaluate(() => !!document.activeElement.closest("[data-selection-bar]"))) {
+    await page.keyboard.press("Escape");
+    if (!(await page.evaluate(() => document.activeElement.dataset.obj === "q0")))
+      problems.push("make-board: Escape didn't come back to the question");
+  }
   await page.close();
   const unique = [...new Set(problems)];
   console.log(
-    `keyboard: ${states} states, ${stops} controls reached by Tab, ${openers.length} openers, ${unique.length} problems`,
+    `keyboard (${label}): ${states} states, ${stops} controls reached by Tab, ${opened} openers, ${unique.length} problems`,
   );
   for (const p of unique.slice(0, 40)) console.log("  " + p);
   return unique.length;
@@ -337,7 +423,8 @@ async function shots(browser, folder) {
   mkdirSync(folder, { recursive: true });
   const sets = [
     ["wide", VIEWPORTS[3], {}],
-    ["phone", VIEWPORTS[0], {}],
+    ["phone", [390, 780], {}],
+    ["mid", VIEWPORTS[2], {}],
     ["big", VIEWPORTS[3], { text: 200, size: "largest" }],
     ["bigphone", VIEWPORTS[0], { text: 200, size: "largest" }],
     ["dark", VIEWPORTS[3], { theme: "dark" }],
@@ -369,7 +456,10 @@ if (only === "shots") failed += await shots(browser, folder ?? "test-results/cla
 else {
   if (!only || only === "layout") failed += await layout(browser);
   if (!only || only === "axe") failed += await axe(browser);
-  if (!only || only === "keyboard") failed += await keyboard(browser);
+  if (!only || only === "keyboard") {
+    failed += await keyboard(browser, {}, "Compact, 100%");
+    failed += await keyboard(browser, { text: 200, size: "largest" }, "Largest, 200%");
+  }
 }
 await browser.close();
 process.exit(failed ? 1 : 0);

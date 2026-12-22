@@ -299,7 +299,7 @@
   @container (max-width: 30rem) {
     .brand-name,
     .context,
-    .top [data-act="screens"] span {
+    .top .never {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -352,7 +352,12 @@
   .btn.danger {
     color: var(--danger);
   }
-  .btn[aria-pressed="true"] {
+  .btn.primary[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 3px var(--accent-fg);
+  }
+  .btn[aria-pressed="true"]:not(.primary) {
     background: var(--accent-soft);
     border-color: var(--accent);
     font-weight: 700;
@@ -673,6 +678,13 @@
     color: var(--ok);
     border-color: var(--ok);
   }
+  span.mark {
+    border-width: 1px;
+  }
+  .mark.back {
+    border-width: 2px;
+    border-style: double;
+  }
   .mark.check-me {
     background: var(--warn-bg);
     color: var(--warn);
@@ -723,46 +735,225 @@
     }
   }
 
-  /* ---------- Boards: the dot grid, the tools in a dock under it, the key hint over it ---------- */
-  .key-hint {
+  /* ---------- The prototype's own strip: not part of MathCanvas ---------- */
+  .mock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 6px;
+    padding: 4px 6px;
+    border-bottom: 2px dashed var(--border);
+    background: var(--surface-2);
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .mock-tag {
+    margin-right: auto;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .mock button {
+    min-height: 40px;
+    min-width: 40px;
+    padding: 0 8px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    font-size: 14px;
+  }
+  .mock .seg {
+    border-radius: 8px;
+  }
+  .mock .seg button {
+    border: 0;
+    border-radius: 0;
+    min-height: 37px;
+  }
+
+  /* ---------- The board: MathCanvas's canvas, with its chrome floating at the edges ---------- */
+  #app.boarding {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  #app.boarding > .top-wrap {
+    display: none;
+  }
+  #app.boarding > .screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+  }
+  .bd {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-gap);
+    padding: max(4px, var(--size-gap)) 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .strip h1 {
+    flex: 1 1 10rem;
+    min-width: 0;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .strip .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
     color: var(--muted);
     font-size: 0.875rem;
-    text-align: center;
   }
-  .key-hint kbd {
-    font-family: var(--font);
-    font-weight: 700;
-    color: var(--fg);
+  .strip .field {
+    flex: 1 1 14rem;
   }
-  .board {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 20rem;
+  .strip .only-l3,
+  .strip.bare {
+    display: none;
+  }
+  .bd[data-strip="1"] .strip .extra,
+  .bd[data-level="3"] .strip .extra {
+    display: none;
+  }
+  .bd.no-menu[data-strip="1"] .strip [data-act="menu"],
+  .bd[data-level="3"] .strip .only-l3 {
+    display: inline-flex;
+  }
+  .bd[data-level="3"] .strip.bare {
+    display: flex;
+  }
+  /* With hardly any room the title field waits in the menu; the name and state are left to screen readers. */
+  .bd[data-level="3"] .strip .field {
+    display: none;
+  }
+  .bd[data-level="3"] .strip h1,
+  .bd[data-level="3"] .strip .state,
+  .bd[data-level="3"] .strip .quiet-l3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .bd-main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+  }
+  .bd[data-side="sheet"] .bd-main {
+    flex-direction: column;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: max(var(--size-gap), 0.5rem);
+    overflow: auto;
     padding: var(--pad);
-    border: 1px solid var(--line);
-    border-radius: 1rem;
+    background: var(--bg);
+  }
+  .bd[data-side="side"] .side {
+    width: 20rem;
+    flex: none;
+    border-left: 1px solid var(--line);
+  }
+  .bd[data-side="sheet"] .side {
+    max-height: 45%;
+    flex: none;
+    border-top: 1.5px solid var(--border);
+  }
+  .bd[data-side="dialog"] .side {
+    display: none;
+  }
+  .strip .only-dialog {
+    display: none;
+  }
+  .bd[data-side="dialog"] .strip .only-dialog {
+    display: inline-flex;
+  }
+  .canvas {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    overflow: clip;
     background-color: var(--bg);
     background-image: radial-gradient(var(--dot) 1.3px, transparent 1.4px);
     background-size: 24px 24px;
-    gap: 0.75rem;
+    touch-action: none;
   }
-  .board-items {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: max(var(--size-gap), 0.75rem);
-    min-width: 0;
+  .canvas:focus-visible {
+    outline-offset: -4px;
+  }
+  .canvas.drawing {
+    cursor: crosshair;
+  }
+  .world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), var(--ow, 22rem));
+    align-items: start;
+    gap: var(--vg, 2rem) 2rem;
+    transform-origin: 0 0;
   }
   .obj {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: max(var(--size-gap), 0.4rem);
-    width: min(100%, 40rem);
     min-width: 0;
-    padding: var(--pad);
+    padding: 0.75rem;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--bg);
+  }
+  .obj.plain {
+    border-color: transparent;
+    background: transparent;
+  }
+  .world > .obj:nth-child(even) {
+    margin-top: 1.5rem;
+  }
+  .world.one > .obj {
+    margin-top: 0;
+  }
+  .obj.selected {
+    box-shadow: 0 0 0 2.5px var(--accent);
+  }
+  .pens {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .world.dim .obj {
+    border-style: dashed;
+    background: var(--surface-2);
+    color: var(--muted);
   }
   .math {
     font-family: var(--math);
@@ -771,65 +962,6 @@
   }
   .math.sm {
     font-size: 1.25rem;
-  }
-  .dock {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-self: center;
-    gap: var(--size-gap);
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--shadow);
-    background: var(--bg);
-    max-width: 100%;
-  }
-  /* On a narrow screen the tools stand in even rows rather than leaving one over. */
-  @container (max-width: 30rem) {
-    .dock {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(max(var(--size-target), 20%), 1fr));
-      justify-items: center;
-      align-self: stretch;
-    }
-  }
-  .tool {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.15em;
-    min-width: var(--size-target);
-    min-height: var(--size-target);
-    max-width: 100%;
-    padding: 0.2em;
-    border: 1.5px solid transparent;
-    border-radius: 0.7rem;
-    background: transparent;
-    font-size: 0.875rem;
-    line-height: 1.15;
-    text-align: center;
-  }
-  .tool:hover {
-    background: var(--surface-2);
-  }
-  .tool[aria-pressed="true"],
-  .tool[aria-expanded="true"] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-  }
-  .tool svg.i {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-  /* Compact: icons only, the name as a tooltip and the button's accessible name. Larger sizes show the name. */
-  :root:not([data-targets]) .tool span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
   }
   .ink {
     display: block;
@@ -851,37 +983,308 @@
     stroke: var(--danger);
     stroke-width: 3.5;
   }
-  .teacher-mark {
+  /* A teacher's pen goes round the thing itself. */
+  .circled {
+    position: relative;
+    display: inline-block;
+    padding: 0 0.2em;
+  }
+  .circled svg {
+    position: absolute;
+    left: -8%;
+    top: -6%;
+    width: 116%;
+    height: 112%;
+    fill: none;
+    stroke: var(--danger);
+    stroke-width: 2.5;
+    pointer-events: none;
+  }
+  .worked {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+  .pin {
+    display: flex;
+    flex: 1 1 10rem;
+    align-items: flex-start;
+    gap: 0.4em;
+    min-width: 0;
     padding: 0.4rem 0.6rem;
-    border: 2px dashed var(--danger);
-    border-radius: 0.6rem;
+    border: 2px solid var(--danger);
+    border-radius: 0.2rem 0.8rem 0.8rem 0.8rem;
     background: var(--bg);
   }
-
-  /* The class panel: small and quiet, beside the board's content on a wide screen and under it on a narrow one. */
-  .board.with-panel {
-    align-items: start;
+  .pin svg.i {
+    color: var(--danger);
   }
-  .panel {
+
+  /* The board is under everything that floats over it. */
+  .canvas > [data-chrome] {
+    z-index: 2;
+  }
+  .canvas > .world {
+    z-index: 1;
+  }
+  .bd.ctx-away .strip .only-sel {
+    display: inline-flex;
+  }
+
+  /* The floating islands, as in the app. */
+  .isl {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: var(--size-gap);
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .isl.tl {
+    left: 8px;
+    top: 8px;
+  }
+  .isl.tr {
+    right: 8px;
+    top: 8px;
+  }
+  .isl.zm {
+    left: 8px;
+    bottom: 8px;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .isl.pg {
+    right: 8px;
+    bottom: 8px;
+  }
+  .isl.vw {
+    left: 8px;
+    bottom: 8px;
+    display: none;
+  }
+  .isl.dk {
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+  }
+  .isl .tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15em;
+    min-width: var(--size-target);
+    min-height: var(--size-target);
+    padding: 0.2em;
+    border: 1.5px solid transparent;
+    border-radius: 0.7rem;
+    background: transparent;
+    font-size: 0.875rem;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .isl.zm .tool {
+    border-color: var(--border);
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .isl .tool:hover {
+    background: var(--surface-2);
+  }
+  .isl .tool[aria-pressed="true"],
+  .isl .tool[aria-expanded="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .isl .tool svg.i {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  .isl .sep {
+    align-self: stretch;
+    width: 1px;
+    background: var(--line);
+  }
+  :root:not([data-targets]) .isl .tool .lbl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .cmd {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: var(--size-target);
+    min-width: 17rem;
+    padding: 0 0.7em;
+    border: 0;
+    border-radius: 0.6rem;
+    background: var(--surface-2);
+    color: var(--muted);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .cmd kbd {
+    margin-left: auto;
+    font-family: var(--font);
+    font-size: 0.875rem;
+  }
+  .isl .find {
+    display: none;
+  }
+  .bd[data-level="1"] .cmd,
+  .bd[data-level="2"] .cmd {
+    display: none;
+  }
+  .bd[data-level="1"] .find,
+  .bd[data-level="2"] .find {
+    display: flex;
+  }
+  .bd[data-level="2"] .zm,
+  .bd[data-level="2"] .pg,
+  .bd[data-level="2"] .tr [data-wide],
+  .bd[data-level="3"] .isl,
+  .bd[data-level="3"] .key-hint {
+    display: none;
+  }
+  .bd[data-level="2"] .vw {
+    display: flex;
+  }
+  .canvas .key-hint {
+    position: absolute;
+    margin: 0;
+    text-align: center;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .ctx {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  .bd[data-level="3"] .ctx {
+    display: none;
+  }
+  .strip .only-sel {
+    display: none;
+  }
+  .bd[data-level="3"].has-sel .strip .only-sel {
+    display: inline-flex;
+  }
+  .float {
+    position: absolute;
+    right: 8px;
     display: flex;
     flex-direction: column;
     gap: var(--size-gap);
-    min-width: 0;
+    width: 17rem;
+    max-width: calc(100% - 16px);
+    overflow: auto;
     padding: 0.5rem 0.75rem 0.75rem;
     border: 1.5px solid var(--border);
     border-radius: 0.9rem;
     background: var(--bg);
     box-shadow: var(--shadow);
   }
-  @container (min-width: 48rem) {
-    .board.with-panel {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
-    }
+  .bd[data-level="3"] .float {
+    display: none;
+  }
+  .over {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--size-gap) 0.75rem;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    max-height: 70%;
+    overflow: auto;
+    transform: translateX(-50%);
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--warn);
+    border-radius: 0.9rem;
+    background: var(--warn-bg);
+    color: var(--warn);
+    box-shadow: var(--shadow);
+  }
+  .over .btn {
+    color: var(--fg);
   }
 
+  .bd[data-level="3"] .over {
+    max-height: calc(100% - 16px);
+    padding: 0.5rem;
+  }
+  .bd[data-level="3"] .over > svg.i {
+    display: none;
+  }
+
+  /* ---------- Rows of the lists of people ---------- */
+  .list {
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  .list li {
+    display: flex;
+    align-items: stretch;
+    gap: var(--size-gap);
+    padding: calc(var(--size-gap) / 2) 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .list li:first-child {
+    border-top: 0;
+  }
+  .list .open {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    min-width: 0;
+    min-height: var(--size-target);
+    padding: 0.25em 0.5em;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    text-align: left;
+    line-height: 1.35;
+  }
+  .list .open:hover {
+    background: var(--surface-2);
+  }
+  .list .open > * {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .list li > .btn {
+    align-self: center;
+    flex: none;
+  }
+  .plot {
+    display: block;
+    width: 100%;
+    max-width: 14rem;
+    aspect-ratio: 1;
+    fill: none;
+    stroke: var(--fg);
+    stroke-linecap: round;
+  }
+  .find-add {
+    position: sticky;
+    top: 0;
+  }
   /* ---------- Live: the wall of boards ---------- */
   .wall {
     display: grid;
@@ -1139,15 +1542,6 @@
     flex: none;
     fill: var(--fg);
   }
-  .paused .board {
-    background-color: var(--surface-2);
-    background-image: none;
-  }
-  .paused .obj {
-    border-style: dashed;
-    background: var(--surface-2);
-    color: var(--muted);
-  }
   .meter {
     height: 1rem;
     border: 1.5px solid var(--border);
@@ -1171,6 +1565,14 @@
 </style>
 
 <div id="app">
+  <div class="mock" data-not-product role="region" aria-label="Prototype controls">
+    <span class="mock-tag">Prototype</span>
+    <div class="seg" role="group" aria-label="See it as">
+      <button type="button" data-act="mode" data-arg="teacher">Teacher</button>
+      <button type="button" data-act="mode" data-arg="student">Student</button>
+    </div>
+    <button type="button" data-act="screens" aria-haspopup="dialog" aria-label="Screens: go to one">Screens</button>
+  </div>
   <header class="top-wrap">
     <div class="top">
       <div class="brand">
@@ -1241,6 +1643,26 @@
       offline: '<path d="M3 3l18 18M8.5 16.5a5 5 0 017 0M5 13a10 10 0 015-2.700M14 10.5a10 10 0 015 2.500M12 20h.01"/>',
       up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
       down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+      right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+      menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+      search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+      mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
+      read: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/>',
+      panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>',
+      move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+      eraser: '<path d="M8 20l-5-5 11-11 7 7-9 9zM8 20h13M9 10l7 7"/>',
+      numline: '<path d="M2 12h20M6 9v6M12 9v6M18 9v6"/>',
+      geo: '<path d="M5 19h14L5 5z"/><path d="M5 15h4v4"/>',
+      table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M3.5 15h17M10 4.5v15"/>',
+      minus: '<path d="M5 12h14"/>',
+      fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+      page: '<path d="M6 3h8l4 4v14H6zM12 11v6M9 14h6"/>',
+      undo: '<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -3)"/>',
+      redo2: '<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12" transform="translate(0 -3)"/>',
+      gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+      copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+      trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+      pin: '<path d="M12 21s7-6 7-11a7 7 0 00-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     };
     const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ""}</svg>`;
 
@@ -1295,7 +1717,8 @@
       "Noor A.",
     ];
     const LONG_TITLE = "Solving two-step equations and checking answers, second week";
-    const M = { done: "Done", wait: "To check", not: "Not yet", none: "Not started" };
+    // Not started, started, to check, done, sent back.
+    const M = { n: "Not started", s: "Started", w: "To check", d: "Done", b: "Sent back" };
     const state = {
       klass: "Algebra 1 · Period 2",
       students: NAMES.map((n, i) => ({
@@ -1310,25 +1733,48 @@
         size: i === 0 ? "Largest" : "Compact",
       })),
       work: [LONG_TITLE, "Slope from two points", "Graphing lines", "Exit ticket: like terms", "Unit 3 test"],
-      marks: NAMES.map((_, i) =>
-        [0, 1, 2, 3, 4].map(
-          (a) => ["done", "done", "wait", "not", "done", "none"][(i * 3 + a * 2 + (a > 3 ? 3 : 0)) % 6],
-        ),
-      ),
+      // One row a student: a letter for the state, and points where they were given. In step with every other screen.
+      marks: [
+        "s b6 d9 d10 n",
+        "w d8 d10 d9 n",
+        "w d7 b5 d8 n",
+        "n w d9 d7 n",
+        "d9 d10 d8 d10 n",
+        "s d9 d9 w n",
+        "d8 b4 d7 d6 n",
+        "d10 d10 d10 d9 n",
+        "n s d6 n n",
+        "s d8 w d8 n",
+        "w d7 d8 d7 n",
+        "s w d9 d10 n",
+      ].map((row) => row.split(" ")),
       points: true,
       filter: "all",
-      sel: 0,
+      sel: 2,
       asg: 0,
       addWay: "type",
       addText: "",
       waiting: ["Sam O."],
-      mark: "not",
+      mark: "b",
       pts: "4",
-      comment: "Check the sign when you subtract 5 from both sides.",
+      comment: "You added 5 to the right side. Take 5 away from both sides.",
       stickers: [],
-      myPen: false,
+      myPen: true,
       showMine: true,
-      replay: 4,
+      replay: 9,
+      pick: null,
+      float: null,
+      tool: "select",
+      extra: {},
+      ink: {},
+      gone: [],
+      newPerson: "",
+      newRole: "Aide",
+      people: [
+        { name: "Ms. Rivera", role: "Co-teacher", links: [] },
+        { name: "Mr. Osei", role: "Aide", links: [] },
+        { name: "Ms. Delgado", role: "Case manager", links: [0, 2] },
+      ],
       paused: false,
       showBoard: false,
       tools: { calc: true, hints: true },
@@ -1355,24 +1801,44 @@
         numbers: false,
         time: "20",
       },
-      give: { who: "all", some: [0, 1], fewer: [3] },
+      give: { who: "all", some: [0, 1], leave: { 3: [1] }, showFewer: false },
       formAdd: "num",
       title: LONG_TITLE,
       check: "now",
       tries: "any",
-      goal: { text: "Solve two-step equations with one variable", measure: "pct", start: "35", target: "80" },
-      data: [
-        ["Oct 2", 35],
-        ["Oct 16", 45],
-        ["Nov 2", 40],
-        ["Nov 30", 60],
-        ["Dec 14", 70],
+      goalAt: 0,
+      goals: [
+        {
+          who: 0,
+          text: "Solve two-step equations with one variable",
+          measure: "pct",
+          start: "35",
+          target: "80",
+          data: [
+            ["Oct 2", 35],
+            ["Oct 16", 45],
+            ["Nov 2", 40],
+            ["Nov 30", 60],
+            ["Dec 14", 70],
+          ],
+        },
+        {
+          who: 2,
+          text: "Plot a line from its equation",
+          measure: "pct",
+          start: "40",
+          target: "80",
+          data: [
+            ["Oct 9", 40],
+            ["Nov 13", 55],
+            ["Dec 11", 65],
+          ],
+        },
       ],
       newDate: "Dec 21",
       newValue: "75",
       rep: { range: "quarter", from: "2026-10-01", to: "2026-12-22", iep: false },
       inc: { levels: true, graph: true, supports: true, comments: true, samples: false, table: true, mistakes: false },
-      note: "Maximiliano has made steady progress. In the last five checks, 70 percent of answers were correct.",
       join: { code: "", klass: "", name: "", shared: false, asked: false },
       ans: {},
       one: false,
@@ -1398,11 +1864,12 @@
     const TABS = [
       ["class-work", "Work"],
       ["class-students", "Students"],
+      ["class-people", "People"],
       ["class-live", "Live"],
       ["class-goals", "Goals"],
     ];
     const classHead = (tab, main = "") =>
-      `${state.demo ? banner("Demo class: made-up students. Nothing is sent or saved.") : ""}
+      `${state.demo ? banner(`Demo class: made-up students. Nothing is sent or saved. ${btn("go", "Leave the demo", { arg: "license", cls: "quiet" })}`) : ""}
       <div class="head">
         <h1>${state.demo ? "Demo class" : esc(state.klass)}</h1>
         <div class="row">${btn("classes", "Change class", { popup: true })}${main}</div>
@@ -1412,26 +1879,31 @@
           `<button type="button" data-act="go" data-arg="${s}"${s === tab ? ' aria-current="page"' : ""}>${l}</button>`,
       ).join("")}</nav>`;
 
-    const markIcon = { done: "done", wait: "half", not: "circle", none: "circle" };
-    const markCls = { done: "done", wait: "check-me", not: "", none: "none" };
-    function cell(s, a) {
-      const m = state.marks[s][a];
-      const pts = state.points && m === "done" ? ` ${7 + ((s + a) % 4)}/10` : "";
-      return `<button type="button" class="mark ${markCls[m]}" data-act="review" data-arg="${s}|${a}">
-        <span class="a-name">${esc(state.work[a])}</span>${icon(markIcon[m])}<span>${M[m]}${pts}</span><span class="sr">, ${esc(state.students[s].name)}, ${esc(state.work[a])}</span></button>`;
+    const markIcon = { n: "circle", s: "working", w: "half", d: "done", b: "redo" };
+    const markCls = { n: "none", s: "", w: "check-me", d: "done", b: "back" };
+    const stateOf = (s, a) => state.marks[s][a][0];
+    function cell(s, a, readOnly) {
+      const m = stateOf(s, a);
+      const points = state.marks[s][a].slice(1);
+      const inside = `<span class="a-name">${esc(state.work[a])}</span>${icon(markIcon[m])}<span>${M[m]}${state.points && points ? ` ${points}/10` : ""}</span>`;
+      return readOnly
+        ? `<span class="mark ${markCls[m]}">${inside}</span>`
+        : `<button type="button" class="mark ${markCls[m]}" data-act="review" data-arg="${s}|${a}">${inside}<span class="sr">, ${esc(state.students[s].name)}, ${esc(state.work[a])}</span></button>`;
     }
-    function grid() {
+    function grid(readOnly) {
       const f = state.filter;
       const rows = state.students
         .map((s, i) => [s, i])
-        .filter(([, i]) => f === "all" || state.marks[i].some((m) => m === (f === "wait" ? "wait" : "none")));
+        .filter(
+          ([, i]) => f === "all" || (f === "wait" ? state.marks[i].some((m) => m[0] === "w") : stateOf(i, 0) === "n"),
+        );
       return `<div class="grid-wrap"><table class="grid">
-        <caption class="sr">Marks: each student's assignments. Open one to see the work.</caption>
+        <caption class="sr">Marks: each student's assignments.${readOnly ? "" : " Open one to see the work."}</caption>
         <thead><tr><th scope="col">Student</th>${state.work.map((w) => `<th scope="col">${esc(w)}</th>`).join("")}</tr></thead>
         <tbody>${rows
           .map(
             ([s, i]) =>
-              `<tr><th scope="row">${esc(s.name)}</th>${state.work.map((_, a) => `<td>${cell(i, a)}</td>`).join("")}</tr>`,
+              `<tr><th scope="row">${esc(s.name)}</th>${state.work.map((_, a) => `<td>${cell(i, a, readOnly)}</td>`).join("")}</tr>`,
           )
           .join("")}</tbody></table></div>`;
     }
@@ -1461,6 +1933,20 @@
       ${grid()}</div>`,
     );
 
+    const supportsLine = (s) =>
+      [
+        s.extra === "1.5" ? "Time and a half" : s.extra === "2" ? "Double time" : "",
+        s.fewer ? "Fewer questions" : "",
+        s.read ? "Read aloud" : "",
+        s.calc ? "" : "No calculator",
+        s.hints ? "" : "No hints",
+      ]
+        .filter(Boolean)
+        .join(", ") || "No extra supports";
+    const personRow = (open, arg, name, bits, label) =>
+      `<li><button type="button" class="open" data-act="${open}" data-arg="${arg}" aria-haspopup="dialog"><b>${esc(name)}</b>${bits.map((b) => `<span class="muted">${esc(b)}</span>`).join("")}</button>
+        <button type="button" class="btn icon quiet" data-act="${label}" data-arg="${arg}" aria-haspopup="dialog" aria-label="Actions for ${esc(name)}" title="Actions">${icon("more")}</button></li>`;
+
     def(
       "class-students",
       "Class",
@@ -1468,12 +1954,47 @@
       () =>
         `<div class="page">${classHead("class-students", btn("add", "Add students", { cls: "primary", icon: "plus", popup: true }))}
       <div class="row">${btn("go", "Cards and codes", { arg: "class-cards", icon: "card" })}</div>
-      <ul class="cards">${state.students
-        .map(
-          (s, i) => `<li class="card"><h2>${esc(s.name)}</h2><p class="muted">Joins with: ${esc(s.how)}</p>
-          ${btn("profile", "Supports", { arg: i, popup: true, aria: "Supports for " + s.name })}</li>`,
+      <ul class="list" aria-label="Students">${state.students
+        .map((s, i) => personRow("profile", i, s.name, [s.how, supportsLine(s)], "row-menu"))
+        .join("")}</ul></div>`,
+    );
+
+    def(
+      "class-people",
+      "Class",
+      "People in the class",
+      () =>
+        `<div class="page">${classHead("class-people", btn("add-person", "Add a person", { cls: "primary", icon: "plus", popup: true }))}
+      <p class="muted">A co-teacher can do everything. An aide sees work and helps, and can't change the class. A case manager sees only the students linked to them.</p>
+      <ul class="list" aria-label="Teachers and helpers">${state.people
+        .map((p, i) =>
+          personRow(
+            "person",
+            i,
+            p.name,
+            [
+              p.role,
+              p.role === "Case manager"
+                ? "Sees " + (p.links.map((n) => state.students[n]?.name).join(", ") || "nobody yet")
+                : p.role === "Aide"
+                  ? "Sees work and helps"
+                  : "Everything",
+            ],
+            "person",
+          ),
         )
         .join("")}</ul></div>`,
+    );
+
+    def(
+      "read-only",
+      "Class",
+      "Read-only: the license has ended",
+      () =>
+        `<div class="page">${classHead("class-work", btn("out", "Download class work", { arg: "work", cls: "primary", popup: true }))}
+      <div class="banner warn">${icon("lock")}<span><b>The license has ended, so this class is read-only.</b> Download what you need to keep. The class is deleted on August 31.</span></div>
+      <div class="row">${btn("out", "Download marks", { arg: "grid-csv", popup: true })}${btn("go", "Download reports", { arg: "report" })}${btn("go", "Renew the license", { arg: "license", cls: "quiet" })}</div>
+      ${grid(true)}</div>`,
     );
 
     const qr = `<svg class="qr" viewBox="0 0 21 21" aria-hidden="true"><path d="M0 0h7v7H0zM2 2v3h3V2zM14 0h7v7h-7zM16 2v3h3V2zM0 14h7v7H0zM2 16v3h3v-3zM9 1h3v3H9zM9 8h2v4H9zM13 9h3v2h-3zM1 9h4v2H1zM9 14h3v3H9zM14 13h3v3h-3zM18 17h3v4h-3zM13 18h3v3h-3zM18 9h3v3h-3z"/></svg>`;
@@ -1503,16 +2024,29 @@
       }</section></div>`,
     );
 
+    const goalNow = () => state.goals[state.goalAt];
+    const goalName = () => state.students[goalNow().who].name;
+    const latest = () => goalNow().data[goalNow().data.length - 1];
+    const summary = () => {
+      const g = goalNow();
+      const [date, value] = latest();
+      return (
+        g.note ??
+        `${goalName().split(/[ -]/)[0]} has made progress. At the start, ${g.start} percent of answers were correct. In the latest check, on ${date}, ${value} percent were. The goal is ${g.target} percent.`
+      );
+    };
     def(
       "class-goals",
       "Goals and reports",
       "Class page: goals",
       () =>
         `<div class="page">${classHead("class-goals", btn("add-goal", "Add a goal", { cls: "primary", icon: "plus", popup: true }))}
-      <ul class="cards">
-        <li class="card"><h2>${esc(LONG)}</h2><p>${esc(state.goal.text)}</p><p class="muted">${state.data.length} data points</p>${btn("go", "Open goal", { arg: "goal", aria: "Open goal: " + LONG })}</li>
-        <li class="card"><h2>Devon C.</h2><p>Plot a line from its equation</p><p class="muted">3 data points</p>${btn("go", "Open goal", { arg: "goal", aria: "Open goal: Devon C." })}</li>
-      </ul></div>`,
+      <ul class="list" aria-label="Goals">${state.goals
+        .map(
+          (g, i) =>
+            `<li><button type="button" class="open" data-act="open-goal" data-arg="${i}"><b>${esc(state.students[g.who].name)}</b><span>${esc(g.text)}</span><span class="muted">${g.data.length} data points, latest ${g.data[g.data.length - 1][1]}%</span></button></li>`,
+        )
+        .join("")}</ul></div>`,
     );
 
     // ----- Live -----
@@ -1552,23 +2086,39 @@
       </div></div>`,
     );
 
-    const scribble = (cls, label) =>
-      `<svg class="ink ${cls}" viewBox="0 0 200 40" role="img" aria-label="${label}"><path d="M6 26c14-18 22 12 36-4s20 8 34-2 16-10 28 2 22 4 34-6 26 0 40 4"/></svg>`;
-    def("live-board", "Live screens", "Live: one board opened", () => {
-      const s = state.students[state.live];
-      return `<div class="page">
-      <div class="head"><h1>${esc(s.name)}</h1><div class="row">${btn("go", "All boards", { arg: "class-live", cls: "primary" })}</div></div>
-      <div class="row">${statusChip(state.live)}</div>
-      ${hint("<kbd>P</kbd> to add your mark, <kbd>Esc</kbd> for all boards")}
-      <div class="board"><div class="board-items">
-        <div class="obj"><p>Question 1: Solve 3x − 4 = 11</p><p class="math">3x − 4 = 11</p><p class="math">3x = 7</p>
-        ${state.livePen ? `<div class="teacher-mark"><b>Your mark</b>${scribble("teacher", "Your pen mark, a wavy underline")}<span>Add 4 to both sides.</span></div>` : ""}</div>
-      </div></div>
-      <div class="row">
-        ${btn("live-pen", "Add my mark", { icon: "pen", pressed: state.livePen })}
-        ${btn("show-anon", "Show to class without a name", { popup: true })}
-      </div>
-      <p class="note-small">Your marks are kept apart from the student's work. What an aide writes for a student is recorded with the aide's name.</p></div>`;
+    def("live-board", "Live screens", "Live: one board opened", null, {
+      board: () => {
+        const s = state.students[state.live];
+        const lines = state.live === 2 ? ["3x − 4 = 11", "3x = 7"] : [WORKING[state.live % WORKING.length]];
+        const marked = state.live === 2 && state.livePen;
+        return {
+          key: "live",
+          title: `<h1>${esc(s.name)}</h1>`,
+          state: statusChip(state.live),
+          strip: [
+            { act: "go", arg: "class-live", label: "All boards", extra: true, quiet: true },
+            { act: "show-anon", label: "Show to class without a name", extra: true, popup: true },
+            { act: "live-pen", label: "Add my mark", primary: true, icon: "pen", pressed: state.livePen },
+          ],
+          hint: "Draw with the pen: your marks are kept apart from the student's work",
+          tools: true,
+          teacherInk: true,
+          objects: [
+            {
+              id: "q0",
+              label: "Question 1 and the student's work",
+              html: `<p class="note-small">Question 1</p><p><b>Solve 3x − 4 = 11</b></p>${lines
+                .map((l, i) =>
+                  marked && i === 1
+                    ? `<div class="worked"><p class="math">3x = ${circled("7", "Your pen circle round 7")}</p><div class="pin">${icon("pin")}<p><span class="sr">Your comment: </span>Add 4 to both sides.</p></div></div>`
+                    : `<p class="math">${l}</p>`,
+                )
+                .join("")}`,
+            },
+            plain("sketch", "sketch"),
+          ],
+        };
+      },
     });
 
     def("live-question", "Live screens", "Live: quick question", () => {
@@ -1629,69 +2179,119 @@
       state.qs.push({ type: t, text: DEFAULTS[t][0], answer: DEFAULTS[t][1] });
       state.q = state.qs.length - 1;
     };
-    const makeHead = (main) =>
-      `<div class="head"><h1>New assignment</h1><div class="row">${main}</div></div>
-      ${field("title", "Title", state.title, { lines: 1 })}`;
-    const dock = (questions) =>
-      `<div class="dock" role="toolbar" aria-label="Tools">${[
-        ["select", "Select"],
-        ["pen", "Pen"],
-        ["highlight", "Highlighter"],
-        ["text", "Text"],
-        ["math", "Equation"],
-        ["graph", "Graph"],
-        ["shape", "Shapes"],
-      ]
-        .map(
-          ([i, l], n) =>
-            `<button type="button" class="tool" data-act="tool" title="${l}" aria-pressed="${n === 0}">${icon(i)}<span>${l}</span></button>`,
-        )
-        .join(
-          "",
-        )}<button type="button" class="tool" data-act="${questions ? "add-menu" : "tool"}" title="Add"${questions ? ' aria-haspopup="dialog"' : ""}>${icon("plus")}<span>Add</span></button></div>`;
-
-    def(
-      "make-board",
-      "Assignments",
-      "Make: on a board",
-      () =>
-        `<div class="page">${makeHead(btn("go", "Give to class", { arg: "make-give", cls: "primary" }))}
-      <div class="row">${btn("go", "Assignment settings", { arg: "make-settings" })}${btn("go", "Use a form instead", { arg: "make-form", cls: "quiet" })}${btn("share", "Share a copy", { cls: "quiet", popup: true })}</div>
-      ${hint("<kbd>/</kbd> to say what you want, <kbd>Tab</kbd> through the board")}
-      <div class="board"><div class="board-items">
-        <div class="obj"><p class="math sm">Show your work for each question.</p></div>
-        ${state.qs
-          .map(
-            (
-              q,
-              i,
-            ) => `<div class="obj"><p class="note-small">Question ${i + 1} · ${typeName(q.type)}</p><p>${esc(q.text)}</p>
-          <p class="row note-small">${icon("lock")}<span class="grow">Students can't move or delete it</span></p>
-          <div class="row">${btn("q-settings", "Question settings", { arg: i, popup: true, aria: "Question settings, question " + (i + 1) })}</div></div>`,
-          )
-          .join("")}
-      </div></div>
-      ${dock(true)}</div>`,
-    );
-    def("make-question", "Assignments", "Make: question settings", () => SCREENS["make-board"].render(), {
+    // What a question looks like on the board while it is being made: no fields, its tools are in the bar under it.
+    const figure = (label = "y = 3x − 2") =>
+      `<svg class="plot" viewBox="0 0 120 120" role="img" aria-label="Graph of the line ${label}">
+        <path stroke-width="0.6" d="${[0, 1, 2, 3, 4, 5, 6].map((v) => `M${v * 20} 0V120M0 ${v * 20}H120`).join("")}"/>
+        <path stroke-width="1.6" d="M60 0V120M0 60H120"/><path stroke-width="3" style="stroke:var(--accent)" d="M53.3 120L93.3 0"/></svg>`;
+    const scribble = (cls, label) =>
+      `<svg class="ink ${cls}" viewBox="0 0 200 40" role="img" aria-label="${label}"><path d="M6 26c14-18 22 12 36-4s20 8 34-2 16-10 28 2 22 4 34-6 26 0 40 4"/></svg>`;
+    const sketch = `<svg class="ink" viewBox="0 0 160 70" role="img" aria-label="A pen drawing of a balance scale"><path d="M80 14v46M62 62h36M22 24c40-6 76-12 118-4M22 24l-14 24h30l-16-24M140 20l-16 24h32l-16-24"/></svg>`;
+    const triangle = `<svg class="ink" viewBox="0 0 120 90" role="img" aria-label="A triangle with corners A, at the bottom left, B, at the bottom right, and C, above A."><path d="M15 75H105L15 15Z M15 65h10v10"/><text x="3" y="86">A</text><text x="108" y="86">B</text><text x="3" y="13">C</text></svg>`;
+    const questionPreview = (q) => {
+      if (q.type === "multi")
+        return `<p class="row">${["2", "3", "−2"].map((c) => `<span class="chip">${c}</span>`).join("")}</p>`;
+      if (q.type === "graph") return figure("y = x + 1");
+      if (q.type === "table") return `<p>x: 1, 2, 3<br>y: the student fills these in</p>`;
+      if (q.type === "match") return `<p>2(x + 3) · x + x + x · 5x − x</p>`;
+      if (q.type === "geo") return triangle;
+      if (q.type === "open") return `<p class="muted">Room to write, draw or dictate.</p>`;
+      return `<p class="math">x = <span aria-label="blank">____</span></p>`;
+    };
+    const PLAIN = {
+      intro: ["Instructions", () => `<p class="math sm">Show your work for each question.</p>`, true],
+      fig: ["Graph of y = 3x − 2", () => `<p>y = 3x − 2</p>${figure()}`],
+      sketch: ["Pen drawing and room to work", () => `${sketch}<p class="note-small">Both sides stay level.</p>`, true],
+      note: ["Sticky note", () => `<p>Check your answer by putting it back in.</p>`],
+      math: ["Equation", () => `<p class="math">2x + 5 = 13</p>`],
+      graph: ["Graph", () => `<p>y = 3x − 2</p>${figure()}`],
+      table: ["Table", () => `<p>x: 1, 2, 3<br>y: 3, 5, 7</p>`],
+      text: ["Text", () => `<p>Work it out here.</p>`, true],
+      shape: ["Shape", () => triangle],
+    };
+    const plain = (id, kind) => ({ id, label: PLAIN[kind][0], html: PLAIN[kind][1](), plain: PLAIN[kind][2] });
+    function makeObjects() {
+      const qs = state.qs.map((q, i) => ({
+        id: "q" + i,
+        label: `Question ${i + 1}, ${typeName(q.type)}`,
+        html: `<p class="note-small">Question ${i + 1} · ${typeName(q.type)}${q.points ? ` · ${esc(q.points)} points` : ""}</p><p><b>${esc(q.text)}</b></p>${questionPreview(q)}
+          <p class="row note-small">${icon("lock")}<span>${q.unlocked ? "Students can move this" : "Students can't move this"}</span></p>`,
+      }));
+      const fixed = (id) => (state.gone.includes(id) ? [] : [plain(id, id)]);
+      return [
+        ...fixed("intro"),
+        ...qs.slice(0, 1),
+        ...fixed("fig"),
+        ...qs.slice(1),
+        ...fixed("sketch"),
+        ...(state.extra.make || []).map((x) => plain(x.id, x.kind)),
+      ];
+    }
+    function makeCtx(id) {
+      if (/^q\d/.test(id)) {
+        const q = state.qs[Number(id.slice(1))];
+        if (!q) return [];
+        return [
+          { act: "q-settings", arg: id.slice(1), icon: "gear", label: "Answer and settings", word: true, popup: true },
+          { act: "points", arg: id.slice(1), icon: "star", label: "Points", popup: true },
+          {
+            act: "lock",
+            arg: id.slice(1),
+            icon: "lock",
+            label: q.unlocked ? "Lock" : "Unlock for students",
+            pressed: !q.unlocked,
+          },
+          { act: "dup", arg: id.slice(1), icon: "copy", label: "Duplicate" },
+          { act: "del", arg: id, icon: "trash", label: "Delete" },
+        ];
+      }
+      return [{ act: "del", arg: id, icon: "trash", label: "Delete" }];
+    }
+    const makeBoard = () => ({
+      key: "make",
+      title: field("title", "Title", state.title, { lines: 1 }),
+      strip: [
+        { act: "go", arg: "make-settings", label: "Settings", extra: true, aria: "Settings for the assignment" },
+        { act: "go", arg: "make-form", label: "Use a form", extra: true, quiet: true },
+        { act: "share", label: "Share a copy", extra: true, quiet: true, popup: true },
+        { act: "go", arg: "make-give", label: "Give to class", primary: true },
+      ],
+      hint: "<kbd>Tab</kbd> to a question, <kbd>Enter</kbd> for its tools",
+      tools: true,
+      questions: true,
+      objects: makeObjects(),
+      ctx: makeCtx,
+    });
+    def("make-board", "Assignments", "Make: on a board", null, { board: makeBoard });
+    def("make-question", "Assignments", "Make: question settings", null, {
+      board: makeBoard,
+      enter: () => ((state.pick = "q0"), (state.q = 0)),
       open: () => openDialog("question"),
     });
 
+    const card = (id, title, body) =>
+      `<section class="card" aria-labelledby="${id}"><h2 id="${id}">${title}</h2>${body}</section>`;
+    const makeHead = (main) =>
+      `<div class="head"><h1>New assignment</h1><div class="row">${main}</div></div>
+      ${field("title", "Title", state.title, { lines: 1 })}`;
     def(
       "make-form",
       "Assignments",
       "Make: as a form",
       () =>
-        `<div class="page">${makeHead(btn("form-make", "Make the board", { cls: "primary" }))}
+        `<div class="page narrow">${makeHead(btn("form-make", "Make the board", { cls: "primary" }))}
       ${state.qs
-        .map(
-          (q, i) => `<fieldset class="card"><legend>Question ${i + 1} · ${typeName(q.type)}</legend>
-        ${field("qs." + i + ".text", "Question", q.text, { lines: 2 })}
-        ${q.type === "open" ? "<p class='muted'>You mark this one.</p>" : field("qs." + i + ".answer", "Answer", q.answer, { lines: 1 })}
-        <div class="row">${btn("q-settings", "More settings", { arg: i, popup: true, aria: "More settings for question " + (i + 1) })}</div></fieldset>`,
+        .map((q, i) =>
+          card(
+            "fq" + i,
+            `Question ${i + 1} · ${typeName(q.type)}`,
+            `${field("qs." + i + ".text", "Question", q.text, { lines: 2 })}
+        ${q.type === "open" ? "<p class='muted'>You mark this one.</p>" : ["table", "graph", "geo"].includes(q.type) ? "<p class='muted'>Set the answer under More settings.</p>" : field("qs." + i + ".answer", "Answer", q.answer, { lines: 1 })}
+        <div class="row">${btn("q-settings", "More settings", { arg: i, popup: true, aria: "More settings for question " + (i + 1) })}</div>`,
+          ),
         )
         .join("")}
-      <div class="card">${choices("formAdd", TYPES, state.formAdd, "Kind of question")}${btn("form-add", "Add this question", { icon: "plus" })}</div>
+      <div class="card">${choices("formAdd", TYPES, state.formAdd, "Kind of question")}<div class="row">${btn("form-add", "Add this question", { icon: "plus" })}</div></div>
       <div class="row">${btn("go", "Back to the board", { arg: "make-board", cls: "quiet" })}</div></div>`,
     );
 
@@ -1719,15 +2319,27 @@
       <div class="row">${btn("go", "Done", { arg: "make-board", cls: "primary" })}</div></div>`;
     });
 
+    const halfOfQuestions = () => state.qs.map((_, i) => i).filter((i) => i % 2 === 1);
     def("make-give", "Assignments", "Make: giving it out", () => {
       const g = state.give;
-      const pick = (list, key) =>
-        `<div class="cards">${state.students
-          .map(
-            (s, i) =>
-              `<label class="check"><input type="checkbox" data-pick="${key}" value="${i}"${list.includes(i) ? " checked" : ""}><span>${esc(s.name)}</span></label>`,
-          )
-          .join("")}</div>`;
+      const who = Object.keys(g.leave).map(Number);
+      const pick = `<div class="cards">${state.students
+        .map(
+          (s, i) =>
+            `<label class="check"><input type="checkbox" data-pick="some" value="${i}"${g.some.includes(i) ? " checked" : ""}><span>${esc(s.name)}</span></label>`,
+        )
+        .join("")}</div>`;
+      const fewer = who
+        .map(
+          (i) =>
+            `<fieldset><legend>${esc(state.students[i].name)} answers</legend><div class="choices">${state.qs
+              .map((_, q) => {
+                const on = !g.leave[i].includes(q);
+                return btn("leave", "Question " + (q + 1), { arg: i + "|" + q, pressed: on, icon: on ? "done" : "" });
+              })
+              .join("")}</div></fieldset>`,
+        )
+        .join("");
       return `<div class="page narrow">
       <div class="head"><h1>Give the assignment</h1></div>
       <p>${esc(state.title)}</p>
@@ -1741,66 +2353,135 @@
           g.who,
           "To",
         )}
-        ${g.who === "some" ? pick(g.some, "some") : ""}
+        ${g.who === "some" ? pick : ""}
+        ${field("set.due", "Due date", state.set.due, { type: "date" })}
       </div>
-      <fieldset class="card"><legend>Fewer questions</legend><p class="note-small">Ticked students get half as many. Students whose supports say so are already ticked.</p>${pick(g.fewer, "fewer")}</fieldset>
-      <div class="card">${field("set.due", "Due date", state.set.due, { type: "date" })}</div>
-      <div class="row">${btn("give", "Give assignment", { cls: "primary" })}${btn("go", "Back", { arg: "make-board", cls: "quiet" })}</div></div>`;
+      <div class="row">${btn("give", "Give assignment", { cls: "primary" })}${btn("go", "Back", { arg: "make-board", cls: "quiet" })}</div>
+      <div class="row">${btn("fewer", `Fewer questions: ${who.length} ${who.length === 1 ? "student" : "students"}`, { cls: "quiet", pressed: g.showFewer, icon: g.showFewer ? "down" : "right" })}</div>
+      ${g.showFewer ? `<div class="card"><p class="note-small">Untick the questions to leave out. A new student starts with half.</p>${fewer}<div class="row">${btn("fewer-add", "Add a student", { popup: true, icon: "plus" })}</div></div>` : ""}</div>`;
     });
 
-    // ----- Reviewing work -----
-    const REPLAY = ["2x + 5 = 13", "2x + 5 − 5 = 13", "2x = 13", "2x = 8", "x = 4"];
-    def("review", "Assignments", "Review one student's work", () => {
-      const s = state.students[state.sel];
-      return `<div class="page">
-      <div class="head"><h1>${esc(s.name)}</h1><div class="row">${btn("return", "Return to student", { cls: "primary" })}</div></div>
-      <p class="muted">${esc(state.work[state.asg])}</p>
-      <div class="row">${btn("step-student", "Previous student", { arg: -1 })}${btn("step-student", "Next student", { arg: 1 })}${btn("go", "Class page", { arg: "class-work", cls: "quiet" })}</div>
-      <div class="two">
-        <div class="stack">
-          <div class="board"><div class="board-items">
-            <div class="obj"><p class="note-small">Question 1 · Number or equation</p><p>Solve for x: 2x + 5 = 13</p>
-              ${REPLAY.slice(0, state.replay + 1)
-                .map((l) => `<p class="math">${l}</p>`)
-                .join("")}
-              ${state.replay === 4 ? `<span class="chip ok">${icon("done")}Right answer</span>` : ""}
-              ${
-                state.myPen && state.showMine
-                  ? `<div class="teacher-mark"><b>Your mark</b>${scribble("teacher", "Your pen mark under the second line")}</div>`
-                  : ""
-              }
-              ${state.comment && state.showMine ? `<div class="teacher-mark"><b>Your comment</b><span>${esc(state.comment)}</span></div>` : ""}
-              ${state.stickers.length && state.showMine ? `<div class="row">${state.stickers.map((x) => `<span class="chip">${icon(STICKERS[x][0])}${STICKERS[x][1]}</span>`).join("")}</div>` : ""}
-            </div>
-          </div></div>
-          <section class="card" aria-labelledby="rep-h"><h2 id="rep-h">Replay</h2>
-            <p>Change ${state.replay + 1} of ${REPLAY.length}</p>
-            <div class="row">${btn("replay", "Earlier", { arg: -1 })}${btn("replay", "Later", { arg: 1 })}${btn("replay-all", "Play from the start", { icon: "play" })}</div>
-          </section>
-        </div>
-        <section class="card" aria-label="Marking">
-          ${choices(
-            "mark",
-            [
-              ["done", "Done"],
-              ["not", "Not yet"],
-            ],
-            state.mark,
-            "Mark",
-          )}
-          ${field("pts", "Points out of 10", state.pts, { note: "Leave empty for no points." })}
-          ${field("comment", "Comment pinned to question 1", state.comment, { lines: 3 })}
-          <fieldset><legend>Stickers</legend><div class="choices">${STICKERS.map((x, i) => btn("sticker", x[1], { arg: i, icon: x[0], pressed: state.stickers.includes(i) })).join("")}</div></fieldset>
-          <div class="row">${btn("my-pen", "Pen mark", { icon: "pen", pressed: state.myPen })}</div>
-          ${sw("showMine", "Show my marks", state.showMine)}
-        </section>
-      </div></div>`;
-    });
+    // ----- Reviewing work: the student's board, with the marking beside it -----
     const STICKERS = [
       ["star", "Great work"],
       ["thumbs", "Good effort"],
       ["redo", "Try again"],
     ];
+    const circled = (text, label) =>
+      `<span class="circled">${text}<svg data-ink viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="${label}"><path vector-effect="non-scaling-stroke" d="M52 3C20 1 3 10 4 21s22 17 50 16 43-9 42-19S76 3 40 5"/></svg></span>`;
+    // One believable story for each of the two assignments: a mistake, or the right work.
+    const WORK = {
+      0: {
+        q: "Solve for x: 2x + 5 = 13",
+        right: ["2x + 5 = 13", "2x = 8", "x = 4"],
+        wrong: ["2x + 5 = 13", "2x = 13 + 5", "2x = 18", "x = 9"],
+        at: 1,
+        circle: ["2x = 13 ", "+ 5"],
+        comment: "You added 5 to the right side. Take 5 away from both sides.",
+      },
+      1: {
+        q: "Find the slope through (1, 2) and (3, 8)",
+        right: ["8 − 2 = 6", "3 − 1 = 2", "slope = 6 ÷ 2 = 3"],
+        wrong: ["8 − 2 = 6", "slope = 6"],
+        at: 1,
+        circle: ["slope = ", "6"],
+        comment: "Divide by the change in x too.",
+      },
+    };
+    const workFor = (a) => WORK[a] || WORK[0];
+    const reviewWork = () => {
+      const w = workFor(state.asg);
+      const m = stateOf(state.sel, state.asg);
+      const ok = m === "d";
+      return { w, m, ok, lines: m === "n" ? [] : ok ? w.right : w.wrong };
+    };
+    function reviewObjects() {
+      const { w, ok, lines } = reviewWork();
+      const upto = Math.min(state.replay, lines.length);
+      const marks = state.showMine && !ok;
+      const work = lines.slice(0, upto).map((l, i) => {
+        if (i !== w.at || !marks) return `<p class="math">${l}</p>`;
+        const text = state.myPen ? w.circle[0] + circled(w.circle[1], "Your pen circle round " + w.circle[1]) : l;
+        const note = state.comment.trim()
+          ? `<div class="pin">${icon("pin")}<p><span class="sr">Your comment: </span>${esc(state.comment)}</p></div>`
+          : "";
+        return `<div class="worked"><p class="math">${text}</p>${note}</div>`;
+      });
+      const first = {
+        id: "q0",
+        label: "Question 1 and the student's work",
+        html: `<p class="note-small">Question 1</p><p><b>${w.q}</b></p>
+        ${lines.length ? work.join("") : "<p class='muted'>Nothing handed in yet.</p>"}
+        ${ok && lines.length && upto === lines.length ? `<span class="chip ok">${icon("done")}Right answer</span>` : ""}
+        ${state.showMine && state.stickers.length ? `<p class="row">${state.stickers.map((x) => `<span class="chip">${icon(STICKERS[x][0])}${STICKERS[x][1]}</span>`).join("")}</p>` : ""}`,
+      };
+      const rest = lines.length
+        ? [
+            {
+              id: "sketch",
+              label: "The student's drawing",
+              html: `${sketch}<p class="note-small">Drawn by the student.</p>`,
+              plain: true,
+            },
+            {
+              id: "q1",
+              label: "Question 2 and the student's work",
+              html: `<p class="note-small">Question 2</p><p><b>Which is the slope of y = 3x − 2?</b></p><p>Chose: 3</p><span class="chip ok">${icon("done")}Right answer</span>`,
+            },
+          ]
+        : [];
+      return [first, ...rest];
+    }
+    const markingHtml = () => {
+      const { lines } = reviewWork();
+      const upto = Math.min(state.replay, lines.length);
+      return `${choices(
+        "mark",
+        [
+          ["d", "Done"],
+          ["b", "Send back"],
+        ],
+        state.mark,
+        "Mark",
+      )}
+        ${field("pts", "Points out of 10", state.pts, { note: "Leave empty for no points." })}
+        ${field("comment", "Comment pinned to the work", state.comment, { lines: 3 })}
+        <fieldset><legend>Stickers</legend><div class="choices">${STICKERS.map((x, i) => btn("sticker", x[1], { arg: i, icon: x[0], pressed: state.stickers.includes(i) })).join("")}</div></fieldset>
+        <div class="row">${btn("my-pen", "Pen circle", { icon: "pen", pressed: state.myPen })}</div>
+        ${sw("showMine", "Show my marks", state.showMine)}
+        <h2>Replay</h2>
+        <p>${lines.length ? `Step ${upto} of ${lines.length}` : "Nothing to replay."}</p>
+        <div class="row">${btn("replay", "Earlier", { arg: -1 })}${btn("replay", "Later", { arg: 1 })}${btn("replay-all", "From the start", { icon: "play" })}</div>`;
+    };
+    function openReview(s) {
+      const w = workFor(state.asg);
+      const m = stateOf(s, state.asg);
+      state.pick = null;
+      state.mark = m === "d" ? "d" : "b";
+      state.pts = m === "d" ? "9" : m === "n" ? "" : "4";
+      state.comment = m === "d" || m === "n" ? "" : w.comment;
+      state.myPen = m !== "d" && m !== "n";
+      state.stickers = [];
+      state.replay = 9;
+      delete views.review;
+    }
+    def("review", "Assignments", "Review one student's work", null, {
+      board: () => ({
+        key: "review",
+        title: `<h1>${esc(state.students[state.sel].name)}</h1>`,
+        state: `<span class="quiet-l3">${esc(state.work[state.asg])}</span>`,
+        strip: [
+          { act: "step-student", arg: -1, label: "Previous student", extra: true },
+          { act: "step-student", arg: 1, label: "Next student", extra: true },
+          { act: "go", arg: "class-work", label: "Class page", extra: true, quiet: true },
+          { act: "return", label: "Return to student", primary: true },
+        ],
+        tools: true,
+        teacherInk: true,
+        objects: reviewObjects(),
+        side: { label: "Marking", html: markingHtml() },
+      }),
+    });
 
     // ----- Goals and reports -----
     const MEASURES = [
@@ -1811,24 +2492,22 @@
       ["time", "Time taken"],
     ];
     const chart = () => {
-      const pts = state.data.map(([, v], i) => [
-        state.data.length > 1 ? 3 + (i * 94) / (state.data.length - 1) : 50,
-        100 - v,
-      ]);
-      const goal = 100 - Math.max(0, Math.min(100, Number(state.goal.target) || 0));
+      const g = goalNow();
+      const pts = g.data.map(([, v], i) => [g.data.length > 1 ? 3 + (i * 94) / (g.data.length - 1) : 50, 100 - v]);
+      const goal = 100 - Math.max(0, Math.min(100, Number(g.target) || 0));
       return `<figure class="stack" style="margin:0">
         <div class="chart"><div class="ys" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
-        <svg viewBox="0 -4 100 108" preserveAspectRatio="none" role="img" aria-label="Graph: ${state.data.map(([d, v]) => `${esc(d)} ${v} percent`).join(", ")}. Goal ${esc(state.goal.target)} percent.">
+        <svg viewBox="0 -4 100 108" preserveAspectRatio="none" role="img" aria-label="Graph: ${g.data.map(([d, v]) => `${esc(d)} ${v} percent`).join(", ")}. Goal ${esc(g.target)} percent.">
           <line class="goal" x1="0" y1="${goal}" x2="100" y2="${goal}"/>
           <polyline class="series" points="${pts.map((p) => p.join(",")).join(" ")}"/>
           ${pts.map((p) => `<line class="pt" x1="${p[0]}" y1="${p[1]}" x2="${p[0]}" y2="${p[1]}"/>`).join("")}
         </svg>
-        <div class="xs" aria-hidden="true"><span>${esc(state.data[0][0])}</span><span>${esc(state.data[state.data.length - 1][0])}</span></div></div>
-        <figcaption class="note-small">Solid line with dots: results. Dashed line: the goal, ${esc(state.goal.target)}%.</figcaption></figure>`;
+        <div class="xs" aria-hidden="true"><span>${esc(g.data[0][0])}</span><span>${esc(g.data[g.data.length - 1][0])}</span></div></div>
+        <figcaption class="note-small">Solid line with dots: results. Dashed line: the goal, ${esc(g.target)}%.</figcaption></figure>`;
     };
     const dataTable = () =>
-      `<table class="data"><caption class="sr">Every data point</caption><thead><tr><th scope="col">Date</th><th scope="col">Correct</th></tr></thead><tbody>${state.data
-        .map(([d, v]) => `<tr><td>${esc(d)}</td><td>${v}%</td></tr>`)
+      `<table class="data"><caption class="sr">Every data point</caption><thead><tr><th scope="col">Date</th><th scope="col">Correct</th></tr></thead><tbody>${goalNow()
+        .data.map(([d, v]) => `<tr><td>${esc(d)}</td><td>${v}%</td></tr>`)
         .join("")}</tbody></table>`;
 
     def(
@@ -1837,11 +2516,11 @@
       "A goal and its data",
       () =>
         `<div class="page">
-      <div class="head"><h1>${esc(LONG)}</h1><div class="row">${btn("go", "Make a report", { arg: "report", cls: "primary" })}</div></div>
+      <div class="head"><h1>${esc(goalName())}</h1><div class="row">${btn("go", "Make a report", { arg: "report", cls: "primary" })}</div></div>
       <div class="two"><div class="stack">
-        <div class="card">${field("goal.text", "Goal", state.goal.text, { lines: 2 })}
-          ${choices("goal.measure", MEASURES, state.goal.measure, "Measured by")}
-          <div class="cards">${field("goal.start", "Starting point (percent)", state.goal.start)}${field("goal.target", "Target (percent)", state.goal.target)}</div>
+        <div class="card">${field(`goals.${state.goalAt}.text`, "Goal", goalNow().text, { lines: 2 })}
+          ${choices(`goals.${state.goalAt}.measure`, MEASURES, goalNow().measure, "Measured by")}
+          <div class="cards">${field(`goals.${state.goalAt}.start`, "Starting point (percent)", goalNow().start)}${field(`goals.${state.goalAt}.target`, "Target (percent)", goalNow().target)}</div>
         </div>
         <div class="card"><h2>Progress</h2>${chart()}${dataTable()}</div>
       </div>
@@ -1867,7 +2546,7 @@
       const r = state.rep;
       return `<div class="page narrow">
       <div class="head"><h1>Progress report</h1></div>
-      <p class="muted">${esc(LONG)}</p>
+      <p class="muted">${esc(goalName())}</p>
       <div class="card">
         ${choices(
           "rep.range",
@@ -1881,8 +2560,8 @@
         )}
         ${r.range === "custom" ? `<div class="cards">${field("rep.from", "From", r.from, { type: "date" })}${field("rep.to", "To", r.to, { type: "date" })}</div>` : ""}
       </div>
-      <fieldset class="card"><legend>Include</legend>${INCLUDE.map(([k, l]) => tick("inc." + k, l, state.inc[k])).join("")}</fieldset>
-      <div class="card">${field("note", "Summary, filled in from the numbers", state.note, { lines: 4, note: "Change any words you like." })}
+      <section class="card" aria-labelledby="inc-h"><h2 id="inc-h">Include</h2>${INCLUDE.map(([k, l]) => tick("inc." + k, l, state.inc[k])).join("")}</section>
+      <div class="card">${field(`goals.${state.goalAt}.note`, "Summary, filled in from the numbers", summary(), { lines: 4, note: "Change any words you like." })}
         ${sw("rep.iep", "Format as an IEP report", r.iep, "Only for this report. The switch isn't saved.")}</div>
       <div class="row">${btn("go", "Show the report", { arg: "report-page", cls: "primary" })}${btn("go", "Back to the goal", { arg: "goal", cls: "quiet" })}</div></div>`;
     });
@@ -1905,18 +2584,18 @@
         year: "August 17 to December 22, 2026",
         custom: `${state.rep.from} to ${state.rep.to}`,
       })[state.rep.range];
-    const now = () => state.data[state.data.length - 1][1];
+    const now = () => latest()[1];
     const reportText = () => {
       const w = words();
       return [
-        `${w.title}: ${LONG}`,
+        `${w.title}: ${goalName()}`,
         rangeText(),
-        `${w.goal}: ${state.goal.text}`,
+        `${w.goal}: ${goalNow().text}`,
         state.inc.levels
-          ? `${w.start}: ${state.goal.start}%. ${w.now}: ${now()}%. ${w.target}: ${state.goal.target}%.`
+          ? `${w.start}: ${goalNow().start}%. ${w.now}: ${now()}%. ${w.target}: ${goalNow().target}%.`
           : "",
         state.inc.supports ? `${w.supports}: extra time (1.5 times), read aloud.` : "",
-        state.inc.comments ? `${w.comments}: ${state.note}` : "",
+        state.inc.comments ? `${w.comments}: ${summary()}` : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -1929,15 +2608,15 @@
       <div class="row">${btn("out", "Copy text", { arg: "text", popup: true })}${btn("out", "Word document", { arg: "word", popup: true })}${btn("out", "CSV of the data", { arg: "csv", popup: true })}${btn("go", "Change the report", { arg: "report", cls: "quiet" })}</div>
       <article class="paper">
         <h1>${w.title}</h1>
-        <p><b>${esc(LONG)}</b><br>${esc(rangeText())}</p>
-        <section><h2>${w.goal}</h2><p>${esc(state.goal.text)}</p></section>
-        ${i.levels ? `<section><table class="data"><caption class="sr">Levels</caption><tbody><tr><th scope="row">${w.start}</th><td>${esc(state.goal.start)}%</td></tr><tr><th scope="row">${w.now}</th><td>${now()}%</td></tr><tr><th scope="row">${w.target}</th><td>${esc(state.goal.target)}%</td></tr></tbody></table></section>` : ""}
-        ${i.comments ? `<section><h2>${w.comments}</h2><p>${esc(state.note)}</p></section>` : ""}
+        <p><b>${esc(goalName())}</b><br>${esc(rangeText())}</p>
+        <section><h2>${w.goal}</h2><p>${esc(goalNow().text)}</p></section>
+        ${i.levels ? `<section><table class="data"><caption class="sr">Levels</caption><tbody><tr><th scope="row">${w.start}</th><td>${esc(goalNow().start)}%</td></tr><tr><th scope="row">${w.now}</th><td>${now()}%</td></tr><tr><th scope="row">${w.target}</th><td>${esc(goalNow().target)}%</td></tr></tbody></table></section>` : ""}
+        ${i.comments ? `<section><h2>${w.comments}</h2><p>${esc(summary())}</p></section>` : ""}
         ${i.graph ? `<section><h2>Progress</h2>${chart()}</section>` : ""}
         ${i.supports ? `<section><h2>${w.supports}</h2><p>Extra time (1.5 times), read aloud.</p></section>` : ""}
         ${i.samples ? `<section><h2>Samples of work</h2><p class="math">2x + 5 = 13</p><p class="math">2x = 8</p><p class="math">x = 4</p></section>` : ""}
         ${i.table ? `<section><h2>Every data point</h2>${dataTable()}</section>` : ""}
-        ${i.mistakes ? `<section><h2>Common mistakes</h2><p>Forgetting to change both sides of the equation.</p></section>` : ""}
+        ${i.mistakes ? `<section><h2>Common mistakes</h2><p>Adding a number to one side instead of taking it away from both.</p></section>` : ""}
       </article></div>`;
     });
 
@@ -1954,31 +2633,33 @@
     );
 
     // ----- The class panel over a board -----
-    def(
-      "panel",
-      "Class",
-      "Class panel over a board",
-      () =>
-        `<div class="page">
-      <div class="head"><h1>Lesson 4: solving equations</h1><div class="row">${btn("panel", "Class", { icon: "class", pressed: state.panelOpen !== false })}</div></div>
-      ${hint("<kbd>/</kbd> to say what you want, <kbd>Tab</kbd> through the board")}
-      <div class="board${state.panelOpen !== false ? " with-panel" : ""}">
-        <div class="board-items">
-          <div class="obj"><p class="math">2x + 5 = 13</p><p>Take 5 from both sides first.</p></div>
-          <div class="obj"><p class="math">y = 3x − 2</p><p class="muted">Slope 3, crosses the y axis at −2</p></div>
-        </div>
-        ${
-          state.panelOpen !== false
-            ? `<aside class="panel" aria-label="Class panel"><h2>Period 2</h2>
-          <p class="row">${icon("hand")}<span>Stuck: ${state.stuck.length}</span></p>
-          <p class="row">${icon("away")}<span>Away: ${state.away.length}</span></p>
-          ${btn("pause", state.paused ? "Resume screens" : "Pause screens", { icon: state.paused ? "play" : "pause" })}
-          ${btn("go", "Open class page", { arg: "class-work", cls: "quiet" })}</aside>`
-            : ""
-        }
-      </div>
-      ${dock(false)}</div>`,
-    );
+    def("panel", "Class", "Class panel over a board", null, {
+      enter: () => (state.float = "class"),
+      board: () => ({
+        key: "lesson",
+        strip: [],
+        hint: "<kbd>/</kbd> to say what you want, <kbd>Tab</kbd> through the board",
+        tools: true,
+        objects: [
+          {
+            id: "o1",
+            label: "Equation 2x + 5 = 13",
+            html: `<p class="math">2x + 5 = 13</p><p>Take 5 from both sides first.</p>`,
+          },
+          { id: "o2", label: "Graph of y = 3x − 2", html: `<p>y = 3x − 2</p>${figure()}` },
+          { id: "o3", label: "Pen drawing", html: sketch, plain: true },
+          { id: "o4", label: "Worked example", html: `<p class="math">2x = 8</p><p class="math">x = 4</p>` },
+          ...(state.extra.lesson || []).map((x) => plain(x.id, x.kind)),
+        ],
+        ctx: (id) =>
+          id
+            ? [
+                { act: "tool", icon: "pen", label: "Edit", word: true },
+                { act: "read", icon: "read", label: "Read aloud" },
+              ]
+            : [],
+      }),
+    });
 
     // ----- Student -----
     def(
@@ -2074,8 +2755,22 @@
       { student: true },
     );
 
-    // One question, answerable. `test` hides checking and shuffles choices.
+    // One question, answerable, as a box on the board. `test` hides checking and shuffles the choices.
     const ansVal = (k, d = "") => (state.ans[k] === undefined ? d : state.ans[k]);
+    // A small grid for plotting: by the buttons, or by pressing where the point goes.
+    function plotter(k, what) {
+      const p = state.ans[k + "p"] || [2, 2];
+      const pts = state.ans[k] || [];
+      const X = (v) => 10 + v * 16;
+      const Y = (v) => 90 - v * 16;
+      return `<svg class="plot" viewBox="0 0 100 100" data-plot="${k}" role="img" aria-label="${what}: grid from 0 to 5. ${pts.length} points placed. The cursor is at ${p[0]}, ${p[1]}.">
+          <path stroke-width="0.6" d="${[0, 1, 2, 3, 4, 5].map((v) => `M${X(v)} 10V90M10 ${Y(v)}H90`).join("")}"/>
+          ${pts.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" style="fill:var(--accent)"/>`).join("")}
+          <rect x="${X(p[0]) - 6}" y="${Y(p[1]) - 6}" width="12" height="12" stroke-dasharray="3 2"/></svg>
+          <p class="note-small">The grid goes from 0 to 5, across and up.</p>
+          <p>Cursor at (${p[0]}, ${p[1]}). Points: ${pts.map((a) => `(${a[0]}, ${a[1]})`).join(", ") || "none yet"}</p>
+          <div class="row">${btn("move", "Left", { arg: k + "|0|-1" })}${btn("move", "Right", { arg: k + "|0|1" })}${btn("move", "Down", { arg: k + "|1|-1" })}${btn("move", "Up", { arg: k + "|1|1" })}${btn("point", "Put a point", { arg: k })}${btn("unpoint", "Take one back", { arg: k })}</div>`;
+    }
     function question(q, n, o = {}) {
       const k = "q" + n;
       let body = "";
@@ -2117,21 +2812,9 @@
             ),
           )
           .join("");
-      else if (q.type === "graph") {
-        const p = state.ans[k + "p"] || [2, 2];
-        const pts = state.ans[k] || [];
-        const X = (v) => 10 + v * 16;
-        const Y = (v) => 90 - v * 16;
-        body = `<svg class="ink" viewBox="0 0 100 100" role="img" aria-label="Grid from 0 to 5. ${pts.length} points placed. The cursor is at ${p[0]}, ${p[1]}.">
-          <path stroke-width="0.6" d="${[0, 1, 2, 3, 4, 5].map((v) => `M${X(v)} 10V90M10 ${Y(v)}H90`).join("")}"/>
-          ${pts.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" style="fill:var(--accent)"/>`).join("")}
-          <rect x="${X(p[0]) - 6}" y="${Y(p[1]) - 6}" width="12" height="12" stroke-dasharray="3 2"/></svg>
-          <p class="note-small">The grid goes from 0 to 5, across and up.</p>
-          <p>Cursor at (${p[0]}, ${p[1]}). Points: ${pts.map((a) => `(${a[0]}, ${a[1]})`).join(", ") || "none yet"}</p>
-          <div class="row">${btn("move", "Left", { arg: k + "|0|-1" })}${btn("move", "Right", { arg: k + "|0|1" })}${btn("move", "Down", { arg: k + "|1|-1" })}${btn("move", "Up", { arg: k + "|1|1" })}${btn("point", "Put a point", { arg: k })}${btn("unpoint", "Take one back", { arg: k })}</div>`;
-      } else if (q.type === "geo")
-        body = `<svg class="ink" viewBox="0 0 120 90" role="img" aria-label="A triangle with corners A, at the bottom left, B, at the bottom right, and C, above A."><path d="M15 75H105L15 15Z M15 65h10v10"/><text x="3" y="86">A</text><text x="108" y="86">B</text><text x="3" y="13">C</text></svg>
-          <p class="note-small">A is bottom left, B bottom right, C top left.</p>
+      else if (q.type === "graph") body = plotter(k, "Your graph");
+      else if (q.type === "geo")
+        body = `${triangle}<p class="note-small">A is bottom left, B bottom right, C top left.</p>
           ${choices(
             "ans." + k,
             [
@@ -2145,96 +2828,147 @@
       else
         body = `${field("ans." + k, "Your answer", ansVal(k), { lines: 3 })}
           <div class="row">${btn("draw", "Draw", { arg: k, icon: "pen", pressed: !!state.ans[k + "d"] })}${btn("dictate", "Dictate", { arg: k })}</div>
-          ${state.ans[k + "d"] ? `<div class="obj">${scribble("", "Your drawing")}</div>` : ""}`;
+          ${state.ans[k + "d"] ? `<div>${scribble("", "Your drawing")}</div>` : ""}`;
       const checked = state.ans[k + "c"];
       const canCheck = !o.test && q.type !== "open" && state.check === "now";
-      return `<section class="obj" aria-label="Question ${n + 1}"><p class="note-small">Question ${n + 1} of ${o.total}</p><p><b>${esc(q.text)}</b></p>${body}
-        ${canCheck ? `<div class="row">${state.tools.hints && state.students[0].hints ? btn("hint", "Hint", { popup: true, aria: "Hint for question " + (n + 1) }) : ""}${btn("check", "Check", { arg: n, aria: "Check question " + (n + 1) })}${checked ? `<span class="chip ${checked === "ok" ? "ok" : "warn"}">${icon(checked === "ok" ? "done" : "redo")}${checked === "ok" ? "That's right" : "Check this again"}</span>` : ""}</div>` : ""}</section>`;
+      return `<p class="note-small">Question ${n + 1} of ${o.total}</p><p><b>${esc(q.text)}</b></p>${body}
+        ${canCheck ? `<div class="row">${state.tools.hints && state.students[0].hints ? btn("hint", "Hint", { popup: true, aria: "Hint for question " + (n + 1) }) : ""}${btn("check", "Check", { arg: n, aria: "Check question " + (n + 1) })}${checked ? `<span class="chip ${checked === "ok" ? "ok" : "warn"}">${icon(checked === "ok" ? "done" : "redo")}${checked === "ok" ? "That's right" : "Check this again"}</span>` : ""}</div>` : ""}`;
     }
     const STUDENT_QS = ["num", "multi", "graph", "steps", "table", "match", "geo", "open"].map((t) => ({
       type: t,
       text: DEFAULTS[t][0],
     }));
-    const workBar = (o = {}) =>
-      `<div class="row">${sw("one", "One question at a time", state.one)}</div>
-       <div class="row">${btn("stuck", "I'm stuck", { icon: "hand", pressed: state.stuckMe })}${o.calc === false || !state.tools.calc ? "" : btn("calc", "Calculator", { popup: true })}${btn("go", "My work", { arg: "student-home", cls: "quiet" })}</div>`;
-    const questionsHtml = (o) => {
+
+    function studentObjects(o) {
       const total = STUDENT_QS.length;
-      if (!state.one) return STUDENT_QS.map((q, i) => question(q, i, { ...o, total })).join("");
-      const at = state.at;
-      return `${question(STUDENT_QS[at], at, { ...o, total })}
-        <div class="row">${btn("at", "Previous question", { arg: -1 })}${btn("at", "Next question", { arg: 1 })}</div>`;
-    };
-    const workPage = (extra = "", o = {}) =>
-      `<div class="page narrow">
-      <div class="head"><h1>${esc(o.title || LONG_TITLE)}</h1></div>
-      ${extra}
-      ${state.stuckMe ? banner("Your teacher can see you asked for help. Keep going if you can.", "", "hand") : ""}
-      ${state.handed && !o.test ? banner("Handed in. Well done.", "ok", "done") : ""}
-      ${workBar(o)}
-      ${hint("<kbd>Tab</kbd> to the next box or button")}
-      <div class="board"><div class="board-items">${questionsHtml(o)}</div></div>
-      <div class="row">${btn("hand-in", o.test ? "Hand in the test" : "Hand in", { cls: "primary", popup: true })}</div></div>`;
-    def("student-work", "Student: work", "Doing an assignment", () => workPage(), {
+      const qo = (q, i) => ({ id: "q" + i, label: `Question ${i + 1}`, html: question(q, i, { ...o, total }) });
+      if (state.one) return [qo(STUDENT_QS[state.at], state.at)];
+      const all = STUDENT_QS.map(qo);
+      return [
+        all[0],
+        {
+          id: "work",
+          label: "Your working",
+          html: `<p class="note-small">Your working</p><p class="math">4x = 20</p>${scribble("", "Your pen line under it")}`,
+          plain: true,
+        },
+        ...all.slice(1, 3),
+        { id: "fig", label: "Graph of y = 3x − 2", html: `<p>y = 3x − 2</p>${figure()}` },
+        ...all.slice(3),
+        ...(state.extra.student || []).map((x) => plain(x.id, x.kind)),
+      ];
+    }
+    // The slim strip of a student's assignment, and the rest is the board.
+    function studentBoard(o = {}) {
+      const test = !!o.test;
+      const waiting = o.offline && state.offline;
+      const saved = waiting
+        ? `${icon("offline")}<span>No internet. Saved on this device.</span>`
+        : o.offline
+          ? `${icon("done")}<span>Back online. Sent.</span>`
+          : state.handed && !test
+            ? `${icon("done")}<span>Handed in</span>`
+            : `${icon("done")}<span>Saved</span>`;
+      const time = test
+        ? `<span>${state.showTime ? "<b>18 minutes left</b>, with your extra time" : "Time hidden"}</span>`
+        : "";
+      const stuck = state.stuckMe ? `<span class="chip warn">${icon("hand")}Your teacher can see you asked</span>` : "";
+      const move = state.one
+        ? [
+            { act: "at", arg: -1, label: "Previous question" },
+            { act: "at", arg: 1, label: "Next question" },
+          ]
+        : [{ act: "next-q", label: "Next question", extra: true }];
+      return {
+        key: state.one ? "one" : "student",
+        student: true,
+        one: state.one,
+        title: `<h1>${esc(test ? "Unit 3 test" : LONG_TITLE)}</h1>`,
+        state: `${saved} ${time} ${stuck}`,
+        strip: [
+          ...(waiting ? [{ act: "online", label: "Pretend it's back", extra: true }] : []),
+          ...(test
+            ? [{ act: "time", label: state.showTime ? "Hide the time" : "Show the time", extra: true, quiet: true }]
+            : []),
+          ...move,
+          { act: "one", label: "One at a time", pressed: state.one, extra: true },
+          { act: "stuck", label: "I'm stuck", icon: "hand", pressed: state.stuckMe, extra: true },
+          ...(state.tools.calc && (!test || state.students[0].calc)
+            ? [{ act: "calc", label: "Calculator", popup: true, extra: true }]
+            : []),
+          { act: "go", arg: "student-home", label: "My work", extra: true, quiet: true },
+          { act: "hand-in", label: test ? "Hand in the test" : "Hand in", primary: true, popup: true },
+        ],
+        hint: "<kbd>Tab</kbd> from question to question",
+        tools: true,
+        objects: studentObjects(o),
+      };
+    }
+    def("student-work", "Student: work", "Doing an assignment", null, {
       student: true,
       enter: () => (state.one = false),
+      board: () => studentBoard(),
     });
-    def("student-one", "Student: work", "One question at a time", () => workPage(), {
+    def("student-one", "Student: work", "One question at a time", null, {
       student: true,
       enter: () => (state.one = true),
+      board: () => studentBoard(),
     });
-    def(
-      "student-test",
-      "Student: work",
-      "A test with time left",
-      () =>
-        workPage(
-          `<div class="banner"><span>${state.showTime ? "<b>18 minutes left</b>, with your extra time." : "The time is hidden."}</span>${btn("time", state.showTime ? "Hide the time" : "Show the time")}</div>`,
-          { test: true, title: "Unit 3 test", calc: state.students[0].calc },
-        ),
-      { student: true },
-    );
-    def(
-      "student-paused",
-      "Student: work",
-      "Paused by the teacher",
-      () =>
-        `<div class="page narrow paused">
-      <div class="banner warn">${icon("pause")}<span><b>Look up: your teacher paused the screens.</b> Your work is saved.</span></div>
-      <div class="row">${btn("read", "Read this aloud")}</div>
-      <h1>${esc(LONG_TITLE)}</h1>
-      <div class="board"><div class="board-items"><div class="obj"><p>Solve for x: 4x − 3 = 17</p><p class="math">4x = 20</p></div></div></div></div>`,
-      { student: true },
-    );
-    def(
-      "student-returned",
-      "Student: work",
-      "Work sent back",
-      () =>
-        `<div class="page narrow">
-      <div class="head"><h1>Slope from two points</h1></div>
-      ${banner("Sent back to fix. 6 of 10 points.", "warn", "redo")}
-      <div class="board"><div class="board-items"><div class="obj"><p>Find the slope through (1, 2) and (3, 8).</p>
-        <p class="math">8 − 2 = 6</p><p class="math">slope = 6</p>
-        <div class="teacher-mark"><b>Your teacher's mark</b>${scribble("teacher", "Your teacher's pen mark under the last line")}</div>
-        <div class="teacher-mark"><b>Your teacher says</b><span>Divide by the change in x too.</span></div>
-        <div class="row"><span class="chip">${icon("thumbs")}Good effort</span></div>
-      </div></div></div>
-      <div class="row">${btn("go", "Fix and hand in again", { arg: "student-work", cls: "primary" })}${btn("go", "My work", { arg: "student-home", cls: "quiet" })}</div></div>`,
-      { student: true },
-    );
-    def(
-      "student-offline",
-      "Student: work",
-      "No internet",
-      () =>
-        workPage(
-          state.offline
-            ? `<div class="banner warn">${icon("offline")}<span><b>No internet.</b> Keep working. It's saved on this device and sent later.</span>${btn("online", "Pretend it's back")}</div>`
-            : banner("Back online. Your work was sent.", "ok", "done"),
-        ),
-      { student: true, enter: () => (state.offline = true) },
-    );
+    def("student-test", "Student: work", "A test with time left", null, {
+      student: true,
+      enter: () => (state.one = false),
+      board: () => studentBoard({ test: true }),
+    });
+    def("student-offline", "Student: work", "No internet", null, {
+      student: true,
+      enter: () => ((state.offline = true), (state.one = false)),
+      board: () => studentBoard({ offline: true }),
+    });
+    def("student-paused", "Student: work", "Paused by the teacher", null, {
+      student: true,
+      enter: () => (state.one = false),
+      board: () => ({
+        key: "paused",
+        student: true,
+        dim: true,
+        title: `<h1>${esc(LONG_TITLE)}</h1>`,
+        strip: [],
+        over: `${icon("pause")}<p><b>Look up: your teacher paused the screens.</b> Your work is saved.</p>${btn("read", "Read aloud", { icon: "read" })}`,
+        tools: false,
+        objects: studentObjects({}),
+      }),
+    });
+    def("student-returned", "Student: work", "Work sent back", null, {
+      student: true,
+      enter: () => (state.one = false),
+      board: () => ({
+        key: "returned",
+        student: true,
+        title: "<h1>Slope from two points</h1>",
+        state: `${icon("redo")}<span>Sent back to fix: 6 of 10 points</span>`,
+        strip: [
+          { act: "go", arg: "student-home", label: "My work", extra: true, quiet: true },
+          { act: "hand-again", label: "Hand in again", primary: true },
+        ],
+        hint: "Fix it on the board, then hand it in again",
+        tools: true,
+        objects: [
+          {
+            id: "q0",
+            label: "Question 1, your work and what your teacher said",
+            html: `<p class="note-small">Sent back</p><p><b>${WORK[1].q}</b></p><p class="math">8 − 2 = 6</p>
+              <div class="worked"><p class="math">slope = ${circled("6", "Your teacher's pen circle round 6")}</p><div class="pin">${icon("pin")}<p><span class="sr">Your teacher says: </span>${WORK[1].comment}</p></div></div>
+              <p class="row"><span class="chip">${icon("thumbs")}Good effort</span></p>`,
+          },
+          {
+            id: "fig",
+            label: "Graph of the two points",
+            html: `<p>The two points</p><svg class="plot" viewBox="0 0 100 100" role="img" aria-label="A grid with the points 1, 2 and 3, 8"><path stroke-width="0.6" d="${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((v) => `M${10 + v * 10} 10V90M10 ${90 - v * 10}H90`).join("")}"/><circle cx="20" cy="70" r="3.5" style="fill:var(--accent)"/><circle cx="40" cy="10" r="3.5" style="fill:var(--accent)"/></svg>`,
+          },
+          { id: "work", label: "Room to work", html: `<p class="note-small">Room to work</p>`, plain: true },
+        ],
+      }),
+    });
 
     // ----- Without a license -----
     def(
@@ -2255,7 +2989,7 @@
       "Without a license",
       "The demo class",
       () =>
-        `<div class="page">${classHead("class-work", btn("go", "Leave the demo", { arg: "license", cls: "primary" }))}
+        `<div class="page">${classHead("class-work", btn("go", "New assignment", { arg: "make-board", cls: "primary", icon: "plus" }))}
       <p>Look around: open a mark, try the Live tab, build a report.</p>${grid()}</div>`,
       { enter: () => (state.demo = true) },
     );
@@ -2341,6 +3075,533 @@
         .join("")}</ul></div>`;
     });
 
+    // ---------- The board: MathCanvas's canvas, its chrome, and what happens on it ----------
+    let cfg = null; // The board on show, or null on a page screen.
+    const views = {};
+    const history = { undo: [], redo: [] };
+    const canvasEl = () => $("#canvas");
+    const worldEl = () => $("#world");
+    const px = () => parseFloat(getComputedStyle(root).fontSize);
+    const cssPx = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name)) * px();
+    const shown = (el) => !!el && !el.hidden && getComputedStyle(el).display !== "none";
+
+    const tool = (act, ic, label, o = {}) =>
+      `<button type="button" class="tool${o.cls ? " " + o.cls : ""}" data-act="${act}"${o.arg !== undefined ? ` data-arg="${esc(o.arg)}"` : ""}${
+        o.pressed !== undefined ? ` aria-pressed="${o.pressed}"` : ""
+      }${o.popup ? ' aria-haspopup="dialog"' : ""}${o.core ? " data-core" : ""}${o.wide ? " data-wide" : ""} title="${esc(o.title || label)}" aria-label="${esc(o.title || label)}">${
+        ic === "aa" ? "Aa" : icon(ic)
+      }${o.word ? `<span>${esc(label)}</span>` : `<span class="lbl">${esc(label)}</span>`}</button>`;
+
+    const TOOLS = [
+      ["select", "Select", true],
+      ["move", "Move"],
+      ["pen", "Pen", true],
+      ["highlight", "Highlighter"],
+      ["eraser", "Eraser"],
+      ["shape", "Shapes"],
+      ["text", "Text"],
+      ["math", "Formula", true],
+      ["graph", "Graph"],
+      ["numline", "Number line"],
+      ["geo", "Geometry"],
+      ["table", "Table"],
+    ];
+    const toolButton = ([id, label, core]) => tool("tool", id, label, { arg: id, pressed: state.tool === id, core });
+
+    // A strip button: the one that is the main action is filled; the others step into the menu when room runs out.
+    const stripItem = (i) =>
+      btn(i.act, i.label, {
+        arg: i.arg,
+        cls: [i.primary ? "primary" : "", i.quiet ? "quiet" : "", i.extra ? "extra" : ""].join(" ").trim(),
+        icon: i.icon,
+        pressed: i.pressed,
+        popup: i.popup,
+        aria: i.aria,
+      });
+
+    function boardHtml(c) {
+      const items = c.strip || [];
+      const before = items.filter((i) => !i.primary);
+      const main = items.filter((i) => i.primary);
+      const teacher = !c.student;
+      return `<div class="bd${c.tools ? "" : " no-menu"}" data-level="0" data-strip="0">
+        <div class="strip${items.length || c.title ? "" : " bare"}" data-chrome>
+          <button type="button" class="btn icon only-l3" data-act="menu" aria-haspopup="dialog" aria-label="Menu" title="Menu">${icon("menu")}</button>
+          ${c.title || ""}${(c.title || "").startsWith("<h1") ? "" : `<h1 class="sr">${c.key === "make" ? "New assignment" : "Lesson board"}</h1>`}${c.state ? `<p class="state">${c.state}</p>` : ""}
+          ${before.map(stripItem).join("")}
+          ${c.tools ? btn("tools-menu", "Tools", { cls: "only-l3 roomy", popup: true, icon: "pen" }) + btn("add-menu", "Add", { cls: "only-l3 roomy", popup: true, icon: "plus" }) : ""}
+          ${c.side ? btn("side", c.side.label, { cls: "only-dialog", popup: true }) : ""}
+          ${c.ctx ? btn("actions", "Actions", { cls: "only-sel", popup: true, icon: "more" }) : ""}
+          ${main.map(stripItem).join("")}
+        </div>
+        <div class="bd-main">
+          <div class="canvas${state.tool === "pen" || state.tool === "highlight" ? " drawing" : ""}" id="canvas" tabindex="0" role="region" aria-label="Board. Arrow keys move it, plus and minus zoom, Tab goes through what is on it.">
+            ${c.hint ? `<p class="key-hint" data-chrome>${c.hint}</p>` : ""}
+            ${
+              c.tools
+                ? `<div class="isl tl" data-chrome>${tool("menu", "menu", "Menu", { popup: true })}
+              <button type="button" class="cmd" data-act="cmd" aria-haspopup="dialog">${icon("search")}<span>What would you like to do?</span><kbd aria-hidden="true">/</kbd></button>
+              ${tool("cmd", "search", "What would you like to do?", { cls: "find", popup: true })}${tool("mic", "mic", "Hold to talk")}</div>`
+                : ""
+            }
+            <div class="isl tr" data-chrome>
+              ${tool("read", "read", "Read aloud", { wide: true })}
+              ${c.tools ? tool("float", "panel", "Board panel", { arg: "board", wide: true, pressed: state.float === "board" }) : ""}
+              ${tool("look", "aa", "Settings", { popup: true, title: "Aa: settings" })}
+              ${teacher ? tool("float", "class", "Class", { arg: "class", pressed: state.float === "class" }) : ""}
+            </div>
+            <div class="world${c.dim ? " dim" : ""}" id="world" data-canvas-world>
+              ${c.objects
+                .map(
+                  (o) =>
+                    `<div class="obj${o.plain ? " plain" : ""}${state.pick === o.id && c.ctx ? " selected" : ""}" data-canvas-object data-obj="${o.id}" tabindex="0" role="group" aria-label="${esc(o.label)}"${c.dim ? " inert" : ""}>${o.html}</div>`,
+                )
+                .join("")}
+              <svg class="pens" data-ink aria-hidden="true">${(state.ink[c.key] || [])
+                .map(
+                  (s) =>
+                    `<polyline points="${s.points.map((p) => p.join(",")).join(" ")}"${s.teacher ? ' style="stroke:var(--danger)"' : ""}${s.wide ? ' style="stroke-width:12;opacity:0.35"' : ""}/>`,
+                )
+                .join("")}</svg>
+            </div>
+            ${c.ctx ? '<div class="isl ctx" data-chrome data-selection-bar role="toolbar" aria-label="Tools for what is selected" hidden></div>' : ""}
+            ${
+              c.tools
+                ? `<div class="isl zm" data-chrome role="group" aria-label="Zoom">${tool("zoom", "plus", "Zoom in", { arg: 1 })}<button type="button" class="tool" data-act="zoom" data-arg="0" title="Zoom to 100%" aria-label="Zoom ${Math.round((views[c.key]?.z || 1) * 100)}%, set to 100%"><span id="zoom-pct">${Math.round((views[c.key]?.z || 1) * 100)}</span></button>${tool("zoom", "minus", "Zoom out", { arg: -1 })}${tool("fit-all", "fit", "Fit all")}</div>
+            <div class="isl vw" data-chrome>${tool("view-menu", "fit", "View and pages", { popup: true, word: true })}</div>
+            <div class="isl pg" data-chrome role="group" aria-label="Pages and history">${tool("page", "page", "Page 1 of 1", { word: true })}${tool("undo", "undo", "Undo")}${tool("redo", "redo2", "Redo")}</div>
+            <div class="isl dk" data-chrome role="toolbar" aria-label="Tools">${TOOLS.map(toolButton).join("")}${tool("tools-menu", "more", "More tools", { popup: true, cls: "more-tools", core: true })}${tool("add-menu", "plus", "Add", { popup: true, core: true })}</div>`
+                : ""
+            }
+            ${state.float ? floatHtml(state.float) : ""}
+            ${c.over ? `<div class="over" data-chrome>${c.over}</div>` : ""}
+          </div>
+          ${c.side ? `<aside class="side" data-chrome aria-label="${esc(c.side.label)}">${c.side.html}</aside>` : ""}
+        </div>
+      </div>`;
+    }
+
+    const classPanelBody = () =>
+      `<p class="row">${icon("hand")}<span>Stuck: ${state.stuck.length}</span></p>
+       <p class="row">${icon("away")}<span>Away: ${state.away.length}</span></p>
+       ${btn("pause", state.paused ? "Resume screens" : "Pause screens", { icon: state.paused ? "play" : "pause" })}
+       ${btn("go", "Open class page", { arg: "class-work", cls: "quiet" })}`;
+    const boardPanelBody = () =>
+      `<ul class="stack">${cfg.objects.map((o) => `<li>${btn("show-obj", o.label, { arg: o.id, cls: "quiet" })}</li>`).join("")}</ul>`;
+    const floatHtml = (which) =>
+      `<aside class="float" data-chrome aria-label="${which === "class" ? "Class panel" : "Board panel"}">
+        <div class="row between"><h2>${which === "class" ? "Period 2" : "On this board"}</h2><button type="button" class="btn icon quiet" data-act="float" data-arg="${which}" aria-label="Close the panel" title="Close">${icon("close")}</button></div>
+        ${which === "class" ? classPanelBody() : boardPanelBody()}</aside>`;
+
+    // ----- Fitting the chrome to the window: each level puts more of it away, until nothing touches -----
+    const box = (el) => {
+      const c = canvasEl().getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return {
+        l: r.left - c.left,
+        t: r.top - c.top,
+        r: r.right - c.left,
+        b: r.bottom - c.top,
+        w: r.width,
+        h: r.height,
+      };
+    };
+    const part = (s) => {
+      const el = $("#canvas " + s);
+      return shown(el) ? box(el) : null;
+    };
+    function free() {
+      const canvas = canvasEl();
+      const gap = Math.max(8, cssPx("--size-gap"));
+      const f = { l: 8, t: 8, r: canvas.clientWidth - 8, b: canvas.clientHeight - 8 };
+      const zm = part(".zm");
+      if (zm) f.l = zm.r + gap;
+      for (const s of [".tl", ".tr", ".over"]) {
+        const p = part(s);
+        if (p) f.t = Math.max(f.t, p.b + gap);
+      }
+      const hintBox = part(".key-hint");
+      if (hintBox) f.t = Math.max(f.t, hintBox.b + gap);
+      for (const s of [".dk", ".pg", ".vw"]) {
+        const p = part(s);
+        if (p) f.b = Math.min(f.b, p.t - gap);
+      }
+      const fl = part(".float");
+      if (fl && fl.l - gap - f.l > 8 * px()) f.r = fl.l - gap;
+      f.w = f.r - f.l;
+      f.h = f.b - f.t;
+      return f;
+    }
+    function trimDock() {
+      const dock = $("#canvas .dk");
+      if (!dock) return;
+      const all = [...dock.querySelectorAll(".tool")];
+      const more = $(".more-tools", dock);
+      for (const t of all) t.hidden = false;
+      more.hidden = true;
+      const spare = all.filter((t) => !t.hasAttribute("data-core")).reverse();
+      for (const t of spare) {
+        if (!shown(dock) || dock.offsetWidth <= canvasEl().clientWidth - 16) break;
+        t.hidden = true;
+        more.hidden = false;
+      }
+    }
+    function placeChrome() {
+      const canvas = canvasEl();
+      const gap = Math.max(4, cssPx("--size-gap"));
+      const dock = part(".dk");
+      for (const s of [".zm", ".pg", ".vw"]) {
+        const el = $("#canvas " + s);
+        if (!el) continue;
+        el.style.bottom = "8px";
+        if (!shown(el) || !dock) continue;
+        const b = box(el);
+        if (b.r + gap > dock.l && b.l - gap < dock.r) el.style.bottom = dock.h + 8 + gap + "px";
+      }
+      const tl = part(".tl");
+      const tr = part(".tr");
+      const h = $("#canvas .key-hint");
+      if (h) {
+        // The hint shows only where it fits whole: between the corners, or not at all.
+        h.style.display = "";
+        const left = tl ? tl.r + gap : 8;
+        const room = (tr ? tr.l - gap : canvas.clientWidth - 8) - left;
+        if (h.scrollWidth > room) h.style.display = "none";
+        else {
+          h.style.left = left + (room - h.offsetWidth) / 2 + "px";
+          h.style.top = 8 + Math.max(0, ((tr ? tr.h : h.offsetHeight) - h.offsetHeight) / 2) + "px";
+        }
+      }
+      const under = Math.max(tl ? tl.b : 0, tr ? tr.b : 0) + gap;
+      const over = $("#canvas .over");
+      if (over) over.style.top = Math.max(8, under) + "px";
+      const fl = $("#canvas .float");
+      if (fl) {
+        fl.style.top = Math.max(8, under) + "px";
+        const low = [".dk", ".pg", ".vw"].map(part).filter(Boolean);
+        const bottom = Math.min(canvas.clientHeight - 8, ...low.map((p) => p.t - gap));
+        fl.style.maxHeight = Math.max(6 * px(), bottom - Math.max(8, under)) + "px";
+      }
+    }
+    function fits() {
+      const canvas = canvasEl();
+      const gap = Math.max(4, cssPx("--size-gap"));
+      const parts = [".tl", ".tr", ".zm", ".pg", ".vw", ".dk"].map(part).filter(Boolean);
+      for (const p of parts)
+        if (p.l < -0.5 || p.t < -0.5 || p.r > canvas.clientWidth + 0.5 || p.b > canvas.clientHeight + 0.5) return false;
+      for (let i = 0; i < parts.length; i++)
+        for (let j = i + 1; j < parts.length; j++) {
+          const a = parts[i];
+          const b = parts[j];
+          if (Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b) < gap - 0.5) return false;
+        }
+      const f = free();
+      return (
+        f.w >= Math.min(14 * px(), canvas.clientWidth * 0.6) && f.h >= Math.min(10 * px(), canvas.clientHeight * 0.35)
+      );
+    }
+    function fitChrome() {
+      const bd = $(".bd");
+      const zoomed = window.innerWidth;
+      for (let level = 0; level <= 3; level++) {
+        bd.dataset.level = level;
+        bd.dataset.strip = 0;
+        if (cfg.side) {
+          bd.dataset.side = zoomed >= 48 * px() ? "side" : bd.clientHeight >= 32 * px() ? "sheet" : "dialog";
+          if (level === 3) bd.dataset.side = "dialog";
+        }
+        const strip = $(".strip", bd);
+        autosize(strip);
+        if (strip.offsetHeight > window.innerHeight * 0.22) bd.dataset.strip = 1;
+        autosize(strip);
+        trimDock();
+        placeChrome();
+        const roomy = [...strip.querySelectorAll(".roomy")];
+        for (const b of roomy) b.hidden = false;
+        // A second row of huge buttons would cost more board than it is worth.
+        if (level === 3 && strip.offsetHeight > cssPx("--size-target") * 1.8) for (const b of roomy) b.hidden = true;
+        if (strip.offsetHeight <= window.innerHeight * 0.3 && fits()) break;
+      }
+      bd.classList.toggle("has-sel", !!state.pick && !!cfg.ctx);
+    }
+
+    // ----- Where the board is, and bringing things into view -----
+    function layoutWorld() {
+      const world = worldEl();
+      const f = free();
+      const wide = 22 * px();
+      const ow = Math.max(8 * px(), Math.min(wide, f.w - 8));
+      const cols = state.one && cfg.student ? 1 : Math.max(1, Math.min(2, Math.floor((f.w + 32) / (ow + 32))));
+      world.style.setProperty("--ow", ow + "px");
+      world.style.setProperty("--cols", cols);
+      world.style.setProperty("--vg", cfg.ctx ? cssPx("--size-target") + 40 + "px" : "2rem");
+      world.style.width = "max-content";
+      world.classList.toggle("one", cols === 1);
+      autosize(world);
+    }
+    function applyView() {
+      const world = worldEl();
+      const f = free();
+      let v = views[cfg.key];
+      if (!v) {
+        v = views[cfg.key] = { z: 1, x: 0, y: f.t };
+        if (cfg.one) v.z = Math.max(1, Math.min(1.4, f.w / world.offsetWidth, f.h / world.offsetHeight));
+        v.x = f.l + Math.max(0, (f.w - world.offsetWidth * v.z) / 2);
+      }
+      world.style.transform = `translate(${Math.round(v.x)}px, ${Math.round(v.y)}px) scale(${v.z})`;
+      const pct = $("#zoom-pct");
+      if (pct) pct.textContent = Math.round(v.z * 100);
+    }
+    const along = (lo, hi, a, b) => (b - a <= hi - lo ? (a < lo ? lo - a : b > hi ? hi - b : 0) : lo - a);
+    // The whole object where it fits, else its start; and whatever has the focus, always.
+    function ensureVisible(el, again) {
+      const obj = el.closest("[data-canvas-object]");
+      if (!obj) return;
+      drawCtx();
+      const height = canvasEl().clientHeight;
+      const f = free();
+      const bar = $("#canvas .ctx");
+      if (shown(bar) && obj.dataset.obj === state.pick) f.b -= bar.offsetHeight + 8;
+      // An open panel that would lie over it closes: you have gone back to the board.
+      const panel = $("#canvas .float");
+      let o = box(obj);
+      if (panel) {
+        const p = box(panel);
+        if (o.w > p.l - 8 - f.l && p.b > f.t) {
+          state.float = null;
+          panel.remove();
+          $('#canvas [data-act="float"][aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+          Object.assign(f, free());
+          o = box(obj);
+        } else f.r = Math.min(f.r, p.l - 8);
+      }
+      let dx = along(f.l, f.r, o.l, o.r);
+      // Too tall between the corners? Beside them there may be room for all of it.
+      if (o.h > f.b - f.t) {
+        const over = (s) => {
+          const p = part(s);
+          return p && p.l < o.r + dx && p.r > o.l + dx ? p : null;
+        };
+        const above = [".tl", ".tr", ".key-hint", ".over"].map(over).filter(Boolean);
+        const below = [".dk", ".pg", ".vw"].map(over).filter(Boolean);
+        const gap = Math.max(8, cssPx("--size-gap"));
+        const t = Math.max(8, ...above.map((p) => p.b + gap));
+        const b = Math.min(canvasEl().clientHeight - 8, ...below.map((p) => p.t - gap));
+        if (o.h <= b - t) Object.assign(f, { t, b });
+      }
+      let dy = along(f.t, f.b, o.t, o.b);
+      if (el !== obj) {
+        const e = box(el);
+        dx += along(f.l, f.r, e.l + dx, e.r + dx);
+        dy += along(f.t, f.b, e.t + dy, e.b + dy);
+      }
+      const v = views[cfg.key];
+      v.x += dx;
+      v.y += dy;
+      applyView();
+      drawCtx();
+      // Its actions may have moved into the strip and changed the room: then place it once more.
+      if (!again && canvasEl().clientHeight !== height) ensureVisible(el, true);
+    }
+
+    // ----- The bar of the selected thing, under it -----
+    const ctxButtons = (list) =>
+      list
+        .map((i) => tool(i.act, i.icon, i.label, { arg: i.arg, word: i.word, popup: i.popup, pressed: i.pressed }))
+        .join("");
+    function drawCtx() {
+      const bar = $("#canvas .ctx");
+      if (!bar) return;
+      const obj = state.pick && $(`[data-obj="${state.pick}"]`, worldEl());
+      $(".bd").classList.toggle("has-sel", !!obj);
+      for (const o of worldEl().children) if (o.dataset.obj) o.classList.toggle("selected", o === obj);
+      const list = obj ? cfg.ctx(state.pick) : [];
+      if (!list.length || $(".bd").dataset.level === "3") {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      $(".bd").classList.remove("ctx-away");
+      autosize($(".strip"));
+      const html = ctxButtons(list);
+      const f = free();
+      bar.style.left = "0px";
+      bar.style.top = "0px";
+      bar.style.width = "max-content";
+      const small = `<button type="button" class="tool" data-act="actions" aria-haspopup="dialog">${icon("more")}<span>Actions</span></button>`;
+      const had = bar.contains(document.activeElement) ? keyOf(document.activeElement) : null;
+      if (bar.dataset.html !== html + f.w) {
+        bar.innerHTML = html;
+        if (bar.offsetWidth > f.w || bar.offsetHeight > f.h * 0.4) bar.innerHTML = small;
+        bar.dataset.html = html + f.w;
+      }
+      const r = box(obj);
+      const w = bar.offsetWidth;
+      const h = bar.offsetHeight;
+      let top = r.b + 8;
+      if (top + h > f.b) top = r.t - h - 8;
+      if (top < f.t || top + h > f.b) {
+        // No room beside it: its actions wait in the strip and the menu instead.
+        bar.hidden = true;
+        $(".bd").classList.add("ctx-away");
+        autosize($(".strip"));
+        return;
+      }
+      if (had) $(had, bar)?.focus({ preventScroll: true });
+      bar.style.left = Math.max(f.l, Math.min((r.l + r.r - w) / 2, f.r - w)) + "px";
+      bar.style.top = top + "px";
+    }
+    function select(id) {
+      if (!cfg?.ctx || state.pick === id) return;
+      state.pick = id;
+      drawCtx();
+    }
+
+    function settle() {
+      fitChrome();
+      layoutWorld();
+      applyView();
+      if (state.pick && !views[cfg.key].placed) {
+        const obj = $(`[data-obj="${state.pick}"]`, worldEl());
+        if (obj) ensureVisible(obj);
+      }
+      views[cfg.key].placed = true;
+      drawCtx();
+    }
+    function zoomBy(step) {
+      const v = views[cfg.key];
+      const f = free();
+      const z = step === 0 ? 1 : Math.max(0.5, Math.min(2, Math.round((v.z + step * 0.25) * 4) / 4));
+      const cx = (f.l + f.r) / 2;
+      const cy = (f.t + f.b) / 2;
+      v.x = cx - ((cx - v.x) * z) / v.z;
+      v.y = cy - ((cy - v.y) * z) / v.z;
+      v.z = z;
+      applyView();
+      drawCtx();
+      say(`Zoom ${Math.round(z * 100)}%.`);
+    }
+    function fitAll() {
+      const world = worldEl();
+      const v = views[cfg.key];
+      const f = free();
+      v.z = Math.max(0.3, Math.min(1, f.w / world.offsetWidth, f.h / world.offsetHeight));
+      v.x = f.l + Math.max(0, (f.w - world.offsetWidth * v.z) / 2);
+      v.y = f.t;
+      applyView();
+      drawCtx();
+    }
+    function panBy(dx, dy) {
+      const v = views[cfg.key];
+      v.x += dx;
+      v.y += dy;
+      applyView();
+      drawCtx();
+    }
+
+    // ----- Undo, redo and adding to the board -----
+    const snap = () => JSON.stringify({ qs: state.qs, extra: state.extra, ink: state.ink, gone: state.gone });
+    function remember() {
+      history.undo.push(snap());
+      history.redo.length = 0;
+    }
+    function step(from, to) {
+      const was = from.pop();
+      if (!was) return say("Nothing to change.");
+      to.push(snap());
+      Object.assign(state, JSON.parse(was));
+      redraw();
+      say("Done.");
+    }
+
+    // ----- Pointer, wheel and keys on the canvas -----
+    let pressing = false;
+    let drag = null;
+    addEventListener("pointerdown", () => (pressing = true), true);
+    addEventListener("pointerup", () => (pressing = false), true);
+    addEventListener("pointercancel", () => (pressing = false), true);
+    app.addEventListener("pointerdown", (e) => {
+      if (!cfg || !e.target.closest("#canvas") || e.target.closest("[data-chrome]")) return;
+      const obj = e.target.closest("[data-canvas-object]");
+      const drawing =
+        (state.tool === "pen" || state.tool === "highlight") && !e.target.closest("button, textarea, input");
+      const at = () => {
+        const w = worldEl().getBoundingClientRect();
+        const z = views[cfg.key].z;
+        return (ev) => [Math.round((ev.clientX - w.left) / z), Math.round((ev.clientY - w.top) / z)];
+      };
+      if (drawing) {
+        e.preventDefault();
+        remember();
+        const point = at();
+        const stroke = { points: [point(e)], teacher: !!cfg.teacherInk, wide: state.tool === "highlight" };
+        (state.ink[cfg.key] ||= []).push(stroke);
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        if (stroke.teacher) line.style.stroke = "var(--danger)";
+        if (stroke.wide) line.style.cssText += ";stroke-width:12;opacity:0.35";
+        $(".pens", worldEl()).append(line);
+        drag = { point, stroke, line };
+      } else if (obj) {
+        select(obj.dataset.obj);
+      } else {
+        if (cfg.ctx) {
+          state.pick = null;
+          drawCtx();
+        }
+        drag = { x: e.clientX, y: e.clientY };
+      }
+    });
+    addEventListener("pointermove", (e) => {
+      if (!drag || !cfg) return;
+      if (drag.stroke) {
+        drag.stroke.points.push(drag.point(e));
+        drag.line.setAttribute("points", drag.stroke.points.map((p) => p.join(",")).join(" "));
+      } else {
+        panBy(e.clientX - drag.x, e.clientY - drag.y);
+        drag = { x: e.clientX, y: e.clientY };
+      }
+    });
+    addEventListener("pointerup", () => (drag = null));
+    app.addEventListener(
+      "wheel",
+      (e) => {
+        if (!cfg || !e.target.closest("#canvas") || e.target.closest("[data-chrome]")) return;
+        e.preventDefault();
+        if (e.ctrlKey) zoomBy(e.deltaY < 0 ? 1 : -1);
+        else panBy(-e.deltaX, -e.deltaY);
+      },
+      { passive: false },
+    );
+    app.addEventListener("focusin", (e) => {
+      if (!cfg || !e.target.closest("#world")) return;
+      const obj = e.target.closest("[data-canvas-object]");
+      if (!obj) return;
+      select(obj.dataset.obj);
+      // A click already shows what was clicked; moving the board under the pointer would spoil it.
+      if (!pressing) ensureVisible(e.target);
+    });
+    app.addEventListener("keydown", (e) => {
+      if (!cfg) return;
+      const t = e.target;
+      if (e.key === "Enter" && t.matches("[data-canvas-object]")) {
+        const first = $("#canvas .ctx:not([hidden]) button") || $(".strip .only-sel");
+        if (first && cfg.ctx) {
+          e.preventDefault();
+          first.focus();
+        }
+      } else if (e.key === "Escape" && t.closest(".ctx")) {
+        $(`[data-obj="${state.pick}"]`, worldEl())?.focus();
+      } else if (t.id === "canvas") {
+        const by = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
+        if (by) panBy(...by);
+        else if (e.key === "+" || e.key === "=") zoomBy(1);
+        else if (e.key === "-") zoomBy(-1);
+        else if (e.key === "0") zoomBy(0);
+        else return;
+        e.preventDefault();
+      }
+    });
+
     // ---------- Dialogs and menus ----------
     let dialogName = null;
     let dialogArg = null;
@@ -2349,9 +3610,9 @@
     const keyOf = (el) => {
       if (!el || el === document.body) return null;
       const d = el.dataset || {};
-      for (const a of ["act", "field", "toggle", "pick"])
+      for (const a of ["act", "field", "toggle", "pick", "link", "obj"])
         if (d[a] !== undefined)
-          return `[data-${a}="${CSS.escape(d[a])}"]${d.arg !== undefined ? `[data-arg="${CSS.escape(d.arg)}"]` : ""}${a === "pick" ? `[value="${CSS.escape(el.value)}"]` : ""}`;
+          return `[data-${a}="${CSS.escape(d[a])}"]${d.arg !== undefined ? `[data-arg="${CSS.escape(d.arg)}"]` : ""}${a === "pick" || a === "link" ? `[value="${CSS.escape(el.value)}"]` : ""}`;
       return null;
     };
     function openDialog(name, arg) {
@@ -2421,6 +3682,179 @@
     const menuList = (items) => `<div class="menu-list">${items}</div>`;
     const item = (act, label, o = {}) =>
       `<button type="button" data-act="${act}"${o.arg !== undefined ? ` data-arg="${esc(o.arg)}"` : ""}${o.current ? ' aria-current="true"' : ""}>${o.icon ? icon(o.icon) : ""}<span>${esc(label)}</span></button>`;
+
+    // ---------- The board's menus ----------
+    const stripMenu = () => (cfg.strip || []).map((i) => item(i.act, i.label, { arg: i.arg, icon: i.icon })).join("");
+    DIALOGS.menu = () => ({
+      title: "Menu",
+      menu: true,
+      body: `${cfg.state ? `<p>${cfg.state}</p>` : ""}${cfg.key === "make" ? field("title", "Title", state.title) : ""}${menuList(
+        stripMenu() +
+          item("read", "Read aloud", { icon: "read" }) +
+          (cfg.side ? item("side", cfg.side.label) : "") +
+          (cfg.ctx && state.pick ? item("actions", "Actions for what is selected", { icon: "more" }) : "") +
+          (cfg.tools
+            ? item("tools-menu", "Tools", { icon: "pen" }) +
+              item("add-menu", "Add", { icon: "plus" }) +
+              item("view-menu", "View and pages", { icon: "fit" }) +
+              item("board-list", "On this board", { icon: "panel" }) +
+              item("cmd", "What would you like to do?", { icon: "search" })
+            : "") +
+          (cfg.student ? "" : item("class-menu", "Class", { icon: "class" })) +
+          item("look", "Aa: settings"),
+      )}`,
+    });
+    DIALOGS["tools-menu"] = () => ({
+      title: "Tools",
+      menu: true,
+      body: menuList(
+        TOOLS.map(([id, label]) => item("tool", label, { arg: id, icon: id, current: state.tool === id })).join(""),
+      ),
+    });
+    DIALOGS["view-menu"] = () => ({
+      title: "View and pages",
+      menu: true,
+      body: menuList(
+        item("zoom", "Zoom in", { arg: 1, icon: "plus" }) +
+          item("zoom", "Zoom out", { arg: -1, icon: "minus" }) +
+          item("fit-all", "Fit all", { icon: "fit" }) +
+          item("undo", "Undo", { icon: "undo" }) +
+          item("redo", "Redo", { icon: "redo2" }) +
+          item("page", "Page 1 of 1: add a page", { icon: "page" }),
+      ),
+    });
+    DIALOGS["board-list"] = () => ({ title: "On this board", body: boardPanelBody() });
+    DIALOGS["class-menu"] = () => ({ title: "Period 2", body: classPanelBody() });
+    DIALOGS.side = () => ({ title: cfg.side.label, body: cfg.side.html });
+    DIALOGS.actions = () => ({
+      title: "Actions",
+      menu: true,
+      body: menuList(
+        cfg
+          .ctx(state.pick)
+          .map((i) => item(i.act, i.label, { arg: i.arg, icon: i.icon }))
+          .join(""),
+      ),
+    });
+    DIALOGS.cmd = () => ({
+      title: "What would you like to do?",
+      body: `${field("command", "Type it, or say it", state.command || "")}<p class="note-small">For example: graph y = 3x − 2. This prototype doesn't run commands.</p>${btn("close", "Done", { cls: "primary" })}`,
+    });
+    const ADD = [
+      [
+        "Math",
+        [
+          ["math", "Equation"],
+          ["graph", "Graph"],
+          ["table", "Table"],
+        ],
+      ],
+      [
+        "Writing and shapes",
+        [
+          ["text", "Text"],
+          ["note", "Sticky note"],
+          ["shape", "Shape"],
+        ],
+      ],
+    ];
+    DIALOGS["add-menu"] = () => {
+      const group = (title, items) => `<div class="grp" data-group><h3>${title}</h3>${menuList(items)}</div>`;
+      return {
+        title: "Add",
+        menu: true,
+        body: `<label class="field">Search what to add<input type="search" data-find autocomplete="off"></label>
+          ${cfg.questions ? group("Questions", TYPES.map(([v, l]) => item("add-q", l, { arg: v })).join("")) : ""}
+          ${ADD.map(([g, list]) => group(g, list.map(([v, l]) => item("add-obj", l, { arg: v, icon: v === "note" ? "text" : v })).join(""))).join("")}
+          <p class="note-small" data-none hidden>Nothing matches.</p>`,
+      };
+    };
+    DIALOGS.points = (i) => ({
+      title: `Points for question ${i + 1}`,
+      body: `${field("qs." + i + ".points", "Points (can be empty)", state.qs[i].points || "")}${btn("close", "Done", { cls: "primary" })}`,
+    });
+    DIALOGS["row-menu"] = (i) => ({
+      title: state.students[i].name,
+      menu: true,
+      body: menuList(
+        item("profile", "Supports", { arg: i }) +
+          item("show-cards", "Show the card") +
+          item("remove-student", "Remove from class", { arg: i }),
+      ),
+    });
+    DIALOGS.person = (i) => {
+      const p = state.people[i];
+      const links =
+        p.role === "Case manager"
+          ? `<fieldset><legend>Students linked to them</legend><div class="stack">${state.students.map((s, n) => `<label class="check"><input type="checkbox" data-link="${i}" value="${n}"${p.links.includes(n) ? " checked" : ""}><span>${esc(s.name)}</span></label>`).join("")}</div></fieldset>`
+          : "";
+      return {
+        title: p.name,
+        body: `${choices("people." + i + ".role", ROLES, p.role, "Role")}${links}${btn("close", "Done", { cls: "primary" })}${btn("remove-person", "Remove from class", { arg: i, cls: "quiet danger" })}`,
+      };
+    };
+    const ROLES = [
+      ["Co-teacher", "Co-teacher"],
+      ["Aide", "Aide"],
+      ["Case manager", "Case manager"],
+    ];
+    DIALOGS["add-person"] = () => ({
+      title: "Add a person",
+      body: `${field("newPerson", "Name or school email", state.newPerson)}${choices("newRole", ROLES, state.newRole, "Role")}
+        ${state.addError ? banner(state.addError, "warn", "redo") : ""}${btn("person-add", "Add", { cls: "primary" })}`,
+    });
+    DIALOGS["fewer-add"] = () => ({
+      title: "Fewer questions for",
+      menu: true,
+      body: menuList(
+        state.students
+          .map((s, i) => [s, i])
+          .filter(([, i]) => !state.give.leave[i])
+          .map(([s, i]) => item("fewer-pick", s.name, { arg: i }))
+          .join(""),
+      ),
+    });
+    // The answer of a table, a graph or a shape is set the way the student will give it.
+    function answerSetup(q, i) {
+      if (q.type === "table") {
+        q.ys ||= ["3", "5", "7"];
+        q.ask ||= [true, true, true];
+        return `<fieldset><legend>The table: y = 2x + 1</legend><p class="note-small">Tick the cells the student fills in, and give their answers.</p><div class="stack">${[
+          0, 1, 2,
+        ]
+          .map(
+            (r) =>
+              `<div class="row">${tick(`qs.${i}.ask.${r}`, `x = ${r + 1}: student fills y`, q.ask[r])}<span class="grow">${field(`qs.${i}.ys.${r}`, `y when x is ${r + 1}`, q.ys[r])}</span></div>`,
+          )
+          .join("")}</div></fieldset>`;
+      }
+      if (q.type === "graph") {
+        state.ans["t" + i] ||= [
+          [0, 1],
+          [2, 3],
+        ];
+        return `${choices(
+          "qs." + i + ".kind",
+          [
+            ["points", "These points"],
+            ["line", "A line through two points"],
+          ],
+          q.kind || "line",
+          "The answer is",
+        )}
+          <p>Press the grid, or move the cursor and put a point.</p>${plotter("t" + i, "The answer")}`;
+      }
+      return `${triangle}<p class="note-small">A is bottom left, B bottom right, C top left.</p>${choices(
+        "qs." + i + ".answer",
+        [
+          ["Corner A", "Corner A"],
+          ["Corner B", "Corner B"],
+          ["Corner C", "Corner C"],
+        ],
+        q.answer,
+        "The right corner",
+      )}`;
+    }
 
     DIALOGS.screens = () => {
       const groups = [...new Set(Object.values(SCREENS).map((s) => s.group))];
@@ -2569,17 +4003,17 @@
     DIALOGS["add-goal"] = () => ({
       title: "Add a goal",
       body: `${choices(
-        "goalFor",
+        "newGoalFor",
         [
-          ["0", state.students[0].name],
-          ["2", "Devon C."],
           ["3", "Elena R."],
+          ["4", "Farid H."],
+          ["7", "Imani W."],
         ],
-        state.goalFor,
+        state.newGoalFor || "3",
         "Student",
       )}
-        ${field("goal.text", "Goal", state.goal.text, { lines: 2 })}${choices("goal.measure", MEASURES, state.goal.measure, "Measured by")}
-        ${btn("go", "Save the goal", { arg: "goal", cls: "primary" })}`,
+        ${field("newGoal", "Goal", state.newGoal || "")}${choices("newMeasure", MEASURES, state.newMeasure || "pct", "Measured by")}
+        ${btn("save-goal", "Save the goal", { cls: "primary" })}`,
     });
     DIALOGS.question = () => {
       const q = state.qs[state.q] || state.qs[0];
@@ -2610,6 +4044,7 @@
           state.openWays || "any",
           "Students can",
         );
+      else if (["table", "graph", "geo"].includes(t)) body += answerSetup(q, i);
       else if (t === "match")
         body += `${field(p + "answer", "Pairs, one a line", q.answer === "3 pairs" ? "2(x + 3) = 2x + 6\nx + x + x = 3x\n5x − x = 4x" : q.answer, { lines: 3 })}
           ${choices(
@@ -2621,19 +4056,7 @@
             state.matchKind || "match",
             "Kind",
           )}`;
-      else
-        body += field(
-          p + "answer",
-          {
-            num: "Answer",
-            graph: "Points that must be on the graph",
-            steps: "Last line",
-            table: "Values to fill in",
-            geo: "Right answer",
-          }[t],
-          q.answer,
-          { lines: 1 },
-        );
+      else body += field(p + "answer", t === "num" ? "Answer" : "Last line", q.answer, { lines: 1 });
       if (t !== "open")
         body +=
           choices(
@@ -2669,12 +4092,6 @@
       body += sw(p + "unlocked", "Let students move this", q.unlocked) + btn("close", "Done", { cls: "primary" });
       return { title: `Question ${i + 1}: ${typeName(t)}`, body };
     };
-    DIALOGS["add-menu"] = () => ({
-      title: "Add",
-      menu: true,
-      body: `<div class="grp"><h3>Questions</h3>${menuList(TYPES.map(([v, l]) => item("add-q", l, { arg: v })).join(""))}</div>
-        <div class="grp"><h3>Other</h3>${menuList(["Picture", "Table", "Sticky note"].map((l) => item("tool", l)).join(""))}</div>`,
-    });
     DIALOGS.tools = () => ({
       title: "Tools students can use",
       menu: true,
@@ -2687,7 +4104,7 @@
     DIALOGS.out = (kind) => {
       const marks = () =>
         ["Student," + state.work.map((w) => `"${w}"`).join(",")]
-          .concat(state.students.map((s, i) => `"${s.name}",` + state.marks[i].map((m) => M[m]).join(",")))
+          .concat(state.students.map((s, i) => `"${s.name}",` + state.marks[i].map((m) => M[m[0]]).join(",")))
           .join("\n");
       const report = current === "report-page";
       return {
@@ -2704,7 +4121,20 @@
             ? "<p>In the app, your device's print window opens here with the page, and you can save it as a PDF. This prototype doesn't print.</p>" +
               btn("close", "OK", { cls: "primary" })
             : `<p>${kind === "word" ? "The app saves a Word document with this in it. This prototype doesn't download." : kind === "work" ? "The app saves every student's work as a PDF. This prototype doesn't download." : kind === "text" ? "In the app this is copied for you, ready to paste into your district's system." : "The app saves this as a file. This prototype doesn't download."}</p>
-          ${kind === "work" ? "" : `<pre>${esc(kind === "csv" ? "date,percent correct\n" + state.data.map((d) => d.join(",")).join("\n") : kind === "grid-csv" || !report ? marks() : reportText())}</pre>`}${btn("close", "OK", { cls: "primary" })}`,
+          ${
+            kind === "work"
+              ? ""
+              : `<pre>${esc(
+                  kind === "csv"
+                    ? "date,percent correct\n" +
+                        goalNow()
+                          .data.map((d) => d.join(","))
+                          .join("\n")
+                    : kind === "grid-csv" || !report
+                      ? marks()
+                      : reportText(),
+                )}</pre>`
+          }${btn("close", "OK", { cls: "primary" })}`,
       };
     };
     DIALOGS.share = () => ({
@@ -2755,7 +4185,14 @@
       const s = SCREENS[current];
       const focused = keyOf(document.activeElement);
       const y = scrollY;
-      screenEl.innerHTML = (notice ? `<div class="page">${banner(esc(notice), "ok", "done")}</div>` : "") + s.render();
+      cfg = s.board ? s.board() : null;
+      app.classList.toggle("boarding", !!cfg);
+      if (cfg) {
+        if (notice) cfg.state = `${icon("done")}<span>${esc(notice)}</span>`;
+        screenEl.innerHTML = boardHtml(cfg);
+      } else
+        screenEl.innerHTML =
+          (notice ? `<div class="page">${banner(esc(notice), "ok", "done")}</div>` : "") + s.render();
       $("#context").textContent = current.startsWith("join")
         ? "Join a class"
         : s.student
@@ -2763,10 +4200,12 @@
           : state.demo
             ? "Demo class"
             : "Classes";
-      $("#tb").innerHTML = `${btn("screens", "Go to screen", { popup: true, icon: "list", cls: "quiet" })}
-        <button type="button" class="btn quiet icon" data-act="look" aria-haspopup="dialog" aria-label="Aa: settings" title="Settings">Aa</button>
-        <div class="seg" role="group" aria-label="See it as"><button type="button" data-act="mode" data-arg="teacher" aria-pressed="${!s.student}">Teacher</button><button type="button" data-act="mode" data-arg="student" aria-pressed="${!!s.student}">Student</button></div>`;
+      $("#tb").innerHTML =
+        `<button type="button" class="btn quiet icon" data-act="look" aria-haspopup="dialog" aria-label="Aa: settings" title="Settings">Aa</button>`;
+      for (const b of app.querySelectorAll('.mock [data-act="mode"]'))
+        b.setAttribute("aria-pressed", String((b.dataset.arg === "student") === !!s.student));
       autosize(screenEl);
+      if (cfg) settle();
       if (focused && !dlg.open) {
         const el = app.querySelector(focused);
         if (el) el.focus({ preventScroll: true });
@@ -2784,7 +4223,15 @@
       if (changed && !/^(demo|class-|review|goal|report|live-)/.test(id)) state.demo = false;
       // The IEP choice lasts only while this report is being made.
       if (!["report", "report-page"].includes(id)) state.rep.iep = false;
-      if (changed) notice = o.notice || "";
+      if (changed) {
+        notice = o.notice || "";
+        state.pick = null;
+        state.float = null;
+        state.tool = "select";
+        delete views[id];
+        for (const k of ["make", "live", "lesson", "student", "one", "paused", "returned"]) delete views[k];
+        if (id !== "review") delete views.review;
+      }
       if (s.enter) s.enter();
       try {
         if (location.hash.slice(1) !== id) location.hash = id;
@@ -2860,12 +4307,12 @@
           text: "100",
           size: "Compact",
         });
-        state.marks.push(state.work.map(() => "none"));
+        state.marks.push(state.work.map(() => "n"));
       }
       state.addText = "";
       state.addError = "";
       closeDialog();
-      notice = names.length === 1 ? `Added ${names[0]}.` : `Added ${names.length} students.`;
+      notice = names.length === 1 ? `Added ${names[0].replace(/\.$/, "")}.` : `Added ${names.length} students.`;
       say(notice);
       render();
     };
@@ -2887,6 +4334,16 @@
       "calc",
       "hint",
       "share",
+      "menu",
+      "cmd",
+      "add-person",
+      "tools-menu",
+      "view-menu",
+      "board-list",
+      "class-menu",
+      "side",
+      "actions",
+      "fewer-add",
     ];
     const ACT = {
       go: (a) => go(a),
@@ -2923,21 +4380,22 @@
         render();
       },
       review: (a) => {
-        const [s, w] = a.split("|").map(Number);
-        state.sel = s;
+        const [who, w] = a.split("|").map(Number);
+        state.pick = null;
+        state.sel = who;
         state.asg = w;
-        state.mark = state.marks[s][w] === "done" ? "done" : "not";
-        state.replay = 4;
+        openReview(who);
         go("review");
       },
       "step-student": (a) => {
         state.sel = (state.sel + Number(a) + state.students.length) % state.students.length;
+        openReview(state.sel);
         redraw();
         say(state.students[state.sel].name);
       },
       return: () => {
-        state.marks[state.sel][state.asg] = state.mark;
-        go("class-work", { notice: `Returned to ${state.students[state.sel].name}.` });
+        state.marks[state.sel][state.asg] = state.mark + state.pts.trim();
+        go("class-work", { notice: `Returned to ${state.students[state.sel].name.replace(/\.$/, "")}.` });
       },
       sticker: (a) => {
         const i = Number(a);
@@ -2946,14 +4404,15 @@
       },
       "my-pen": () => ((state.myPen = !state.myPen), redraw()),
       replay: (a) => {
-        state.replay = Math.max(0, Math.min(REPLAY.length - 1, state.replay + Number(a)));
+        const n = reviewWork().lines.length;
+        state.replay = Math.max(0, Math.min(n, Math.min(state.replay, n) + Number(a)));
         redraw();
-        say(`Change ${state.replay + 1} of ${REPLAY.length}`);
+        say(`Step ${state.replay} of ${n}`);
       },
       "replay-all": () => {
         state.replay = 0;
         redraw();
-        say("Back at the first change. Press Later to step on.");
+        say("Back at the start. Press Later to step on.");
       },
       "add-names": () => {
         const names = state.addText
@@ -2968,13 +4427,129 @@
       },
       "csv-file": () => addStudents(["Sam O.", "Priya K.", "Marcus D."]),
       profile: (a) => openDialog("profile", Number(a)),
+      "row-menu": (a) => openDialog("row-menu", Number(a)),
+      person: (a) => openDialog("person", Number(a)),
+      "person-add": () => {
+        if (!state.newPerson.trim()) {
+          state.addError = "Type a name first.";
+          return redraw();
+        }
+        state.people.push({ name: state.newPerson.trim(), role: state.newRole, links: [] });
+        state.newPerson = state.addError = "";
+        closeDialog();
+        redraw();
+      },
+      "remove-person": (a) => {
+        state.people.splice(Number(a), 1);
+        closeDialog(false);
+        render();
+        screenEl.focus();
+      },
+      "open-goal": (a) => ((state.goalAt = Number(a)), go("goal")),
+      "save-goal": () => {
+        state.goals.push({
+          who: Number(state.newGoalFor || 3),
+          text: state.newGoal || "Solve one-step equations",
+          measure: state.newMeasure || "pct",
+          start: "40",
+          target: "80",
+          data: [["Dec 22", 40]],
+        });
+        state.goalAt = state.goals.length - 1;
+        go("goal");
+      },
+      fewer: () => ((state.give.showFewer = !state.give.showFewer), redraw()),
+      "fewer-pick": (a) => {
+        state.give.leave[a] = halfOfQuestions();
+        closeDialog(false);
+        render();
+        screenEl.focus();
+      },
+      leave: (a) => {
+        const [who, q] = a.split("|").map(Number);
+        const list = state.give.leave[who];
+        state.give.leave[who] = list.includes(q) ? list.filter((x) => x !== q) : [...list, q];
+        redraw();
+      },
+      menu: () => openDialog("menu"),
+      cmd: () => openDialog("cmd"),
+      mic: () => say("Listening. This prototype doesn't use the microphone."),
+      read: () =>
+        say(
+          state.paused || current === "student-paused"
+            ? "Look up: your teacher paused the screens. Your work is saved."
+            : "Reading the board aloud.",
+        ),
+      float: (a) => {
+        if ($(".bd")?.dataset.level === "3") return openDialog(a === "class" ? "class-menu" : "board-list");
+        state.float = state.float === a ? null : a;
+        redraw();
+      },
+      "show-obj": (a) => {
+        if (dlg.open) closeDialog(false);
+        const obj = $(`[data-obj="${a}"]`, worldEl());
+        obj.focus({ preventScroll: true });
+        select(a);
+        ensureVisible(obj);
+      },
+      zoom: (a) => zoomBy(Number(a)),
+      "fit-all": () => (dlg.open && closeDialog(), fitAll()),
+      page: () => say("A new page works as it does today."),
+      undo: () => step(history.undo, history.redo),
+      redo: () => step(history.redo, history.undo),
+      "add-obj": (a) => {
+        closeDialog(false);
+        remember();
+        const key = cfg.key === "lesson" ? "lesson" : cfg.student ? "student" : "make";
+        const id = "x" + Date.now().toString(36) + (state.extra[key]?.length || 0);
+        (state.extra[key] ||= []).push({ id, kind: a });
+        render();
+        $(`[data-obj="${id}"]`, worldEl())?.focus({ preventScroll: true });
+        const obj = $(`[data-obj="${id}"]`, worldEl());
+        if (obj) ensureVisible(obj);
+      },
+      points: (a) => openDialog("points", Number(a)),
+      lock: (a) => {
+        remember();
+        state.qs[Number(a)].unlocked = !state.qs[Number(a)].unlocked;
+        redraw();
+      },
+      dup: (a) => {
+        remember();
+        const i = Number(a);
+        state.qs.splice(i + 1, 0, structuredClone(state.qs[i]));
+        state.pick = "q" + (i + 1);
+        redraw();
+        say("Question duplicated.");
+      },
+      del: (a) => {
+        if (dlg.open) closeDialog(false);
+        remember();
+        if (/^q\d/.test(a)) state.qs.splice(Number(a.slice(1)), 1);
+        else if (PLAIN[a]) state.gone.push(a);
+        else for (const k of Object.keys(state.extra)) state.extra[k] = state.extra[k].filter((x) => x.id !== a);
+        state.pick = null;
+        redraw();
+        canvasEl()?.focus({ preventScroll: true });
+        say("Deleted. Undo brings it back.");
+      },
+      one: () => go(state.one ? "student-work" : "student-one"),
+      "next-q": () => {
+        const list = [...worldEl().querySelectorAll('[data-obj^="q"]')];
+        const at = list.findIndex((o) => o.dataset.obj === state.pick);
+        const next = list[(at + 1) % list.length];
+        next.focus({ preventScroll: true });
+        select(next.dataset.obj);
+        ensureVisible(next);
+      },
+      "hand-again": () => go("student-home", { notice: "Handed in again." }),
       "remove-student": (a) => openDialog("remove-student", Number(a)),
       "remove-yes": (a) => {
         const i = Number(a);
         const [s] = state.students.splice(i, 1);
         state.marks.splice(i, 1);
         closeDialog(false);
-        notice = `Removed ${s.name}.`;
+        notice = `Removed ${s.name.replace(/\.$/, "")}.`;
         render();
         screenEl.focus();
       },
@@ -3003,18 +4578,20 @@
         redraw();
         say("Asked. 4 answers so far.");
       },
-      panel: () => ((state.panelOpen = state.panelOpen === false), redraw()),
       "q-settings": (a) => {
         state.q = Number(a);
         openDialog("question");
       },
       "add-q": (a) => {
         closeDialog(false);
+        remember();
         addQuestion(a);
+        state.pick = "q" + state.q;
         render();
+        ensureVisible($(`[data-obj="${state.pick}"]`, worldEl()));
         openDialog("question");
-        // Closing the settings goes back to the + button.
-        opener = '[data-act="add-menu"]';
+        // Closing the settings goes back to the new question.
+        opener = `[data-obj="${state.pick}"]`;
       },
       "form-add": () => {
         addQuestion(state.formAdd);
@@ -3024,14 +4601,14 @@
       "form-make": () => go("make-board", { notice: "The board is made. Move things where you like." }),
       give: () => {
         state.work.push(state.title || "Untitled");
-        state.marks.forEach((m) => m.push("none"));
+        state.marks.forEach((m) => m.push("n"));
         go("class-work", { notice: "Assignment given." });
       },
       "add-data": () => {
         const v = Math.max(0, Math.min(100, Math.round(Number(state.newValue))));
         if (!state.newDate.trim() || state.newValue.trim() === "" || Number.isNaN(v))
           return say("Type a date and a percent from 0 to 100.");
-        state.data.push([state.newDate.trim(), v]);
+        goalNow().data.push([state.newDate.trim(), v]);
         redraw();
         say("Added.");
       },
@@ -3118,9 +4695,13 @@
       },
       fill: () => ((state.storage = state.storage >= 1000 ? 820 : 1000), redraw()),
       "copy-link": () => ((state.copied = true), redraw()),
-      tool: () => {
+      tool: (a) => {
         if (dlg.open) closeDialog();
-        say("The board's own tools work as they do today.");
+        if (!a) return say("The board's own tools work as they do today.");
+        state.tool = a;
+        if (a === "math" || a === "text" || a === "graph" || a === "shape" || a === "table") return ACT["add-obj"](a);
+        redraw();
+        say(TOOLS.find((t) => t[0] === a)[1]);
       },
     };
     app.addEventListener("click", (e) => {
@@ -3132,6 +4713,19 @@
     });
     app.addEventListener("input", (e) => {
       const f = e.target.dataset.field;
+      if (e.target.dataset.find !== undefined) {
+        const q = e.target.value.trim().toLowerCase();
+        let any = false;
+        for (const g of dlg.querySelectorAll("[data-group]")) {
+          for (const b of g.querySelectorAll("button")) {
+            b.hidden = !b.textContent.toLowerCase().includes(q);
+            any ||= !b.hidden;
+          }
+          g.hidden = !g.querySelector("button:not([hidden])");
+        }
+        $("[data-none]", dlg).hidden = any;
+        return;
+      }
       if (!f) return;
       setPath(f, e.target.value);
       if (e.target.tagName === "TEXTAREA") autosize(e.target.parentElement);
@@ -3142,7 +4736,12 @@
     });
     app.addEventListener("change", (e) => {
       const t = e.target;
-      if (t.dataset.toggle) {
+      if (t.dataset.link !== undefined) {
+        const p = state.people[Number(t.dataset.link)];
+        const n = Number(t.value);
+        p.links = t.checked ? [...p.links, n] : p.links.filter((x) => x !== n);
+        redraw();
+      } else if (t.dataset.toggle) {
         setPath(t.dataset.toggle, t.checked);
         redraw();
       } else if (t.dataset.pick) {
@@ -3153,11 +4752,32 @@
       }
     });
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !dlg.open && current === "live-board") go("class-live");
+      if (dlg.open || !cfg) return;
+      if (e.key === "/" && !e.target.matches("input, textarea")) {
+        e.preventDefault();
+        openDialog("cmd");
+      } else if (e.key === "Escape" && state.float) {
+        const which = state.float;
+        state.float = null;
+        redraw();
+        $(`[data-act="float"][data-arg="${which}"]`, canvasEl())?.focus();
+      }
     });
     addEventListener("resize", () => {
       autosize(app);
+      if (cfg) redraw();
       if (dlg.open) place();
+    });
+    // A press on a small graph puts the cursor there and a point on it.
+    app.addEventListener("click", (e) => {
+      const plot = e.target.closest("[data-plot]");
+      if (!plot) return;
+      const r = plot.getBoundingClientRect();
+      const x = Math.max(0, Math.min(5, Math.round((((e.clientX - r.left) / r.width) * 100 - 10) / 16)));
+      const y = Math.max(0, Math.min(5, Math.round((90 - ((e.clientY - r.top) / r.height) * 100) / 16)));
+      const k = plot.dataset.plot;
+      state.ans[k + "p"] = [x, y];
+      ACT.point(k);
     });
 
     // ---------- Start ----------
@@ -3168,7 +4788,7 @@
     }
     applyLook();
     go(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : "class-work");
-    if (document.fonts) document.fonts.ready.then(() => autosize(app));
+    if (document.fonts) document.fonts.ready.then(() => redraw());
     // For the automatic checks (scripts/check-classes-prototype.mjs): the screens, and a way to set them up.
     window.classesPrototype = {
       screens: () => Object.keys(SCREENS),
@@ -3177,10 +4797,15 @@
       look: (o) => {
         Object.assign(look, o);
         applyLook();
-        autosize(app);
-        if (dlg.open) place();
+        redraw();
       },
       redraw,
+      openReview,
+      dialog: (name) => openDialog(name),
+      reset: () => {
+        for (const k of Object.keys(views)) delete views[k];
+        history.undo.length = history.redo.length = 0;
+      },
     };
   })();
 </script>

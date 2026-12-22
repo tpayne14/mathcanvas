@@ -7,6 +7,10 @@
  * in the state and at the size to check. It reads `--size-target` (or `--mc-size-target`) and `--size-gap` (or
  * `--mc-size-gap`) from the page's root. It returns a list of sentences; empty means it passed. It scrolls the page.
  *
+ * A canvas (an element with data-canvas-world, holding objects with data-canvas-object) is reached by panning, so what
+ * is on it may lie off screen or under the floating chrome. For it the check is: moved to by focus, each object shows
+ * whole and uncovered (its start, when it is larger than the room there is), and so does each control inside it.
+ *
  * The exceptions, all of them:
  * 1. While a modal <dialog> is open, only what is inside it is checked: a dialog or menu is meant to cover the page,
  *    and nothing under it can be pressed or read until it closes.
@@ -14,6 +18,9 @@
  * 3. An element with data-ellipsis-ok="why" may end its text in an ellipsis; the reason is the value.
  * 4. The parts of a joined group (.seg, a segmented control) touch each other: docs/design-system.md section 5 counts
  *    them as one control. Each part must still be a full target.
+ * 5. What floats over a canvas may cover what is on the canvas (not the object that has the focus, above).
+ * 6. Ink (data-ink: a pen mark) is drawn on the work it marks, and may lie across it.
+ * 7. data-not-product (the prototype's own strip) isn't sized by the button-size setting; it keeps 37px and more.
  */
 export async function findLayoutProblems(page) {
   return page.evaluate(inPage);
@@ -57,6 +64,8 @@ function inPage() {
     let shown = rect;
     const scrolls = { x: false, y: false };
     for (let a = el.parentElement; a && a !== document.body && a !== root; a = a.parentElement) {
+      // What is on the canvas is panned to; the canvas's edge isn't a cut (the focus check below holds it to that).
+      if (a.matches("[data-canvas-world]")) return rect;
       const s = getComputedStyle(a);
       const clipsX = s.overflowX !== "visible";
       const clipsY = s.overflowY !== "visible";
@@ -85,6 +94,7 @@ function inPage() {
   }
 
   const items = [];
+  const world = (el) => !!el.closest("[data-canvas-world]");
   const CONTROLS = "button, input, textarea, select, a[href], summary, [role=button], [role=slider]";
 
   const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
@@ -107,7 +117,7 @@ function inPage() {
     }
   }
   for (const el of scope.querySelectorAll(`${CONTROLS}, svg`)) {
-    if (!visible(el) || el.parentElement.closest("svg")) continue;
+    if (!visible(el) || el.parentElement.closest("svg") || el.matches("[data-ink]")) continue;
     const kind = el.matches(CONTROLS) ? "control" : "picture";
     const rect = el.getBoundingClientRect();
     const what = `${kind} ${name(el)}`;
@@ -123,7 +133,7 @@ function inPage() {
       const b = items[j];
       const w = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
       const h = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
-      if (w <= 1 || h <= 1) continue;
+      if (w <= 1 || h <= 1 || world(a.el) !== world(b.el)) continue;
       if (a.kind === "text" && b.kind === "text" && a.node === b.node) continue;
       if (a.kind === "control" && a.el.contains(b.el)) continue;
       if (b.kind === "control" && b.el.contains(a.el)) continue;
@@ -180,8 +190,9 @@ function inPage() {
       const el = label ?? i.el;
       return { el, rect: el.getBoundingClientRect(), what: name(el) };
     });
+  const least = (t) => (t.el.closest("[data-not-product]") ? Math.min(target, 37) : target);
   for (const t of targets)
-    if (t.rect.width < target - 0.5 || t.rect.height < target - 0.5)
+    if (t.rect.width < least(t) - 0.5 || t.rect.height < least(t) - 0.5)
       problems.push(`too small (${Math.round(t.rect.width)}×${Math.round(t.rect.height)} < ${target}): ${t.what}`);
   for (let i = 0; i < targets.length; i++) {
     for (let j = i + 1; j < targets.length; j++) {
@@ -189,6 +200,8 @@ function inPage() {
       const b = targets[j];
       const group = a.el.closest(".seg");
       if (group && group === b.el.closest(".seg")) continue;
+      if (world(a.el) !== world(b.el) || a.el.closest("[data-not-product]") || b.el.closest("[data-not-product]"))
+        continue;
       const dx = Math.max(a.rect.left, b.rect.left) - Math.min(a.rect.right, b.rect.right);
       const dy = Math.max(a.rect.top, b.rect.top) - Math.min(a.rect.bottom, b.rect.bottom);
       const apart = Math.max(dx, dy);
@@ -198,7 +211,7 @@ function inPage() {
   }
 
   // Covered controls: what is at a control's middle, once it is scrolled to.
-  for (const item of items.filter((i) => i.kind === "control")) {
+  for (const item of items.filter((i) => i.kind === "control" && !world(i.el))) {
     const el = item.el;
     el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     const r = el.getBoundingClientRect();
@@ -207,6 +220,48 @@ function inPage() {
     else if (!(el.contains(hit) || hit.closest("label")?.control === el))
       problems.push(`covered: ${item.what} by ${name(hit)}`);
   }
+  // The canvas: move to each object, and to each control in it, by focus, as the keyboard does.
+  if (!dialog)
+    for (const object of document.querySelectorAll("[data-canvas-object]")) {
+      if (!visible(object)) continue;
+      const stops = [object, ...[...object.querySelectorAll(CONTROLS)].filter(visible)];
+      for (const stop of stops) {
+        // Inert (a paused screen): it can't be moved to, and nothing on it can be pressed.
+        if (object.inert) break;
+        stop.blur();
+        stop.focus({ preventScroll: true });
+        const canvas = object.closest("[data-canvas-world]").parentElement.getBoundingClientRect();
+        const r = stop.getBoundingClientRect();
+        const what = stop === object ? `object ${name(object)}` : `control ${name(stop)} on the canvas`;
+        // The room between what floats over this part of the canvas. The selection's own bar doesn't count as taking
+        // room: it must get out of the way of what has the focus.
+        let top = canvas.top + 8;
+        let bottom = canvas.bottom - 8;
+        for (const chrome of object.closest("[data-canvas-world]").parentElement.querySelectorAll("[data-chrome]")) {
+          if (chrome.matches("[data-selection-bar]") || !visible(chrome)) continue;
+          const c = chrome.getBoundingClientRect();
+          if (c.right < r.left || c.left > Math.max(r.right, r.left + 48)) continue;
+          if (c.top + c.bottom < canvas.top + canvas.bottom) top = Math.max(top, c.bottom);
+          else bottom = Math.min(bottom, c.top);
+        }
+        const large = r.width > canvas.width * 0.75 || r.height > bottom - top - 2 * Math.max(8, gap);
+        if (r.left < canvas.left - 1 || r.top < canvas.top - 1) problems.push(`not brought into view: ${what}`);
+        if (!large && (r.right > canvas.right + 1 || r.bottom > canvas.bottom + 1))
+          problems.push(`not whole in view: ${what}`);
+        // Sample points across it; a large one is held to its start.
+        const right = large ? Math.min(r.right, r.left + 48) : r.right;
+        const end = large ? Math.min(r.bottom, r.top + 48) : r.bottom;
+        let hidden = null;
+        for (const fx of [0, 0.25, 0.5, 0.75, 1])
+          for (const fy of [0, 0.25, 0.5, 0.75, 1]) {
+            const x = r.left + 12 + fx * Math.max(0, right - r.left - 24);
+            const y = r.top + 12 + fy * Math.max(0, end - r.top - 24);
+            const hit = document.elementFromPoint(x, y);
+            if (hit && !object.contains(hit)) hidden = hit;
+          }
+        if (hidden) problems.push(`covered on the canvas: ${what} by ${name(hidden)}`);
+      }
+    }
   scrollTo(0, 0);
   if (dialog) dialog.scrollTop = 0;
   return [...new Set(problems)];
