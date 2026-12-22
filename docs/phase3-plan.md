@@ -66,7 +66,7 @@
 
 - Pinned comments, pen marks and stickers first. Replay holds every change made in an assignment. A student answers by fixing the work. No email; notices are in the app.
 - A class is deleted on the 31 August that ends its school year, with warnings 30 and 7 days before (1 and 24 August), and its goals and reports are deleted with it. A class made from 1 July on belongs to the next school year, so it isn't deleted weeks after it was made. There is no archive. Teachers download the reports and anything else they need to keep; the warnings say so and link to the downloads.
-- The pilot is the owner's own classes this spring, with students 13 and over. It needs the school's written approval, the privacy documents and our own security checks (OWASP ASVS level 2). The LLC, insurance, and an independent security audit and penetration test come before any money is taken and before any other school. Until the pilot: made-up students only, on the `redesign` preview.
+- The pilot is the owner's own classes this spring, with students 13 and over. It needs the school's written approval, the privacy documents and our own security checks (OWASP ASVS level 2). The LLC and insurance come before any money is taken and before any other school. An outside security test (a penetration test of the app) is done only when a school or district asks for one. Until the pilot: made-up students only, on the `redesign` preview.
 
 ## 2. How it's built
 
@@ -178,7 +178,7 @@ A time limit is judged by the server's clock when online. Offline, the device's 
 
 ### Stage G: papers and safety (3.0), alongside the rest
 
-The pilot needs the school's written approval, G2's privacy documents and G3. The LLC, insurance, and the independent audit and penetration test come before any money is taken and before any other school.
+The pilot needs the school's written approval, G2's privacy documents and G3. The LLC and insurance come before any money is taken and before any other school. An outside security test (a penetration test of the app) is done only when a school or district asks for one.
 
 - **G1. The administrator's review document:** what it does, what is stored and for how long, who can read it (plainly: the server can), where, who the vendors are, security, accessibility, contact. Printable from the app.
 - **G2. Drafts for a lawyer:** privacy policy, terms, the data-privacy agreement, retention policy, incident plan. Marked as drafts until reviewed.

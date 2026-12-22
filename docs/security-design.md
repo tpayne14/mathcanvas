@@ -58,7 +58,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 - OWASP ASVS level 2.
 - Free automated scanning on every push: GitHub's CodeQL code scanning and Gitleaks. Each needs the owner to allow its action in the repository's Actions settings.
 - A published security contact and disclosure policy.
-- Before the pilot in the owner's own classes: the school's written approval, the privacy documents and these checks. Before any money is taken and before any other school: the LLC, insurance, and an independent audit and penetration test (3.0). How to get the test free or cheaply is an open item for the owner.
+- Before the pilot in the owner's own classes: the school's written approval, the privacy documents and these checks. Before any money is taken and before any other school: the LLC and insurance (3.0). An outside security test (a penetration test of the app) is done only when a school or district asks for one. There is no cryptography of our own here, so no cryptographer is needed.
 
 ---
 
@@ -336,7 +336,7 @@ It's a **design review**: a cryptographer reads this document and answers the qu
 - **Free or funded routes are long shots for MathCanvas, but cost nothing to ask about:** the Open Technology Fund's Security Lab (free audits, but for internet-freedom projects), NLnet's grants (whose grantees can get audits from Radically Open Security, mainly for European projects), and OSTIF (sponsor-funded audits of widely used open-source code).
 - **For scale,** the full audit in 3.0 is larger: OSTIF reports an average of $74,000 per audit in one sponsored program.
 
-This is the design, not the audit. The full independent audit and penetration test (3.0) come before any money is taken and before any other school, then yearly and after big changes. Review this document every year, and whenever what MathCanvas collects changes.
+This is the design, not the audit. If end-to-end encryption is built, an independent audit of it comes before it is used. The first version of classes (section 0) needs none. Review this document every year, and whenever what MathCanvas collects changes.
 
 ## Sources
 
