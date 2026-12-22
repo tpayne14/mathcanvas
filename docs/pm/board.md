@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 22 December 2026 (Phase 3 questions answered and planned; five questions left; before that: Phase 3 started, its design questions asked; before that: Track Q CI failures fixed; before that: Track Q, the menu redesign, started; before that: the removable-hole loose end; before that: the table-fill loose end closed by Track N; before that: a Needs a plan line, Phase 2 has no planned step left; before that: Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 22 December 2026 (the last five Phase 3 questions answered; before that: Phase 3 questions answered and planned; five questions left; before that: Phase 3 started, its design questions asked; before that: Track Q CI failures fixed; before that: Track Q, the menu redesign, started; before that: the removable-hole loose end; before that: the table-fill loose end closed by Track N; before that: a Needs a plan line, Phase 2 has no planned step left; before that: Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -12,27 +12,12 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-The 74 Phase 3 design questions were answered on 22 December 2026 ([`phase3-plan.md`](../phase3-plan.md), section 1). Five questions are left. None holds up A1 or B1; the prototype builds the recommended answer.
-
-- **What must be finished before the spring pilot? (22 December 2026)** The roadmap's 3.0 asks for the LLC, insurance and a paid security test first, and the LLC isn't formed.
-  - Recommended: for the owner's own classes only, the school's written approval, the privacy documents and our own security checks. The rest before any money or any other school.
-  - Holds up: real students.
-- **How long is an archived class kept? (22 December 2026)** "Indefinitely" clashes with guiding rule 2, and the children's privacy rule (16 CFR 312.10) bars keeping under-13 data indefinitely.
-  - Recommended: kept while the teacher confirms once a year, and downloadable at any time.
-  - Holds up: B8.
-- **Can students still change their own comfort settings? (22 December 2026)** "Only the teacher" controls supports.
-  - Recommended: the teacher alone sets extra time, fewer questions, hints and calculator; theme, text size, button size, read aloud, voice, switch and dwell can always be changed by the student too.
-  - Holds up: B7.
-- **Which boards can a teacher see? (22 December 2026)**
-  - Recommended: class work only. A student's own boards stay on their device, as today, and students are told once, when they join, that teachers can see class work at any time.
-  - Holds up: B5, D1.
-- **Who checks assignments shared with every teacher? (22 December 2026)**
-  - Recommended: start with a link that gives another teacher a copy; open the public library after the pilot, with a Report button and the owner able to take things down.
-  - Holds up: C11.
+Nothing at the moment. The Phase 3 questions are all answered ([`phase3-plan.md`](../phase3-plan.md), section 1).
 
 ### Not holding anything up yet
 
 - **Form the LLC (22 December 2026):** needed before taking any money and before other schools.
+- **Get insurance quotes (22 December 2026):** insurance is needed before other schools and before any money is taken.
 - **Ask your school what it needs to approve a pilot (22 December 2026).**
 - **Braille (2.17):** Nemeth braille is built with the Speech Rule Engine (Apache-2.0), not MathCAT (no usable package; a WebAssembly build would need the Content-Security-Policy loosened). Two owner items, neither holding anything up: have a braille transcriber check the output and say what is wrong, and say whether UEB technical braille is needed (it would need MathCAT, or tables a transcriber writes and checks).
 
@@ -62,7 +47,7 @@ The order in [`phase3-plan.md`](../phase3-plan.md), section 5:
 
 1. A1 (the clickable prototype) and B1 (the server's base) together.
 2. B2 to B5 (sign-in, classes, joining, boards online) while the owner reviews A1 (A2).
-3. G1 (the administrator's review document) as soon as the question about the pilot is answered.
+3. G1 (the administrator's review document) alongside.
 4. B6 onward in order: the rest of stage B, then assignments (C), live screens (D), goals and reports (E) and money (F). Stage G (papers and safety) runs alongside.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.

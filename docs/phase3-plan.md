@@ -30,6 +30,7 @@
 - A full page, and a small quiet panel over the board. Both only for signed-in teacher accounts. The page opens on a grid of students and assignments.
 - Marks are done or not yet, with points if the teacher wants them. CSV download now; Google Classroom, Canvas and Aeries in Phase 6.
 - Teachers mostly use a computer. It must still work on a tablet and phone.
+- Teachers see class work only. A student's own boards stay on their device, and students are told once, when they join, that teachers can see class work at any time.
 
 **Assignments**
 
@@ -40,11 +41,11 @@
 - Practice answers are on the student's device. Anything checked after handing in keeps its answers off the device.
 - Partial credit is a teacher's switch: right lines of a step-by-step, right cells of a table, right points of a graph.
 - An assignment can be made a **test**: shuffled choices, different numbers in generated questions, a time limit, locked once handed in.
-- Per student: fewer questions and different supports. Extra time and every other support live on the student's profile and apply to every assignment by themselves.
+- Per student: fewer questions and different supports. Extra time and every other support live on the student's profile and apply to every assignment by themselves. Only the teacher sets extra time, fewer questions, hints and calculator. The student can always change theme, text size, button size, read aloud, voice, switch and dwell too.
 - A due date marks work late; the teacher chooses whether it also locks. The teacher chooses whether handed-in work can be changed (never for a test).
 - With no internet, work carries on and is kept on the device for as long as it takes, days included, then sent.
 - Students open MathCanvas on their assignments, with a button to their own boards.
-- Teachers can share assignments with every MathCanvas teacher. A small Algebra 1 set comes drafted for the owner to correct; more lessons near the end of the planned development.
+- A teacher shares an assignment first by a link that gives another teacher a copy. The public library for every MathCanvas teacher opens after the pilot, with a Report button and the owner able to take things down. A small Algebra 1 set comes drafted for the owner to correct; more lessons near the end of the planned development.
 
 **Live screens**
 
@@ -64,18 +65,8 @@
 **Feedback, data and the pilot**
 
 - Pinned comments, pen marks and stickers first. Replay holds every change made in an assignment. A student answers by fixing the work. No email; notices are in the app.
-- A class is deleted on 31 July, with warnings 30 and 7 days before. A teacher can archive a class instead. Goals and reports are kept for three years.
-- The pilot is the owner's own classes this spring, once the school approves, with students 13 and over. Until then: made-up students only, on the `redesign` preview.
-
-### Waiting on the owner
-
-None of these holds up A1 or B1. Build the recommended one in the prototype, marked as such in the plan's Progress line, never on the screen.
-
-1. **What must be finished before the spring pilot?** The roadmap's 3.0 asks for the LLC, insurance and a paid security test first, and the LLC isn't formed. Recommended: for the owner's own classes only, the school's written approval, the privacy documents and our own security checks. The rest before any money or any other school. (Holds up: real students.)
-2. **How long is an archived class kept?** "Indefinitely" clashes with guiding rule 2, and the children's privacy rule (16 CFR 312.10) bars keeping under-13 data indefinitely. Recommended: kept while the teacher confirms once a year, and downloadable at any time. (Holds up: B8.)
-3. **Can students still change their own comfort settings?** "Only the teacher" controls supports. Recommended: the teacher alone sets extra time, fewer questions, hints and calculator; theme, text size, button size, read aloud, voice, switch and dwell can always be changed by the student too. (Holds up: B7.)
-4. **Which boards can a teacher see?** Recommended: class work only. A student's own boards stay on their device, as today, and students are told once, when they join, that teachers can see class work at any time. (Holds up: B5, D1.)
-5. **Who checks assignments shared with every teacher?** Recommended: start with a link that gives another teacher a copy; open the public library after the pilot, with a Report button and the owner able to take things down. (Holds up: C11.)
+- A class is deleted on 31 July, with warnings 30 and 7 days before, and its goals and reports are deleted with it (a class whose license has ended stays until 31 August). There is no archive. Teachers download the reports and anything else they need to keep; the warnings say so and link to the downloads.
+- The pilot is the owner's own classes this spring, with students 13 and over. It needs the school's written approval, the privacy documents and our own security checks (OWASP ASVS level 2). The LLC, insurance, and an independent security audit and penetration test come before any money is taken and before any other school. Until the pilot: made-up students only, on the `redesign` preview.
 
 ## 2. How it's built
 
@@ -128,7 +119,7 @@ Everyone belongs to an **organization**: a school, or one individual teacher's o
 
 - No row matching means no. Refusals look the same as "not found", so an id can't be tested for.
 - **Property tests** (fast-check) build random organizations, classes and people, then try every action as everyone, and compare against a second, simple statement of this table. No request may cross an organization, and no student may reach another student.
-- Deleting a student deletes everything about them, goals and reports included. The three years apply only when nobody asks for deletion.
+- Deleting a student deletes everything about them, goals and reports included.
 - Goals, marks and names are kept in their own tables with the readable part in one field, so end-to-end encryption can later replace that field.
 - Opening a student's work, exporting and deleting are written to an access log (who, what, when) the teacher can read.
 
@@ -155,8 +146,8 @@ Each step leaves `redesign` working, is hidden without the server, and passes ev
 - **B4. Students join:** card, personal code, class code with letting in; the scanner (`camera=(self)`, frames never leave the device or get kept); printing cards; shared devices; the once-only notice of what teachers can see.
 - **B5. Boards online:** many boards rather than one, a My boards page, `BoardRoom`, saving over HTTP, offline queue, the limits. The board already on the device stays, and is added after the teacher is told once.
 - **B6. The class page and the panel,** the page for people without a license, and the demo class (made in the browser, never sent).
-- **B7. Student profiles:** supports that apply everywhere by themselves, extra time included.
-- **B8. Keeping and deleting:** 31 July, warnings, archive, one-click delete, exports, the access log's page, read-only after a license ends.
+- **B7. Student profiles:** supports that apply everywhere by themselves, extra time included. Only the teacher sets extra time, hints and calculator (and fewer questions, in C5); the student can always change theme, text size, button size, read aloud, voice, switch and dwell.
+- **B8. Keeping and deleting:** deletion on 31 July (31 August after a license ends), goals and reports included, warnings that say to download what must be kept and link to the downloads, one-click delete, exports, the access log's page, read-only after a license ends.
 - **B9. On the preview:** the owner's Cloudflare and Google setup, written step by step in `docs/hosting.md`; deploy; try it with made-up students.
 
 ### Stage C: assignments (3.4 to 3.7, 3.10)
@@ -168,7 +159,7 @@ Each step leaves `redesign` working, is hidden without the server, and passes ev
 - **C6. Doing it:** the student's home, one question at a time, handing in, days offline.
 - **C7. The grid, marking and CSV.** **C8. Feedback:** comments, pen, stickers; fix and hand in again.
 - **C9. Tests:** time limit with extra time from the profile, shuffled choices, generated numbers, lock.
-- **C10. Replay.** **C11. Sharing and the Algebra 1 set.** **C12. The form** that makes a board. **C13. Check of the stage.**
+- **C10. Replay.** **C11. Sharing by a link that gives a copy, and the Algebra 1 set.** (The public library, with Report and take-down, comes after the pilot.) **C12. The form** that makes a board. **C13. Check of the stage.**
 
 A time limit is judged by the server's clock when online. Offline, the device's own elapsed time is used and the work is marked "finished offline" for the teacher to judge.
 
@@ -186,11 +177,13 @@ A time limit is judged by the server's clock when online. Offline, the device's 
 
 ### Stage G: papers and safety (3.0), alongside the rest
 
+The pilot needs the school's written approval, G2's privacy documents and G3. The LLC, insurance, and the independent audit and penetration test come before any money is taken and before any other school.
+
 - **G1. The administrator's review document:** what it does, what is stored and for how long, who can read it (plainly: the server can), where, who the vendors are, security, accessibility, contact. Printable from the app.
 - **G2. Drafts for a lawyer:** privacy policy, terms, the data-privacy agreement, retention policy, incident plan. Marked as drafts until reviewed.
 - **G3. Security check** against OWASP ASVS level 2.
 
-**Order:** A1 and B1 together, then B2 to B5 while the owner reviews A1, G1 as soon as question 1 is answered, then B6 onward in order.
+**Order:** A1 and B1 together, then B2 to B5 while the owner reviews A1, with G1 alongside, then B6 onward in order.
 
 ## 6. The overlap check
 
@@ -223,3 +216,4 @@ Someone opening it lands on the teacher's class page, with a plain way to switch
 ## 8. Progress
 
 - 22 December 2026: plan written.
+- 22 December 2026: the owner answered the last five questions; they are in section 1.

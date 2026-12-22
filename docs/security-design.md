@@ -45,7 +45,8 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 - **Camera:** the page is allowed to use it (`camera=(self)`) to scan QR cards. Frames never leave the device and aren't kept.
 - **Answer keys:** practice answers are on the student's device. Anything checked after handing in keeps its answers off the device; a student can never fetch a kept-back key.
 - **Local copies:** class work cached on a device is cleared when the student or teacher signs out, as in section 8. Work done with no internet is kept on the device until it can be sent.
-- **Keeping and deleting:** a class is deleted on 31 July, with warnings 30 and 7 days before, unless the teacher archives it (how long an archive is kept is an open question). Goals and reports are kept for three years. When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default). Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
+- **What teachers see:** class work only. A student's own boards stay on their device, and students are told once, when they join, that teachers can see class work at any time.
+- **Keeping and deleting:** a class is deleted on 31 July, with warnings 30 and 7 days before, and its goals and reports with it. There is no archive: teachers download what they need to keep, and the warnings say so and link to the downloads. When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default), and are deleted then instead. Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
 
 **Built so end-to-end encryption can replace it:**
 
@@ -57,7 +58,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 - OWASP ASVS level 2.
 - Free automated scanning on every push: GitHub's CodeQL code scanning and Gitleaks. Each needs the owner to allow its action in the repository's Actions settings.
 - A published security contact and disclosure policy.
-- The penetration test before the pilot (3.0) still stands. How to get it free or cheaply is an open item for the owner.
+- Before the pilot in the owner's own classes: the school's written approval, the privacy documents and these checks. Before any money is taken and before any other school: the LLC, insurance, and an independent audit and penetration test (3.0). How to get the test free or cheaply is an open item for the owner.
 
 ---
 
@@ -333,9 +334,9 @@ It's a **design review**: a cryptographer reads this document and answers the qu
 - **Ask two or three for a fixed-price quote,** timeboxed at about 5 to 10 days of a senior cryptographer's time. Send this document, the roadmap's appendix and the questions in section 10. Candidates: SRLabs (who audited OpenMLS), Radically Open Security (a not-for-profit consultancy), Least Authority, NCC Group's cryptography services, Trail of Bits, or an independent applied cryptographer.
 - **Rough cost, as of November 2026:** published rates run from about €600 a day for an independent consultant to $20,000 or more per engineer-week at the best-known firms, so a design review might cost from about $5,000 to $50,000. These are estimates from public figures, not quotes. Ask about reduced rates for open-source work; some consultants offer them.
 - **Free or funded routes are long shots for MathCanvas, but cost nothing to ask about:** the Open Technology Fund's Security Lab (free audits, but for internet-freedom projects), NLnet's grants (whose grantees can get audits from Radically Open Security, mainly for European projects), and OSTIF (sponsor-funded audits of widely used open-source code).
-- **For scale,** the full audit before the pilot (3.0) is larger: OSTIF reports an average of $74,000 per audit in one sponsored program.
+- **For scale,** the full audit in 3.0 is larger: OSTIF reports an average of $74,000 per audit in one sponsored program.
 
-This is the design, not the audit. The full independent audit and penetration test (3.0) still come before any pilot, then yearly and after big changes. Review this document every year, and whenever what MathCanvas collects changes.
+This is the design, not the audit. The full independent audit and penetration test (3.0) come before any money is taken and before any other school, then yearly and after big changes. Review this document every year, and whenever what MathCanvas collects changes.
 
 ## Sources
 
