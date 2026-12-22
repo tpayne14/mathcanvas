@@ -12,7 +12,9 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-Nothing at the moment. The Phase 3 questions are all answered ([`phase3-plan.md`](../phase3-plan.md), section 1), and an outside security test is done only when a school asks (22 December 2026).
+- **Does the [classes prototype](https://claude.ai/artifact/3KjZzgJdKkge8dapEpGPti) look right, or what should change (A2, asked 22 December 2026)?** Holds up the class and assignment screens (B6 onward); server work goes on.
+
+Nothing else. The Phase 3 questions are all answered ([`phase3-plan.md`](../phase3-plan.md), section 1), and an outside security test is done only when a school asks (22 December 2026).
 
 ### Not holding anything up yet
 
@@ -36,7 +38,7 @@ Nothing at the moment. The Phase 3 questions are all answered ([`phase3-plan.md`
 ## In progress
 
 - **Large text and button sizes: the app ran off the screen:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
-- **Phase 3, recording the owner's answers:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
+- **Phase 3, B4 and B5, server side:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
 
@@ -59,7 +61,7 @@ The order in [`phase3-plan.md`](../phase3-plan.md), section 5:
 
 - **Phase 3, B2 (sign-in and invitations) and the server side of B3 (classes and people), done 22 December 2026:** [`server/`](../../server/README.md). Nothing deployed, no screens. Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
-- **Phase 3, recording the owner's answers:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
+- **Phase 3, B4 and B5, server side:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 - **Phase 3 started, 22 December 2026** (docs only): the owner's free and paid split and the Opus-plans, Sonnet-builds rule logged in the roadmap Decisions; Phase 3 set to In progress; 74 design questions asked ([page](https://claude.ai/artifact/FiY16GrCJv3G6urospDU6F), [doc](../phase3-questions.md)); CLAUDE.md, playbook, handoff and teacher page updated. No Phase 3 code. Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 - **Track Q, the menu redesign (2.28), done 21 December 2026** to the owner's picks of 20 December, [plan](../menu-redesign-plan.md): Q0 the six audit bugs, Q1 table bar, Q2 Print, Q3 geometry panels, Q4 geometry shape bar, Q5 Board panel, Q6 Details sections, Q7 page bar, Q8 one ··· and right-click menu, Q9 function row, Q10 Add menu, Q11 Glossary list. Built by Sonnet agents from the Opus plan. Roadmap, teacher page and prototype updated and republished. Unit tests 3927/3927. The CI e2e failures after it (touch double-tap test, a connection dot showing while solving step by step, one a11y flake) were fixed in 3b8656e: two were test-helper timing, not app bugs; the dot is now hidden while solving, and a real X-then-Y Details race was fixed on the way. The owner's test list: [test-list-2026-12-21.md](test-list-2026-12-21.md). Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
