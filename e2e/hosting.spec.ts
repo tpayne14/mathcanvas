@@ -36,6 +36,25 @@ test.describe("hosting headers (public/_headers)", () => {
     expect(fonts.loaded).toEqual(expect.arrayContaining([textFont, "Atkinson Hyperlegible", "KaTeX_Main"]));
   });
 
+  // docs/phase3-plan.md, section 2: the free app never needs the server.
+  test("with no account, the app sends no request to /api", async ({ page, context }) => {
+    const paths: string[] = [];
+    context.on("request", (request) => paths.push(new URL(request.url()).pathname));
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "Solve for x" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x^2" });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Workspace" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Saved on the device, and opened again.
+    await page.reload();
+    await expect(mathOnBoard(page)).toHaveCount(1);
+    await page.waitForLoadState("networkidle");
+
+    expect(paths).toContain("/");
+    expect(paths.filter((path) => path === "/api" || path.startsWith("/api/"))).toEqual([]);
+  });
+
   // Unguarded: these deliberately break the policy to show it's enforced.
   unguarded("the browser refuses inline scripts and requests to other servers", async ({ page }) => {
     await openApp(page);

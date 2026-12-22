@@ -1,0 +1,64 @@
+/**
+ * What crosses the network between the app and the server (docs/phase3-plan.md, section 2). Both sides use these, and
+ * everything that arrives is checked here by hand, as src/doc/validate.ts checks a board file.
+ */
+
+/** Errors say what kind of thing went wrong and nothing else: no messages, names or ids. The app words them. */
+export const API_ERROR_CODES = [
+  "bad_request",
+  "signed_out",
+  "forbidden",
+  // Also what a refusal looks like, so an id can't be tested for (plan section 3).
+  "not_found",
+  "too_large",
+  "unsupported_type",
+  "internal",
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export interface ApiErrorBody {
+  error: { code: ApiErrorCode };
+}
+
+export interface HealthBody {
+  status: "ok";
+}
+
+/** Sent with every answer under /api, by the Worker and by the Pages Function (public/_headers doesn't reach them). */
+export const API_HEADERS: Readonly<Record<string, string>> = {
+  "Cache-Control": "no-store",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=31536000",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "X-Robots-Tag": "noindex",
+};
+
+export class ApiFormatError extends Error {
+  override name = "ApiFormatError";
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new ApiFormatError("should be an object.");
+  return value as Record<string, unknown>;
+}
+
+export function errorBody(code: ApiErrorCode): ApiErrorBody {
+  return { error: { code } };
+}
+
+export function parseErrorBody(value: unknown): ApiErrorBody {
+  const code = record(record(value).error).code;
+  const known = API_ERROR_CODES.find((candidate) => candidate === code);
+  if (!known) throw new ApiFormatError("error.code is not a known code.");
+  return errorBody(known);
+}
+
+export function parseHealthBody(value: unknown): HealthBody {
+  if (record(value).status !== "ok") throw new ApiFormatError('status should be "ok".');
+  return { status: "ok" };
+}

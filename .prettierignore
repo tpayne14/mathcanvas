@@ -7,3 +7,4 @@ package-lock.json
 SPEC.md
 docs/geometry-spec.md
 public/sre-mathmaps
+.wrangler/

@@ -6,7 +6,17 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "dist-e2e", "public/excalidraw-assets", "playwright-report", "test-results", "coverage"] },
+  {
+    ignores: [
+      "dist",
+      "dist-e2e",
+      "public/excalidraw-assets",
+      "playwright-report",
+      "test-results",
+      "coverage",
+      "**/.wrangler",
+    ],
+  },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
