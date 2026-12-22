@@ -119,6 +119,7 @@ Everyone belongs to an **organization**: a school, or one individual teacher's o
 
 - No row matching means no. Refusals look the same as "not found", so an id can't be tested for.
 - **Property tests** (fast-check) build random organizations, classes and people, then try every action as everyone, and compare against a second, simple statement of this table. No request may cross an organization, and no student may reach another student.
+- A goal belongs to the student, not to one class: it goes when the student's last class is deleted.
 - Deleting a student deletes everything about them, goals and reports included.
 - Goals, marks and names are kept in their own tables with the readable part in one field, so end-to-end encryption can later replace that field.
 - Opening a student's work, exporting and deleting are written to an access log (who, what, when) the teacher can read.
