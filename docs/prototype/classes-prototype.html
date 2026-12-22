@@ -1,0 +1,3186 @@
+<title>Classes prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=STIX+Two+Text:ital@0;1&display=swap"
+/>
+<!--
+  MathCanvas classes prototype (Phase 3, step A1; docs/phase3-plan.md section 7). A clickable sketch of the class page,
+  making and giving assignments, reviewing work, live screens, goals and reports, the student's side and the screens
+  for people without a license. It imitates: nothing is saved, sent, printed or downloaded, and every name is made up.
+  It is a throwaway prototype for the owner to review, not app code. It looks like docs/prototype/ui-prototype.html.
+  It's an HTML fragment: the Artifact host adds the doctype, <html> and <body>.
+  Checked by scripts/check-classes-prototype.mjs (nothing overlaps or is cut off at any size; axe; keyboard).
+-->
+<style>
+  /* Layout: everything is in the page's own flow and wraps, so nothing can sit on top of anything else at any text or
+     button size. Only dialogs, menus and the small class panel float. Colors, sizes and spacing follow the design
+     system (docs/design-system.md, src/design/tokens.css); src/design/tokens.test.ts checks that the colors match. */
+  :root {
+    --bg: #ffffff;
+    --surface: #f6f7f9;
+    --surface-2: #e7eaef;
+    --fg: #16181d;
+    --muted: #474d5c;
+    --border: #5f6675;
+    --line: #d3d8e0;
+    --gridline: #e6e9ef;
+    --dot: #d9dde5;
+    --accent: #1d4ed8;
+    --accent-fg: #ffffff;
+    --accent-soft: #dbe7ff;
+    --focus: #1d4ed8;
+    --ok: #166534;
+    --ok-bg: #e2f5e7;
+    --warn: #7a4300;
+    --warn-bg: #fcefd2;
+    --danger: #b42318;
+    --shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12);
+    --scrim: rgb(0 0 0 / 0.38);
+    --font: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --math: "STIX Two Text", "Cambria Math", "Times New Roman", serif;
+    /* Button size (Aa menu), as the tokens set it: Compact 40px, Accessible 56px, Largest 64px, in rem. */
+    --size-target: 2.5rem;
+    --size-key: 2.75rem;
+    --size-gap: 0.25rem;
+    /* Room around things. It stops growing on narrow screens, where space is what big text needs. */
+    --pad: min(1rem, 3vw);
+  }
+  :root[data-targets="accessible"] {
+    --size-target: 3.5rem;
+    --size-key: 3.5rem;
+    --size-gap: 0.5rem;
+  }
+  :root[data-targets="largest"] {
+    --size-target: 4rem;
+    --size-key: 4rem;
+    --size-gap: 1rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111317;
+      --surface: #1a1d23;
+      --surface-2: #272b35;
+      --fg: #f2f4f7;
+      --muted: #b9bfcb;
+      --border: #8f97a8;
+      --line: #343a46;
+      --gridline: #232832;
+      --dot: #2a2f3a;
+      --accent: #8ab4ff;
+      --accent-fg: #0b1220;
+      --accent-soft: #213a63;
+      --focus: #8ab4ff;
+      --ok: #86efac;
+      --ok-bg: #12301c;
+      --warn: #fcd34d;
+      --warn-bg: #33290b;
+      --danger: #ff9b8f;
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111317;
+    --surface: #1a1d23;
+    --surface-2: #272b35;
+    --fg: #f2f4f7;
+    --muted: #b9bfcb;
+    --border: #8f97a8;
+    --line: #343a46;
+    --gridline: #232832;
+    --dot: #2a2f3a;
+    --accent: #8ab4ff;
+    --accent-fg: #0b1220;
+    --accent-soft: #213a63;
+    --focus: #8ab4ff;
+    --ok: #86efac;
+    --ok-bg: #12301c;
+    --warn: #fcd34d;
+    --warn-bg: #33290b;
+    --danger: #ff9b8f;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+  /* The app's high-contrast theme, switched on from the Aa menu. */
+  #app.hc {
+    --bg: #000000;
+    --surface: #000000;
+    --surface-2: #1a1a1a;
+    --fg: #ffffff;
+    --muted: #ffffff;
+    --border: #ffffff;
+    --line: #ffffff;
+    --gridline: #3a3a3a;
+    --dot: #333333;
+    --accent: #ffff00;
+    --accent-fg: #000000;
+    --accent-soft: #00307a;
+    --focus: #ffff00;
+    --ok: #7cfc00;
+    --ok-bg: #000000;
+    --warn: #ffc040;
+    --warn-bg: #000000;
+    --danger: #ff8080;
+    --shadow: none;
+    color-scheme: dark;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+  }
+  #app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  #app.hc :focus-visible {
+    outline-width: 4px;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  svg.i {
+    width: 1.35em;
+    height: 1.35em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  fieldset {
+    margin: 0;
+    padding: 0;
+  }
+  ul,
+  ol {
+    list-style: none;
+  }
+  h1 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 1.25rem;
+    line-height: 1.35;
+  }
+  h3 {
+    font-size: 1rem;
+  }
+  fieldset {
+    border: 0;
+    min-width: 0;
+  }
+  legend {
+    padding: 0;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+
+  /* ---------- Top bar: the quiet island of the board's UI ---------- */
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-gap) max(var(--size-gap), 0.75rem);
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+  .top-wrap {
+    container-type: inline-size;
+    margin: 8px 8px 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    font-weight: 700;
+  }
+  .brand-mark {
+    width: 1.9em;
+    height: 1.9em;
+    border-radius: 0.5em;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: grid;
+    place-items: center;
+    font-family: var(--math);
+    font-style: italic;
+  }
+  .context {
+    color: var(--muted);
+    flex: 1 1 6rem;
+    min-width: 0;
+  }
+  .tb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-gap);
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    border: 1.5px solid var(--border);
+    border-radius: 0.7rem;
+    overflow: hidden;
+  }
+  .seg button {
+    flex: 1 1 auto;
+    border: 0;
+    background: transparent;
+    padding: 0 0.8em;
+    min-height: var(--size-target);
+    min-width: var(--size-target);
+  }
+  .seg button:focus-visible {
+    outline-offset: -5px;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+  .seg button[aria-pressed="true"]:focus-visible {
+    outline-color: var(--accent-fg);
+  }
+
+  /* A narrow screen: one row of controls. The name and the screen list's words stay for screen readers. */
+  @container (max-width: 30rem) {
+    .brand-name,
+    .context,
+    .top [data-act="screens"] span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+
+  /* Very big text on a phone: the little mark makes room, so the controls take fewer rows. */
+  @container (max-width: 14rem) {
+    .brand {
+      display: none;
+    }
+  }
+
+  /* ---------- Buttons, fields, choices ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    min-height: var(--size-target);
+    min-width: var(--size-target);
+    max-width: 100%;
+    padding: 0.25em 0.9em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.7rem;
+    background: var(--bg);
+    text-align: center;
+    line-height: 1.3;
+  }
+  .btn:hover {
+    background: var(--surface-2);
+  }
+  .btn.primary {
+    min-height: var(--size-key);
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .btn.quiet {
+    border-color: transparent;
+    background: transparent;
+  }
+  .btn.quiet:hover {
+    background: var(--surface-2);
+  }
+  .btn.danger {
+    color: var(--danger);
+  }
+  .btn[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .btn.icon {
+    width: var(--size-target);
+    padding: 0.25em;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-gap);
+  }
+  .row.between {
+    justify-content: space-between;
+  }
+  .row > .grow {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: max(var(--size-gap), 0.5rem);
+    min-width: 0;
+    align-items: stretch;
+  }
+  .stack > .btn {
+    align-self: flex-start;
+  }
+  .stack.loose {
+    gap: 1rem;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-gap);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: var(--size-target);
+    min-width: var(--size-target);
+    cursor: pointer;
+  }
+  .check input {
+    flex: none;
+    width: 1.35em;
+    height: 1.35em;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .check span {
+    min-width: 0;
+  }
+  .switch {
+    appearance: none;
+    flex: none;
+    width: 2.6em;
+    height: 1.5em;
+    margin: 0;
+    border-radius: 99px;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    position: relative;
+    cursor: pointer;
+  }
+  .check input.switch {
+    width: 2.6em;
+    height: 1.5em;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 0.12em;
+    left: 0.15em;
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 50%;
+    background: var(--border);
+    transition: transform 0.15s;
+  }
+  .switch:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .switch:checked::after {
+    transform: translateX(1.05em);
+    background: var(--accent-fg);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    font-weight: 700;
+  }
+  .field input,
+  .field textarea,
+  .cell-input {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--size-target);
+    padding: 0.35em 0.6em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--bg);
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .field textarea {
+    resize: none;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  /* A one-line field keeps its words in the middle at every button size. */
+  .field textarea[data-single] {
+    padding-block: max(0.35em, calc((var(--size-target) - 1.4em - 3px) / 2));
+  }
+  .field small,
+  .note-small {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  /* ---------- Page ---------- */
+  .screen {
+    container-type: inline-size;
+    flex: 1;
+    width: 100%;
+    max-width: 76rem;
+    margin: 0 auto;
+    padding: max(var(--pad), var(--size-gap)) max(8px, var(--pad)) 2rem;
+  }
+  /* The page takes the focus when the screen changes, so a screen reader starts there; it needs no ring. */
+  .screen:focus {
+    outline: none;
+  }
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--size-gap) 1rem;
+  }
+  .head h1 {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-gap);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 2px;
+  }
+  .tabs button {
+    min-height: var(--size-target);
+    min-width: var(--size-target);
+    padding: 0 0.9em;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0.5em 0.5em 0 0;
+    background: transparent;
+  }
+  .tabs button[aria-current="page"] {
+    font-weight: 700;
+    background: var(--accent-soft);
+    border-bottom-color: var(--accent);
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: max(var(--size-gap), 0.5rem);
+    min-width: 0;
+    padding: var(--pad);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--bg);
+  }
+  .card > .btn {
+    align-self: flex-start;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: max(var(--size-gap), 0.75rem);
+  }
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  @container (min-width: 56rem) {
+    .two {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+  .answer {
+    padding: 0.4em 0;
+    border-top: 1px solid var(--line);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-gap) 0.75rem;
+    padding: 0.6em var(--pad);
+    border: 1.5px solid var(--border);
+    border-radius: 0.7rem;
+    background: var(--surface);
+  }
+  .banner > span {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .banner.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+  .banner.ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: var(--ok);
+  }
+  .banner .btn {
+    color: var(--fg);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    align-self: flex-start;
+    padding: 0.1em 0.6em;
+    border: 1.5px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    background: var(--bg);
+    max-width: 100%;
+  }
+  .chip.ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: var(--ok);
+  }
+  .chip.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: var(--warn);
+    border-style: dashed;
+  }
+  .chip.todo {
+    border-style: dotted;
+    border-width: 2px;
+  }
+
+  /* ---------- The grid of students and assignments: a table when it fits, one card a student when it doesn't ---------- */
+  .grid-wrap {
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  table.grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .grid th,
+  .grid td {
+    padding: max(0.35rem, var(--size-gap) / 2);
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .grid thead th {
+    font-size: 0.875rem;
+    vertical-align: bottom;
+  }
+  .grid tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .grid thead .btn {
+    width: 100%;
+  }
+  .mark {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0 0.4em;
+    min-height: var(--size-target);
+    min-width: var(--size-target);
+    padding: 0.2em 0.4em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--bg);
+    text-align: left;
+    line-height: 1.3;
+    font-size: 0.875rem;
+  }
+  .mark.done {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: var(--ok);
+  }
+  .mark.check-me {
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: var(--warn);
+    border-style: dashed;
+  }
+  .mark.none {
+    border-style: dotted;
+    border-width: 2px;
+  }
+  .mark .a-name {
+    display: none;
+  }
+  @container (max-width: 54rem) {
+    .grid-wrap {
+      border: 0;
+    }
+    table.grid,
+    .grid tbody,
+    .grid tr,
+    .grid th,
+    .grid td {
+      display: block;
+    }
+    .grid thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .grid tbody tr {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: var(--pad);
+      margin-bottom: 0.75rem;
+    }
+    .grid tbody th,
+    .grid tbody td {
+      border: 0;
+      padding: calc(var(--size-gap) / 2) 0;
+    }
+    .mark .a-name {
+      display: block;
+      flex: 1 1 100%;
+      color: var(--fg);
+      font-weight: 700;
+    }
+  }
+
+  /* ---------- Boards: the dot grid, the tools in a dock under it, the key hint over it ---------- */
+  .key-hint {
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+  .key-hint kbd {
+    font-family: var(--font);
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 20rem;
+    padding: var(--pad);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.3px, transparent 1.4px);
+    background-size: 24px 24px;
+    gap: 0.75rem;
+  }
+  .board-items {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: max(var(--size-gap), 0.75rem);
+    min-width: 0;
+  }
+  .obj {
+    display: flex;
+    flex-direction: column;
+    gap: max(var(--size-gap), 0.4rem);
+    width: min(100%, 40rem);
+    min-width: 0;
+    padding: var(--pad);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+  }
+  .math {
+    font-family: var(--math);
+    font-size: 1.75rem;
+    line-height: 1.35;
+  }
+  .math.sm {
+    font-size: 1.25rem;
+  }
+  .dock {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-self: center;
+    gap: var(--size-gap);
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    background: var(--bg);
+    max-width: 100%;
+  }
+  /* On a narrow screen the tools stand in even rows rather than leaving one over. */
+  @container (max-width: 30rem) {
+    .dock {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(max(var(--size-target), 20%), 1fr));
+      justify-items: center;
+      align-self: stretch;
+    }
+  }
+  .tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15em;
+    min-width: var(--size-target);
+    min-height: var(--size-target);
+    max-width: 100%;
+    padding: 0.2em;
+    border: 1.5px solid transparent;
+    border-radius: 0.7rem;
+    background: transparent;
+    font-size: 0.875rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .tool:hover {
+    background: var(--surface-2);
+  }
+  .tool[aria-pressed="true"],
+  .tool[aria-expanded="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .tool svg.i {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  /* Compact: icons only, the name as a tooltip and the button's accessible name. Larger sizes show the name. */
+  :root:not([data-targets]) .tool span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ink {
+    display: block;
+    width: 100%;
+    max-width: 14rem;
+    height: auto;
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ink text {
+    fill: var(--fg);
+    stroke: none;
+    font: 700 10px var(--font);
+  }
+  .ink.teacher {
+    stroke: var(--danger);
+    stroke-width: 3.5;
+  }
+  .teacher-mark {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.4rem 0.6rem;
+    border: 2px dashed var(--danger);
+    border-radius: 0.6rem;
+    background: var(--bg);
+  }
+
+  /* The class panel: small and quiet, beside the board's content on a wide screen and under it on a narrow one. */
+  .board.with-panel {
+    align-items: start;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-gap);
+    min-width: 0;
+    padding: 0.5rem 0.75rem 0.75rem;
+    border: 1.5px solid var(--border);
+    border-radius: 0.9rem;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  @container (min-width: 48rem) {
+    .board.with-panel {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
+    }
+  }
+
+  /* ---------- Live: the wall of boards ---------- */
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: max(var(--size-gap), 0.75rem);
+    min-width: 0;
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    min-height: var(--size-target);
+    padding: 0.6rem;
+    border: 1.5px solid var(--border);
+    border-radius: 0.7rem;
+    background: var(--bg);
+    text-align: left;
+  }
+  .tile:hover {
+    background: var(--surface);
+  }
+  .tile b {
+    display: block;
+  }
+  .mini {
+    display: block;
+    min-height: 4rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.5rem;
+    background-color: var(--surface);
+    font-family: var(--math);
+    font-size: 1.1rem;
+  }
+  .mini.dim {
+    color: var(--muted);
+    background-color: var(--surface-2);
+  }
+
+  /* ---------- Dialogs and menus ---------- */
+  dialog {
+    width: min(34rem, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    padding: var(--pad);
+    border: 1.5px solid var(--border);
+    border-radius: 1rem;
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop {
+    background: var(--scrim, rgb(0 0 0 / 0.38));
+  }
+  dialog.menu {
+    width: min(20rem, calc(100vw - 16px));
+    padding: 0.5rem;
+  }
+  dialog.menu::backdrop {
+    background: transparent;
+  }
+  dialog.anchored {
+    position: fixed;
+    margin: 0;
+  }
+  .dlg-head {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--size-gap);
+    margin-bottom: max(0.75rem, var(--size-gap));
+  }
+  .dlg-head h2 {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .dlg-body {
+    display: flex;
+    flex-direction: column;
+    gap: max(var(--size-gap), 0.75rem);
+  }
+  .menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-gap);
+  }
+  .menu-list button {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    width: 100%;
+    min-height: var(--size-target);
+    padding: 0.25em 0.75em;
+    border: 0;
+    border-radius: 0.55rem;
+    background: transparent;
+    text-align: left;
+    line-height: 1.3;
+  }
+  .menu-list button:hover,
+  .menu-list button:focus-visible {
+    background: var(--surface-2);
+  }
+  .menu-list button[aria-current="true"] {
+    background: var(--accent-soft);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .grp {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-gap);
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--line);
+  }
+  .grp h3 {
+    color: var(--muted);
+    font-size: 0.875rem;
+    padding: 0 0.75em;
+  }
+  pre {
+    margin: 0;
+    padding: 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--surface);
+    font-size: 0.875rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Printed pages ---------- */
+  .paper {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 50rem;
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--pad);
+    border: 1.5px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .paper h2 {
+    border-bottom: 1px solid var(--line);
+  }
+  .data {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .data th,
+  .data td {
+    border: 1px solid var(--line);
+    padding: 0.2rem 0.4rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .chart {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+  }
+  .chart .ys {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .chart svg {
+    display: block;
+    width: 100%;
+    height: 12rem;
+    border-left: 1.5px solid var(--border);
+    border-bottom: 1.5px solid var(--border);
+  }
+  .chart .xs {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+  }
+  .chart polyline,
+  .chart line {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chart .series {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .chart .pt {
+    stroke: var(--accent);
+    stroke-width: 11;
+  }
+  .chart .goal {
+    stroke: var(--fg);
+    stroke-width: 2;
+    stroke-dasharray: 8 6;
+  }
+
+  /* ---------- Student and join screens ---------- */
+  .narrow {
+    max-width: 40rem;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .big-choice {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    width: 100%;
+    min-height: calc(var(--size-target) + 1rem);
+    padding: 0.75rem var(--pad);
+    border: 1.5px solid var(--border);
+    border-radius: 1rem;
+    background: var(--bg);
+    text-align: left;
+  }
+  .big-choice:hover {
+    background: var(--surface-2);
+  }
+  .big-choice b {
+    display: block;
+  }
+  .big-choice span span {
+    display: block;
+    color: var(--muted);
+  }
+  .camera {
+    display: grid;
+    place-items: center;
+    min-height: 14rem;
+    padding: var(--pad);
+    border: 3px dashed var(--border);
+    border-radius: 1rem;
+    background: var(--surface);
+    text-align: center;
+  }
+  .qr {
+    width: 5rem;
+    height: 5rem;
+    flex: none;
+    fill: var(--fg);
+  }
+  .paused .board {
+    background-color: var(--surface-2);
+    background-image: none;
+  }
+  .paused .obj {
+    border-style: dashed;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .meter {
+    height: 1rem;
+    border: 1.5px solid var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .meter.warn i {
+    background: repeating-linear-gradient(45deg, var(--warn) 0 6px, var(--bg) 6px 9px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .switch::after {
+      transition: none;
+    }
+  }
+</style>
+
+<div id="app">
+  <header class="top-wrap">
+    <div class="top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">x</span>
+        <span class="brand-name">MathCanvas</span>
+      </div>
+      <span class="context" id="context"></span>
+      <div class="tb" id="tb"></div>
+    </div>
+  </header>
+  <main class="screen" id="screen"></main>
+  <p class="sr" id="live" role="status" aria-live="polite"></p>
+  <dialog id="dlg"></dialog>
+</div>
+
+<script>
+  (() => {
+    "use strict";
+
+    // ---------- Small helpers ----------
+    const $ = (s, r = document) => r.querySelector(s);
+    const root = document.documentElement;
+    const app = $("#app");
+    const screenEl = $("#screen");
+    const dlg = $("#dlg");
+    const esc = (s) =>
+      String(s).replace(
+        /[&<>"']/g,
+        (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+      );
+    const say = (msg) => {
+      const live = $("#live");
+      live.textContent = "";
+      requestAnimationFrame(() => (live.textContent = msg));
+    };
+
+    const ICON = {
+      select: '<path d="M5 3l13 7-6 1.5L9.5 18z"/>',
+      pen: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+      highlight:
+        '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+      text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+      math: '<path d="M3 13h3l3 7 5-16h7"/>',
+      graph: '<path d="M4 4v16h16"/><path d="M7 16c3-1 4-9 7-10s3 5 6 3"/>',
+      shape: '<path d="M12 4l8.5 15h-17z"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      class:
+        '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6"/>',
+      done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+      circle: '<circle cx="12" cy="12" r="8"/>',
+      half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>',
+      working: '<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="4"/>',
+      hand: '<path d="M7 12V6a1.5 1.5 0 013 0v5V4.5a1.5 1.5 0 013 0V11 5.5a1.5 1.5 0 013 0V13l1.5-2a1.6 1.6 0 012.6 1.8L17 19c-1 1.5-2.5 2-4.5 2C9 21 7 18.5 7 15z"/>',
+      away: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
+      lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+      close: '<path d="M6 6l12 12M18 6L6 18"/>',
+      more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+      pause: '<path d="M8 5v14M16 5v14"/>',
+      play: '<path d="M7 5l12 7-12 7z"/>',
+      list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+      star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/>',
+      redo: '<path d="M4 12a8 8 0 108-8H7M10 1L7 4l3 3"/>',
+      thumbs:
+        '<path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5L13 9h6a1.5 1.5 0 011.5 1.8l-1.5 7.5A2 2 0 0117 20H7"/>',
+      card: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 9h4v4H7zM14 9h3M14 13h3M7 16h10"/>',
+      keyboard:
+        '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+      offline: '<path d="M3 3l18 18M8.5 16.5a5 5 0 017 0M5 13a10 10 0 015-2.700M14 10.5a10 10 0 015 2.500M12 20h.01"/>',
+      up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+      down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+    };
+    const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ""}</svg>`;
+
+    const btn = (act, label, o = {}) =>
+      `<button type="button" class="btn${o.cls ? " " + o.cls : ""}" data-act="${act}"${
+        o.arg !== undefined ? ` data-arg="${esc(o.arg)}"` : ""
+      }${o.pressed !== undefined ? ` aria-pressed="${o.pressed}"` : ""}${o.popup ? ' aria-haspopup="dialog"' : ""}${
+        o.aria ? ` aria-label="${esc(o.aria)}"` : ""
+      }>${o.icon ? icon(o.icon) : ""}<span>${esc(label)}</span></button>`;
+    // A row of choices: the chosen one is pressed, filled and ticked, so color isn't the only cue.
+    const choices = (path, list, value, legend) =>
+      `<fieldset><legend>${esc(legend)}</legend><div class="choices">${list
+        .map(([v, label]) =>
+          btn("set", label, {
+            arg: path + "|" + v,
+            pressed: String(value) === String(v),
+            icon: String(value) === String(v) ? "done" : "",
+          }),
+        )
+        .join("")}</div></fieldset>`;
+    const sw = (path, label, on, note) =>
+      `<label class="check"><input type="checkbox" role="switch" class="switch" data-toggle="${path}"${
+        on ? " checked" : ""
+      }><span>${esc(label)}${note ? `<br><small class="note-small">${esc(note)}</small>` : ""}</span></label>`;
+    const tick = (path, label, on) =>
+      `<label class="check"><input type="checkbox" data-toggle="${path}"${on ? " checked" : ""}><span>${esc(label)}</span></label>`;
+    // A field grows to hold what's typed, so nothing in it is ever cut off. Only dates use the browser's own field.
+    const field = (path, label, value, o = {}) =>
+      `<label class="field">${esc(label)}${
+        o.type
+          ? `<input type="${o.type}" data-field="${path}" value="${esc(value)}">`
+          : `<textarea rows="${o.lines || 1}" data-field="${path}"${o.lines > 1 ? "" : " data-single"} autocomplete="off">${esc(value)}</textarea>`
+      }${o.note ? `<small>${esc(o.note)}</small>` : ""}</label>`;
+    const banner = (html, cls = "", ic = "") =>
+      `<div class="banner ${cls}">${ic ? icon(ic) : ""}<span>${html}</span></div>`;
+    const hint = (html) => `<p class="key-hint">${html}</p>`;
+
+    // ---------- Made-up data ----------
+    const LONG = "Maximiliano-Alexander V.";
+    const NAMES = [
+      LONG,
+      "Aaliyah B.",
+      "Devon C.",
+      "Elena R.",
+      "Farid H.",
+      "Grace L.",
+      "Hiro T.",
+      "Imani W.",
+      "Jonah P.",
+      "Kiana M.",
+      "Luis G.",
+      "Noor A.",
+    ];
+    const LONG_TITLE = "Solving two-step equations and checking answers, second week";
+    const M = { done: "Done", wait: "To check", not: "Not yet", none: "Not started" };
+    const state = {
+      klass: "Algebra 1 · Period 2",
+      students: NAMES.map((n, i) => ({
+        name: n,
+        how: ["QR card", "Personal code", "Class code"][i % 3],
+        extra: i === 0 ? "1.5" : "1",
+        fewer: i === 3,
+        calc: true,
+        hints: true,
+        read: i === 0,
+        text: "100",
+        size: i === 0 ? "Largest" : "Compact",
+      })),
+      work: [LONG_TITLE, "Slope from two points", "Graphing lines", "Exit ticket: like terms", "Unit 3 test"],
+      marks: NAMES.map((_, i) =>
+        [0, 1, 2, 3, 4].map(
+          (a) => ["done", "done", "wait", "not", "done", "none"][(i * 3 + a * 2 + (a > 3 ? 3 : 0)) % 6],
+        ),
+      ),
+      points: true,
+      filter: "all",
+      sel: 0,
+      asg: 0,
+      addWay: "type",
+      addText: "",
+      waiting: ["Sam O."],
+      mark: "not",
+      pts: "4",
+      comment: "Check the sign when you subtract 5 from both sides.",
+      stickers: [],
+      myPen: false,
+      showMine: true,
+      replay: 4,
+      paused: false,
+      showBoard: false,
+      tools: { calc: true, hints: true },
+      stuck: [2, 11],
+      away: [8, 9],
+      live: 2,
+      livePen: false,
+      ask: "What is the first step in 3x − 4 = 11?",
+      askKind: "short",
+      asked: false,
+      noNames: false,
+      qs: [
+        { type: "num", text: "Solve for x: 2x + 5 = 13", answer: "4" },
+        { type: "multi", text: "Which is the slope of y = 3x − 2?", answer: "3" },
+      ],
+      q: 0,
+      set: {
+        due: "2027-01-22",
+        lockDue: false,
+        edit: true,
+        one: false,
+        test: false,
+        shuffle: true,
+        numbers: false,
+        time: "20",
+      },
+      give: { who: "all", some: [0, 1], fewer: [3] },
+      formAdd: "num",
+      title: LONG_TITLE,
+      check: "now",
+      tries: "any",
+      goal: { text: "Solve two-step equations with one variable", measure: "pct", start: "35", target: "80" },
+      data: [
+        ["Oct 2", 35],
+        ["Oct 16", 45],
+        ["Nov 2", 40],
+        ["Nov 30", 60],
+        ["Dec 14", 70],
+      ],
+      newDate: "Dec 21",
+      newValue: "75",
+      rep: { range: "quarter", from: "2026-10-01", to: "2026-12-22", iep: false },
+      inc: { levels: true, graph: true, supports: true, comments: true, samples: false, table: true, mistakes: false },
+      note: "Maximiliano has made steady progress. In the last five checks, 70 percent of answers were correct.",
+      join: { code: "", klass: "", name: "", shared: false, asked: false },
+      ans: {},
+      one: false,
+      at: 0,
+      stuckMe: false,
+      handed: false,
+      offline: true,
+      showTime: true,
+      days: 30,
+      copied: false,
+      approved: false,
+      needApproval: false,
+      demo: false,
+      storage: 820,
+      boards: [
+        ["Algebra warm-ups", 14],
+        [LONG_TITLE, 6],
+        ["Parent night examples", 3],
+      ],
+    };
+
+    // ---------- Screens ----------
+    const TABS = [
+      ["class-work", "Work"],
+      ["class-students", "Students"],
+      ["class-live", "Live"],
+      ["class-goals", "Goals"],
+    ];
+    const classHead = (tab, main = "") =>
+      `${state.demo ? banner("Demo class: made-up students. Nothing is sent or saved.") : ""}
+      <div class="head">
+        <h1>${state.demo ? "Demo class" : esc(state.klass)}</h1>
+        <div class="row">${btn("classes", "Change class", { popup: true })}${main}</div>
+      </div>
+      <nav class="tabs" aria-label="Class">${TABS.map(
+        ([s, l]) =>
+          `<button type="button" data-act="go" data-arg="${s}"${s === tab ? ' aria-current="page"' : ""}>${l}</button>`,
+      ).join("")}</nav>`;
+
+    const markIcon = { done: "done", wait: "half", not: "circle", none: "circle" };
+    const markCls = { done: "done", wait: "check-me", not: "", none: "none" };
+    function cell(s, a) {
+      const m = state.marks[s][a];
+      const pts = state.points && m === "done" ? ` ${7 + ((s + a) % 4)}/10` : "";
+      return `<button type="button" class="mark ${markCls[m]}" data-act="review" data-arg="${s}|${a}">
+        <span class="a-name">${esc(state.work[a])}</span>${icon(markIcon[m])}<span>${M[m]}${pts}</span><span class="sr">, ${esc(state.students[s].name)}, ${esc(state.work[a])}</span></button>`;
+    }
+    function grid() {
+      const f = state.filter;
+      const rows = state.students
+        .map((s, i) => [s, i])
+        .filter(([, i]) => f === "all" || state.marks[i].some((m) => m === (f === "wait" ? "wait" : "none")));
+      return `<div class="grid-wrap"><table class="grid">
+        <caption class="sr">Marks: each student's assignments. Open one to see the work.</caption>
+        <thead><tr><th scope="col">Student</th>${state.work.map((w) => `<th scope="col">${esc(w)}</th>`).join("")}</tr></thead>
+        <tbody>${rows
+          .map(
+            ([s, i]) =>
+              `<tr><th scope="row">${esc(s.name)}</th>${state.work.map((_, a) => `<td>${cell(i, a)}</td>`).join("")}</tr>`,
+          )
+          .join("")}</tbody></table></div>`;
+    }
+
+    const SCREENS = {};
+    const def = (id, group, label, render, o = {}) => (SCREENS[id] = { group, label, render, ...o });
+
+    def(
+      "class-work",
+      "Class",
+      "Class page: work",
+      () =>
+        `<div class="page">${classHead("class-work", btn("go", "New assignment", { arg: "make-board", cls: "primary", icon: "plus" }))}
+      <div class="row between">
+        ${choices(
+          "filter",
+          [
+            ["all", "Everyone"],
+            ["wait", "Has work to check"],
+            ["none", "Has not started"],
+          ],
+          state.filter,
+          "Show",
+        )}
+        ${btn("more-work", "More", { popup: true, icon: "more" })}
+      </div>
+      ${grid()}</div>`,
+    );
+
+    def(
+      "class-students",
+      "Class",
+      "Class page: students",
+      () =>
+        `<div class="page">${classHead("class-students", btn("add", "Add students", { cls: "primary", icon: "plus", popup: true }))}
+      <div class="row">${btn("go", "Cards and codes", { arg: "class-cards", icon: "card" })}</div>
+      <ul class="cards">${state.students
+        .map(
+          (s, i) => `<li class="card"><h2>${esc(s.name)}</h2><p class="muted">Joins with: ${esc(s.how)}</p>
+          ${btn("profile", "Supports", { arg: i, popup: true, aria: "Supports for " + s.name })}</li>`,
+        )
+        .join("")}</ul></div>`,
+    );
+
+    const qr = `<svg class="qr" viewBox="0 0 21 21" aria-hidden="true"><path d="M0 0h7v7H0zM2 2v3h3V2zM14 0h7v7h-7zM16 2v3h3V2zM0 14h7v7H0zM2 16v3h3v-3zM9 1h3v3H9zM9 8h2v4H9zM13 9h3v2h-3zM1 9h4v2H1zM9 14h3v3H9zM14 13h3v3h-3zM18 17h3v4h-3zM13 18h3v3h-3zM18 9h3v3h-3z"/></svg>`;
+    def(
+      "class-cards",
+      "Class",
+      "Cards and codes",
+      () =>
+        `<div class="page">${classHead("class-students")}
+      <h2>How students join</h2>
+      <p class="muted">All three work the same. Use whichever suits each student.</p>
+      <ul class="cards">
+        <li class="card"><h3>QR card</h3><p>The student shows a printed card to the camera.</p>${btn("show-cards", "Show cards", { popup: true })}</li>
+        <li class="card"><h3>Personal code</h3><p>The student types a short code of their own.</p>${btn("show-codes", "Show codes", { popup: true })}</li>
+        <li class="card"><h3>Class code</h3><p>The student types the class code and their name, and you let them in.</p>${btn("show-class-code", "Show class code", { popup: true })}</li>
+      </ul>
+      <section class="card" aria-labelledby="wait-h"><h2 id="wait-h">Waiting to join</h2>
+      ${
+        state.waiting.length
+          ? state.waiting
+              .map(
+                (n, i) =>
+                  `<div class="row"><span class="grow">${esc(n)}</span>${btn("let-in", "Let in", { arg: i, aria: "Let in " + n })}${btn("turn-away", "Not this class", { arg: i, cls: "quiet", aria: "Not this class: " + n })}</div>`,
+              )
+              .join("")
+          : "<p class='muted'>Nobody is waiting.</p>"
+      }</section></div>`,
+    );
+
+    def(
+      "class-goals",
+      "Goals and reports",
+      "Class page: goals",
+      () =>
+        `<div class="page">${classHead("class-goals", btn("add-goal", "Add a goal", { cls: "primary", icon: "plus", popup: true }))}
+      <ul class="cards">
+        <li class="card"><h2>${esc(LONG)}</h2><p>${esc(state.goal.text)}</p><p class="muted">${state.data.length} data points</p>${btn("go", "Open goal", { arg: "goal", aria: "Open goal: " + LONG })}</li>
+        <li class="card"><h2>Devon C.</h2><p>Plot a line from its equation</p><p class="muted">3 data points</p>${btn("go", "Open goal", { arg: "goal", aria: "Open goal: Devon C." })}</li>
+      </ul></div>`,
+    );
+
+    // ----- Live -----
+    const WORKING = ["2x + 5 = 13", "3x − 4 = 11", "2x = 8", "x = 4", "5x = 20", "y = 2x + 1"];
+    function statusChip(i) {
+      if (state.away.includes(i)) return `<span class="chip todo">${icon("away")}Away</span>`;
+      if (state.stuck.includes(i)) return `<span class="chip warn">${icon("hand")}I'm stuck</span>`;
+      if (state.paused) return `<span class="chip">${icon("pause")}Paused</span>`;
+      return `<span class="chip">${icon("working")}Working</span>`;
+    }
+    def(
+      "class-live",
+      "Live screens",
+      "Live: every board",
+      () =>
+        `<div class="page">${classHead("class-live", btn("pause", state.paused ? "Resume all screens" : "Pause all screens", { cls: "primary", icon: state.paused ? "play" : "pause" }))}
+      ${state.paused ? banner("All screens are paused. Students see their own board, dimmed, with your message.", "warn", "pause") : ""}
+      ${state.showBoard ? banner(`Your board is showing on every screen. ${btn("show-mine", "Stop showing")}`) : ""}
+      <div class="row">
+        ${btn("show-mine", "Show my board", { pressed: state.showBoard })}
+        ${btn("go", "Quick question", { arg: "live-question" })}
+        ${btn("tools", "Tools", { popup: true })}
+      </div>
+      <div class="two">
+        <ul class="wall" aria-label="Student boards">${state.students
+          .map(
+            (s, i) =>
+              `<li class="stack"><button type="button" class="tile" data-act="open-board" data-arg="${i}"><b>${esc(s.name)}</b><span class="mini${state.paused || state.away.includes(i) ? " dim" : ""}">${WORKING[i % WORKING.length]}</span>${statusChip(i)}</button></li>`,
+          )
+          .join("")}</ul>
+        <aside class="card" aria-label="Who needs you">
+          <h2>I'm stuck</h2>
+          <ul>${state.stuck.map((i) => `<li class="row">${icon("hand")}<span>${esc(state.students[i].name)}</span></li>`).join("") || "<li class='muted'>Nobody</li>"}</ul>
+          <h2>Not on MathCanvas now</h2>
+          <ul>${state.away.map((i) => `<li class="row">${icon("away")}<span>${esc(state.students[i].name)}</span></li>`).join("") || "<li class='muted'>Everyone is here</li>"}</ul>
+        </aside>
+      </div></div>`,
+    );
+
+    const scribble = (cls, label) =>
+      `<svg class="ink ${cls}" viewBox="0 0 200 40" role="img" aria-label="${label}"><path d="M6 26c14-18 22 12 36-4s20 8 34-2 16-10 28 2 22 4 34-6 26 0 40 4"/></svg>`;
+    def("live-board", "Live screens", "Live: one board opened", () => {
+      const s = state.students[state.live];
+      return `<div class="page">
+      <div class="head"><h1>${esc(s.name)}</h1><div class="row">${btn("go", "All boards", { arg: "class-live", cls: "primary" })}</div></div>
+      <div class="row">${statusChip(state.live)}</div>
+      ${hint("<kbd>P</kbd> to add your mark, <kbd>Esc</kbd> for all boards")}
+      <div class="board"><div class="board-items">
+        <div class="obj"><p>Question 1: Solve 3x − 4 = 11</p><p class="math">3x − 4 = 11</p><p class="math">3x = 7</p>
+        ${state.livePen ? `<div class="teacher-mark"><b>Your mark</b>${scribble("teacher", "Your pen mark, a wavy underline")}<span>Add 4 to both sides.</span></div>` : ""}</div>
+      </div></div>
+      <div class="row">
+        ${btn("live-pen", "Add my mark", { icon: "pen", pressed: state.livePen })}
+        ${btn("show-anon", "Show to class without a name", { popup: true })}
+      </div>
+      <p class="note-small">Your marks are kept apart from the student's work. What an aide writes for a student is recorded with the aide's name.</p></div>`;
+    });
+
+    def("live-question", "Live screens", "Live: quick question", () => {
+      const answers = [
+        ["Aaliyah B.", "Add 4 to both sides"],
+        ["Devon C.", "Subtract 3"],
+        [LONG, "Add 4"],
+        ["Elena R.", "Divide by 3 first"],
+      ];
+      return `<div class="page">
+      <div class="head"><h1>Quick question</h1><div class="row">${btn("go", "All boards", { arg: "class-live", cls: "quiet" })}</div></div>
+      <div class="card">
+        ${field("ask", "Your question", state.ask, { lines: 2 })}
+        ${choices(
+          "askKind",
+          [
+            ["short", "Short answer"],
+            ["yes", "Yes or no"],
+            ["abc", "A, B or C"],
+          ],
+          state.askKind,
+          "Students answer with",
+        )}
+        ${btn("send-q", state.asked ? "Ask again" : "Ask the class", { cls: "primary" })}
+      </div>
+      ${
+        state.asked
+          ? `<section class="card" aria-labelledby="ans-h"><h2 id="ans-h">Answers: ${answers.length} of 12</h2>
+        ${sw("noNames", "Show answers without names", state.noNames)}
+        <ul class="stack">${answers.map(([n, a], i) => `<li class="answer"><span><b>${state.noNames ? "Answer " + (i + 1) : esc(n)}</b><br>${esc(a)}</span></li>`).join("")}</ul></section>`
+          : ""
+      }</div>`;
+    });
+
+    // ----- Making an assignment -----
+    const TYPES = [
+      ["num", "Number or equation"],
+      ["multi", "Multiple choice"],
+      ["graph", "Graph or points"],
+      ["steps", "Step by step"],
+      ["table", "Table"],
+      ["match", "Match or sort"],
+      ["geo", "Geometry"],
+      ["open", "Open answer"],
+    ];
+    const typeName = (t) => TYPES.find((x) => x[0] === t)[1];
+    const DEFAULTS = {
+      num: ["Solve for x: 4x − 3 = 17", "5"],
+      multi: ["Which is the slope of y = 3x − 2?", "3"],
+      graph: ["Plot the line y = x + 1", "(0, 1) and (2, 3)"],
+      steps: ["Solve 3x + 4 = 19, one step a line", "x = 5"],
+      table: ["Fill in y = 2x + 1", "3, 5, 7"],
+      match: ["Match each expression to its simplest form", "3 pairs"],
+      geo: ["Find the right angle in the triangle", "Corner A"],
+      open: ["Explain how you know x = 4 is right", ""],
+    };
+    const addQuestion = (t) => {
+      state.qs.push({ type: t, text: DEFAULTS[t][0], answer: DEFAULTS[t][1] });
+      state.q = state.qs.length - 1;
+    };
+    const makeHead = (main) =>
+      `<div class="head"><h1>New assignment</h1><div class="row">${main}</div></div>
+      ${field("title", "Title", state.title, { lines: 1 })}`;
+    const dock = (questions) =>
+      `<div class="dock" role="toolbar" aria-label="Tools">${[
+        ["select", "Select"],
+        ["pen", "Pen"],
+        ["highlight", "Highlighter"],
+        ["text", "Text"],
+        ["math", "Equation"],
+        ["graph", "Graph"],
+        ["shape", "Shapes"],
+      ]
+        .map(
+          ([i, l], n) =>
+            `<button type="button" class="tool" data-act="tool" title="${l}" aria-pressed="${n === 0}">${icon(i)}<span>${l}</span></button>`,
+        )
+        .join(
+          "",
+        )}<button type="button" class="tool" data-act="${questions ? "add-menu" : "tool"}" title="Add"${questions ? ' aria-haspopup="dialog"' : ""}>${icon("plus")}<span>Add</span></button></div>`;
+
+    def(
+      "make-board",
+      "Assignments",
+      "Make: on a board",
+      () =>
+        `<div class="page">${makeHead(btn("go", "Give to class", { arg: "make-give", cls: "primary" }))}
+      <div class="row">${btn("go", "Assignment settings", { arg: "make-settings" })}${btn("go", "Use a form instead", { arg: "make-form", cls: "quiet" })}${btn("share", "Share a copy", { cls: "quiet", popup: true })}</div>
+      ${hint("<kbd>/</kbd> to say what you want, <kbd>Tab</kbd> through the board")}
+      <div class="board"><div class="board-items">
+        <div class="obj"><p class="math sm">Show your work for each question.</p></div>
+        ${state.qs
+          .map(
+            (
+              q,
+              i,
+            ) => `<div class="obj"><p class="note-small">Question ${i + 1} · ${typeName(q.type)}</p><p>${esc(q.text)}</p>
+          <p class="row note-small">${icon("lock")}<span class="grow">Students can't move or delete it</span></p>
+          <div class="row">${btn("q-settings", "Question settings", { arg: i, popup: true, aria: "Question settings, question " + (i + 1) })}</div></div>`,
+          )
+          .join("")}
+      </div></div>
+      ${dock(true)}</div>`,
+    );
+    def("make-question", "Assignments", "Make: question settings", () => SCREENS["make-board"].render(), {
+      open: () => openDialog("question"),
+    });
+
+    def(
+      "make-form",
+      "Assignments",
+      "Make: as a form",
+      () =>
+        `<div class="page">${makeHead(btn("form-make", "Make the board", { cls: "primary" }))}
+      ${state.qs
+        .map(
+          (q, i) => `<fieldset class="card"><legend>Question ${i + 1} · ${typeName(q.type)}</legend>
+        ${field("qs." + i + ".text", "Question", q.text, { lines: 2 })}
+        ${q.type === "open" ? "<p class='muted'>You mark this one.</p>" : field("qs." + i + ".answer", "Answer", q.answer, { lines: 1 })}
+        <div class="row">${btn("q-settings", "More settings", { arg: i, popup: true, aria: "More settings for question " + (i + 1) })}</div></fieldset>`,
+        )
+        .join("")}
+      <div class="card">${choices("formAdd", TYPES, state.formAdd, "Kind of question")}${btn("form-add", "Add this question", { icon: "plus" })}</div>
+      <div class="row">${btn("go", "Back to the board", { arg: "make-board", cls: "quiet" })}</div></div>`,
+    );
+
+    def("make-settings", "Assignments", "Make: assignment settings and Test", () => {
+      const c = state.set;
+      return `<div class="page narrow">
+      <div class="head"><h1>Assignment settings</h1></div>
+      <div class="card">
+        ${field("set.due", "Due date", c.due, { type: "date", note: "Work handed in later is marked late." })}
+        ${sw("set.lockDue", "Also lock it after the due date", c.lockDue)}
+        ${c.test ? "<p class='muted'>A test can't be changed once handed in.</p>" : sw("set.edit", "Students can change work after handing in", c.edit)}
+        ${sw("set.one", "Show one question at a time", c.one, "Students can switch this themselves too.")}
+      </div>
+      <div class="card">
+        ${sw("set.test", "Test", c.test)}
+        ${
+          c.test
+            ? `${sw("set.shuffle", "Shuffle the choices", c.shuffle)}
+          ${sw("set.numbers", "Different numbers for each student", c.numbers, "For questions MathCanvas makes itself.")}
+          ${field("set.time", "Time limit in minutes", c.time, { note: "Extra time from a student's supports is added by itself." })}
+          <p class="note-small">A test is checked after handing in, and locks then. Answers stay off the student's device.</p>`
+            : ""
+        }
+      </div>
+      <div class="row">${btn("go", "Done", { arg: "make-board", cls: "primary" })}</div></div>`;
+    });
+
+    def("make-give", "Assignments", "Make: giving it out", () => {
+      const g = state.give;
+      const pick = (list, key) =>
+        `<div class="cards">${state.students
+          .map(
+            (s, i) =>
+              `<label class="check"><input type="checkbox" data-pick="${key}" value="${i}"${list.includes(i) ? " checked" : ""}><span>${esc(s.name)}</span></label>`,
+          )
+          .join("")}</div>`;
+      return `<div class="page narrow">
+      <div class="head"><h1>Give the assignment</h1></div>
+      <p>${esc(state.title)}</p>
+      <div class="card">
+        ${choices(
+          "give.who",
+          [
+            ["all", "The whole class"],
+            ["some", "Some students"],
+          ],
+          g.who,
+          "To",
+        )}
+        ${g.who === "some" ? pick(g.some, "some") : ""}
+      </div>
+      <fieldset class="card"><legend>Fewer questions</legend><p class="note-small">Ticked students get half as many. Students whose supports say so are already ticked.</p>${pick(g.fewer, "fewer")}</fieldset>
+      <div class="card">${field("set.due", "Due date", state.set.due, { type: "date" })}</div>
+      <div class="row">${btn("give", "Give assignment", { cls: "primary" })}${btn("go", "Back", { arg: "make-board", cls: "quiet" })}</div></div>`;
+    });
+
+    // ----- Reviewing work -----
+    const REPLAY = ["2x + 5 = 13", "2x + 5 − 5 = 13", "2x = 13", "2x = 8", "x = 4"];
+    def("review", "Assignments", "Review one student's work", () => {
+      const s = state.students[state.sel];
+      return `<div class="page">
+      <div class="head"><h1>${esc(s.name)}</h1><div class="row">${btn("return", "Return to student", { cls: "primary" })}</div></div>
+      <p class="muted">${esc(state.work[state.asg])}</p>
+      <div class="row">${btn("step-student", "Previous student", { arg: -1 })}${btn("step-student", "Next student", { arg: 1 })}${btn("go", "Class page", { arg: "class-work", cls: "quiet" })}</div>
+      <div class="two">
+        <div class="stack">
+          <div class="board"><div class="board-items">
+            <div class="obj"><p class="note-small">Question 1 · Number or equation</p><p>Solve for x: 2x + 5 = 13</p>
+              ${REPLAY.slice(0, state.replay + 1)
+                .map((l) => `<p class="math">${l}</p>`)
+                .join("")}
+              ${state.replay === 4 ? `<span class="chip ok">${icon("done")}Right answer</span>` : ""}
+              ${
+                state.myPen && state.showMine
+                  ? `<div class="teacher-mark"><b>Your mark</b>${scribble("teacher", "Your pen mark under the second line")}</div>`
+                  : ""
+              }
+              ${state.comment && state.showMine ? `<div class="teacher-mark"><b>Your comment</b><span>${esc(state.comment)}</span></div>` : ""}
+              ${state.stickers.length && state.showMine ? `<div class="row">${state.stickers.map((x) => `<span class="chip">${icon(STICKERS[x][0])}${STICKERS[x][1]}</span>`).join("")}</div>` : ""}
+            </div>
+          </div></div>
+          <section class="card" aria-labelledby="rep-h"><h2 id="rep-h">Replay</h2>
+            <p>Change ${state.replay + 1} of ${REPLAY.length}</p>
+            <div class="row">${btn("replay", "Earlier", { arg: -1 })}${btn("replay", "Later", { arg: 1 })}${btn("replay-all", "Play from the start", { icon: "play" })}</div>
+          </section>
+        </div>
+        <section class="card" aria-label="Marking">
+          ${choices(
+            "mark",
+            [
+              ["done", "Done"],
+              ["not", "Not yet"],
+            ],
+            state.mark,
+            "Mark",
+          )}
+          ${field("pts", "Points out of 10", state.pts, { note: "Leave empty for no points." })}
+          ${field("comment", "Comment pinned to question 1", state.comment, { lines: 3 })}
+          <fieldset><legend>Stickers</legend><div class="choices">${STICKERS.map((x, i) => btn("sticker", x[1], { arg: i, icon: x[0], pressed: state.stickers.includes(i) })).join("")}</div></fieldset>
+          <div class="row">${btn("my-pen", "Pen mark", { icon: "pen", pressed: state.myPen })}</div>
+          ${sw("showMine", "Show my marks", state.showMine)}
+        </section>
+      </div></div>`;
+    });
+    const STICKERS = [
+      ["star", "Great work"],
+      ["thumbs", "Good effort"],
+      ["redo", "Try again"],
+    ];
+
+    // ----- Goals and reports -----
+    const MEASURES = [
+      ["pct", "Percent correct"],
+      ["tries", "So many out of so many"],
+      ["help", "Help needed"],
+      ["rubric", "Rubric points"],
+      ["time", "Time taken"],
+    ];
+    const chart = () => {
+      const pts = state.data.map(([, v], i) => [
+        state.data.length > 1 ? 3 + (i * 94) / (state.data.length - 1) : 50,
+        100 - v,
+      ]);
+      const goal = 100 - Math.max(0, Math.min(100, Number(state.goal.target) || 0));
+      return `<figure class="stack" style="margin:0">
+        <div class="chart"><div class="ys" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+        <svg viewBox="0 -4 100 108" preserveAspectRatio="none" role="img" aria-label="Graph: ${state.data.map(([d, v]) => `${esc(d)} ${v} percent`).join(", ")}. Goal ${esc(state.goal.target)} percent.">
+          <line class="goal" x1="0" y1="${goal}" x2="100" y2="${goal}"/>
+          <polyline class="series" points="${pts.map((p) => p.join(",")).join(" ")}"/>
+          ${pts.map((p) => `<line class="pt" x1="${p[0]}" y1="${p[1]}" x2="${p[0]}" y2="${p[1]}"/>`).join("")}
+        </svg>
+        <div class="xs" aria-hidden="true"><span>${esc(state.data[0][0])}</span><span>${esc(state.data[state.data.length - 1][0])}</span></div></div>
+        <figcaption class="note-small">Solid line with dots: results. Dashed line: the goal, ${esc(state.goal.target)}%.</figcaption></figure>`;
+    };
+    const dataTable = () =>
+      `<table class="data"><caption class="sr">Every data point</caption><thead><tr><th scope="col">Date</th><th scope="col">Correct</th></tr></thead><tbody>${state.data
+        .map(([d, v]) => `<tr><td>${esc(d)}</td><td>${v}%</td></tr>`)
+        .join("")}</tbody></table>`;
+
+    def(
+      "goal",
+      "Goals and reports",
+      "A goal and its data",
+      () =>
+        `<div class="page">
+      <div class="head"><h1>${esc(LONG)}</h1><div class="row">${btn("go", "Make a report", { arg: "report", cls: "primary" })}</div></div>
+      <div class="two"><div class="stack">
+        <div class="card">${field("goal.text", "Goal", state.goal.text, { lines: 2 })}
+          ${choices("goal.measure", MEASURES, state.goal.measure, "Measured by")}
+          <div class="cards">${field("goal.start", "Starting point (percent)", state.goal.start)}${field("goal.target", "Target (percent)", state.goal.target)}</div>
+        </div>
+        <div class="card"><h2>Progress</h2>${chart()}${dataTable()}</div>
+      </div>
+      <div class="card"><h2>Add data</h2>
+        ${field("newDate", "Date", state.newDate)}
+        ${field("newValue", "Percent correct", state.newValue)}
+        ${btn("add-data", "Add", { icon: "plus" })}
+        <p class="note-small">Answers to questions linked to this goal are added by themselves.</p>
+        ${btn("go", "All goals", { arg: "class-goals", cls: "quiet" })}
+      </div></div></div>`,
+    );
+
+    const INCLUDE = [
+      ["levels", "Start, now and target"],
+      ["graph", "Graph with the goal line"],
+      ["supports", "Supports used"],
+      ["comments", "Comments"],
+      ["samples", "Samples of work"],
+      ["table", "Every data point"],
+      ["mistakes", "Common mistakes"],
+    ];
+    def("report", "Goals and reports", "Build a report", () => {
+      const r = state.rep;
+      return `<div class="page narrow">
+      <div class="head"><h1>Progress report</h1></div>
+      <p class="muted">${esc(LONG)}</p>
+      <div class="card">
+        ${choices(
+          "rep.range",
+          [
+            ["quarter", "This quarter"],
+            ["year", "This year"],
+            ["custom", "Choose dates"],
+          ],
+          r.range,
+          "Dates",
+        )}
+        ${r.range === "custom" ? `<div class="cards">${field("rep.from", "From", r.from, { type: "date" })}${field("rep.to", "To", r.to, { type: "date" })}</div>` : ""}
+      </div>
+      <fieldset class="card"><legend>Include</legend>${INCLUDE.map(([k, l]) => tick("inc." + k, l, state.inc[k])).join("")}</fieldset>
+      <div class="card">${field("note", "Summary, filled in from the numbers", state.note, { lines: 4, note: "Change any words you like." })}
+        ${sw("rep.iep", "Format as an IEP report", r.iep, "Only for this report. The switch isn't saved.")}</div>
+      <div class="row">${btn("go", "Show the report", { arg: "report-page", cls: "primary" })}${btn("go", "Back to the goal", { arg: "goal", cls: "quiet" })}</div></div>`;
+    });
+
+    const words = () => {
+      const iep = state.rep.iep;
+      return {
+        title: iep ? "IEP progress report" : "Progress report",
+        goal: iep ? "Annual goal" : "Goal",
+        start: iep ? "Baseline" : "Start",
+        now: iep ? "Present level" : "Now",
+        target: iep ? "Goal criterion" : "Target",
+        supports: iep ? "Accommodations used" : "Supports used",
+        comments: iep ? "Narrative" : "Comments",
+      };
+    };
+    const rangeText = () =>
+      ({
+        quarter: "October 1 to December 22, 2026",
+        year: "August 17 to December 22, 2026",
+        custom: `${state.rep.from} to ${state.rep.to}`,
+      })[state.rep.range];
+    const now = () => state.data[state.data.length - 1][1];
+    const reportText = () => {
+      const w = words();
+      return [
+        `${w.title}: ${LONG}`,
+        rangeText(),
+        `${w.goal}: ${state.goal.text}`,
+        state.inc.levels
+          ? `${w.start}: ${state.goal.start}%. ${w.now}: ${now()}%. ${w.target}: ${state.goal.target}%.`
+          : "",
+        state.inc.supports ? `${w.supports}: extra time (1.5 times), read aloud.` : "",
+        state.inc.comments ? `${w.comments}: ${state.note}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    };
+    def("report-page", "Goals and reports", "The printed report", () => {
+      const w = words();
+      const i = state.inc;
+      return `<div class="page">
+      <div class="head"><p class="grow muted">This is the page as it prints.</p><div class="row">${btn("out", "Print or save as PDF", { arg: "print", cls: "primary", popup: true })}</div></div>
+      <div class="row">${btn("out", "Copy text", { arg: "text", popup: true })}${btn("out", "Word document", { arg: "word", popup: true })}${btn("out", "CSV of the data", { arg: "csv", popup: true })}${btn("go", "Change the report", { arg: "report", cls: "quiet" })}</div>
+      <article class="paper">
+        <h1>${w.title}</h1>
+        <p><b>${esc(LONG)}</b><br>${esc(rangeText())}</p>
+        <section><h2>${w.goal}</h2><p>${esc(state.goal.text)}</p></section>
+        ${i.levels ? `<section><table class="data"><caption class="sr">Levels</caption><tbody><tr><th scope="row">${w.start}</th><td>${esc(state.goal.start)}%</td></tr><tr><th scope="row">${w.now}</th><td>${now()}%</td></tr><tr><th scope="row">${w.target}</th><td>${esc(state.goal.target)}%</td></tr></tbody></table></section>` : ""}
+        ${i.comments ? `<section><h2>${w.comments}</h2><p>${esc(state.note)}</p></section>` : ""}
+        ${i.graph ? `<section><h2>Progress</h2>${chart()}</section>` : ""}
+        ${i.supports ? `<section><h2>${w.supports}</h2><p>Extra time (1.5 times), read aloud.</p></section>` : ""}
+        ${i.samples ? `<section><h2>Samples of work</h2><p class="math">2x + 5 = 13</p><p class="math">2x = 8</p><p class="math">x = 4</p></section>` : ""}
+        ${i.table ? `<section><h2>Every data point</h2>${dataTable()}</section>` : ""}
+        ${i.mistakes ? `<section><h2>Common mistakes</h2><p>Forgetting to change both sides of the equation.</p></section>` : ""}
+      </article></div>`;
+    });
+
+    // ----- The end of the school year -----
+    def(
+      "year-end",
+      "Class",
+      "Warning before the class is deleted",
+      () =>
+        `<div class="page">${classHead("class-work", btn("out", "Download marks", { arg: "grid-csv", cls: "primary", popup: true }))}
+      <div class="banner warn">${icon("redo")}<span><b>This class is deleted on August 31, ${state.days} days from now.</b> Its work, goals and reports go with it. Download what you need to keep.</span></div>
+      <div class="row">${btn("go", "Download reports", { arg: "report" })}${btn("out", "Download class work", { arg: "work", popup: true })}${btn("days", state.days === 30 ? "See the 7-day warning" : "See the 30-day warning", { cls: "quiet" })}</div>
+      ${grid()}</div>`,
+    );
+
+    // ----- The class panel over a board -----
+    def(
+      "panel",
+      "Class",
+      "Class panel over a board",
+      () =>
+        `<div class="page">
+      <div class="head"><h1>Lesson 4: solving equations</h1><div class="row">${btn("panel", "Class", { icon: "class", pressed: state.panelOpen !== false })}</div></div>
+      ${hint("<kbd>/</kbd> to say what you want, <kbd>Tab</kbd> through the board")}
+      <div class="board${state.panelOpen !== false ? " with-panel" : ""}">
+        <div class="board-items">
+          <div class="obj"><p class="math">2x + 5 = 13</p><p>Take 5 from both sides first.</p></div>
+          <div class="obj"><p class="math">y = 3x − 2</p><p class="muted">Slope 3, crosses the y axis at −2</p></div>
+        </div>
+        ${
+          state.panelOpen !== false
+            ? `<aside class="panel" aria-label="Class panel"><h2>Period 2</h2>
+          <p class="row">${icon("hand")}<span>Stuck: ${state.stuck.length}</span></p>
+          <p class="row">${icon("away")}<span>Away: ${state.away.length}</span></p>
+          ${btn("pause", state.paused ? "Resume screens" : "Pause screens", { icon: state.paused ? "play" : "pause" })}
+          ${btn("go", "Open class page", { arg: "class-work", cls: "quiet" })}</aside>`
+            : ""
+        }
+      </div>
+      ${dock(false)}</div>`,
+    );
+
+    // ----- Student -----
+    def(
+      "join",
+      "Student: joining",
+      "Join a class",
+      () =>
+        `<div class="narrow"><h1>Join your class</h1><p>Pick any one.</p>
+      ${[
+        ["join-scan", "card", "Scan my card", "Show your QR card to the camera"],
+        ["join-code", "keyboard", "Type my code", "Your own short code"],
+        ["join-class", "class", "Class code", "The code on the board, then your name"],
+      ]
+        .map(
+          ([s, i, t, d]) =>
+            `<button type="button" class="big-choice" data-act="go" data-arg="${s}">${icon(i)}<span><b>${t}</b><span>${d}</span></span></button>`,
+        )
+        .join("")}
+      ${sw("join.shared", "Other people use this computer too", state.join.shared, "You'll be signed out and cleared from it when you finish.")}</div>`,
+      { student: true },
+    );
+    def(
+      "join-scan",
+      "Student: joining",
+      "Join: scan a card",
+      () =>
+        `<div class="narrow"><h1>Scan my card</h1>
+      <div class="camera"><p>The camera picture shows here. Hold your card in front of it.</p></div>
+      <p class="note-small">The picture never leaves this device and isn't kept.</p>
+      <div class="row">${btn("joined", "Pretend a card was scanned", { cls: "primary", popup: true })}${btn("go", "Back", { arg: "join", cls: "quiet" })}</div></div>`,
+      { student: true },
+    );
+    def(
+      "join-code",
+      "Student: joining",
+      "Join: personal code",
+      () =>
+        `<div class="narrow"><h1>Type my code</h1>
+      ${field("join.code", "Your code", state.join.code, { note: "Letters and numbers, like K7M4 PX" })}
+      <div class="row">${btn("joined", "Join", { cls: "primary", popup: true })}${btn("go", "Back", { arg: "join", cls: "quiet" })}</div></div>`,
+      { student: true },
+    );
+    def(
+      "join-class",
+      "Student: joining",
+      "Join: class code",
+      () =>
+        `<div class="narrow"><h1>Class code</h1>
+      ${
+        state.join.asked
+          ? `${banner(`Asked to join, ${esc(state.join.name || "you")}. Your teacher lets you in.`, "", "working")}
+        <div class="row">${btn("joined", "Pretend the teacher said yes", { cls: "primary", popup: true })}</div>`
+          : `${field("join.klass", "Class code", state.join.klass)}
+        ${field("join.name", "Your name", state.join.name, { note: "Your first name and last initial" })}
+        <div class="row">${btn("ask-join", "Ask to join", { cls: "primary" })}${btn("go", "Back", { arg: "join", cls: "quiet" })}</div>`
+      }</div>`,
+      { student: true },
+    );
+
+    const ME = () => state.students[0].name;
+    def(
+      "student-home",
+      "Student: work",
+      "Student home",
+      () => {
+        const items = [
+          [
+            LONG_TITLE,
+            "Due Friday",
+            "student-work",
+            state.handed ? ["ok", "done", "Handed in"] : ["", "working", "Started"],
+          ],
+          ["Unit 3 test", "20 minutes, plus your extra time", "student-test", ["todo", "circle", "Not started"]],
+          [
+            "Slope from two points",
+            "Your teacher sent it back",
+            "student-returned",
+            ["warn", "redo", "Fix and hand in"],
+          ],
+        ];
+        return `<div class="narrow"><h1>My work</h1>
+      ${items
+        .map(
+          (
+            [t, d, s, c],
+            i,
+          ) => `<div class="card"><h2>${esc(t)}</h2><p class="muted">${d}</p><span class="chip ${c[0]}">${icon(c[1])}${c[2]}</span>
+          ${btn("go", i === 0 ? "Keep working" : "Open", { arg: s, cls: i === 0 ? "primary" : "", aria: (i === 0 ? "Keep working on " : "Open ") + t })}</div>`,
+        )
+        .join("")}
+      <div class="row">${btn("go", "My own boards", { arg: "my-boards", cls: "quiet" })}</div></div>`;
+      },
+      { student: true },
+    );
+
+    // One question, answerable. `test` hides checking and shuffles choices.
+    const ansVal = (k, d = "") => (state.ans[k] === undefined ? d : state.ans[k]);
+    function question(q, n, o = {}) {
+      const k = "q" + n;
+      let body = "";
+      if (q.type === "num") body = field("ans." + k, "Your answer: x =", ansVal(k));
+      else if (q.type === "multi")
+        body = choices(
+          "ans." + k,
+          o.test
+            ? [
+                ["-2", "−2"],
+                ["3", "3"],
+                ["2", "2"],
+              ]
+            : [
+                ["2", "2"],
+                ["3", "3"],
+                ["-2", "−2"],
+              ],
+          ansVal(k),
+          "Choose one",
+        );
+      else if (q.type === "steps")
+        body = [1, 2, 3]
+          .map((i) => field(`ans.${k}-${i}`, "Line " + i, ansVal(`${k}-${i}`, i === 1 ? "3x + 4 − 4 = 19 − 4" : "")))
+          .join("");
+      else if (q.type === "table")
+        body = [1, 2, 3].map((x) => field(`ans.${k}-${x}`, `When x is ${x}, y is`, ansVal(`${k}-${x}`))).join("");
+      else if (q.type === "match")
+        body = [
+          ["2(x + 3)", ["2x + 6", "2x + 3"]],
+          ["x + x + x", ["3x", "x + 3"]],
+        ]
+          .map(([l, opts], i) =>
+            choices(
+              `ans.${k}-${i}`,
+              opts.map((v) => [v, v]),
+              ansVal(`${k}-${i}`),
+              `${l} is the same as`,
+            ),
+          )
+          .join("");
+      else if (q.type === "graph") {
+        const p = state.ans[k + "p"] || [2, 2];
+        const pts = state.ans[k] || [];
+        const X = (v) => 10 + v * 16;
+        const Y = (v) => 90 - v * 16;
+        body = `<svg class="ink" viewBox="0 0 100 100" role="img" aria-label="Grid from 0 to 5. ${pts.length} points placed. The cursor is at ${p[0]}, ${p[1]}.">
+          <path stroke-width="0.6" d="${[0, 1, 2, 3, 4, 5].map((v) => `M${X(v)} 10V90M10 ${Y(v)}H90`).join("")}"/>
+          ${pts.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="3.5" style="fill:var(--accent)"/>`).join("")}
+          <rect x="${X(p[0]) - 6}" y="${Y(p[1]) - 6}" width="12" height="12" stroke-dasharray="3 2"/></svg>
+          <p class="note-small">The grid goes from 0 to 5, across and up.</p>
+          <p>Cursor at (${p[0]}, ${p[1]}). Points: ${pts.map((a) => `(${a[0]}, ${a[1]})`).join(", ") || "none yet"}</p>
+          <div class="row">${btn("move", "Left", { arg: k + "|0|-1" })}${btn("move", "Right", { arg: k + "|0|1" })}${btn("move", "Down", { arg: k + "|1|-1" })}${btn("move", "Up", { arg: k + "|1|1" })}${btn("point", "Put a point", { arg: k })}${btn("unpoint", "Take one back", { arg: k })}</div>`;
+      } else if (q.type === "geo")
+        body = `<svg class="ink" viewBox="0 0 120 90" role="img" aria-label="A triangle with corners A, at the bottom left, B, at the bottom right, and C, above A."><path d="M15 75H105L15 15Z M15 65h10v10"/><text x="3" y="86">A</text><text x="108" y="86">B</text><text x="3" y="13">C</text></svg>
+          <p class="note-small">A is bottom left, B bottom right, C top left.</p>
+          ${choices(
+            "ans." + k,
+            [
+              ["A", "Corner A"],
+              ["B", "Corner B"],
+              ["C", "Corner C"],
+            ],
+            ansVal(k),
+            "The right angle is at",
+          )}`;
+      else
+        body = `${field("ans." + k, "Your answer", ansVal(k), { lines: 3 })}
+          <div class="row">${btn("draw", "Draw", { arg: k, icon: "pen", pressed: !!state.ans[k + "d"] })}${btn("dictate", "Dictate", { arg: k })}</div>
+          ${state.ans[k + "d"] ? `<div class="obj">${scribble("", "Your drawing")}</div>` : ""}`;
+      const checked = state.ans[k + "c"];
+      const canCheck = !o.test && q.type !== "open" && state.check === "now";
+      return `<section class="obj" aria-label="Question ${n + 1}"><p class="note-small">Question ${n + 1} of ${o.total}</p><p><b>${esc(q.text)}</b></p>${body}
+        ${canCheck ? `<div class="row">${state.tools.hints && state.students[0].hints ? btn("hint", "Hint", { popup: true, aria: "Hint for question " + (n + 1) }) : ""}${btn("check", "Check", { arg: n, aria: "Check question " + (n + 1) })}${checked ? `<span class="chip ${checked === "ok" ? "ok" : "warn"}">${icon(checked === "ok" ? "done" : "redo")}${checked === "ok" ? "That's right" : "Check this again"}</span>` : ""}</div>` : ""}</section>`;
+    }
+    const STUDENT_QS = ["num", "multi", "graph", "steps", "table", "match", "geo", "open"].map((t) => ({
+      type: t,
+      text: DEFAULTS[t][0],
+    }));
+    const workBar = (o = {}) =>
+      `<div class="row">${sw("one", "One question at a time", state.one)}</div>
+       <div class="row">${btn("stuck", "I'm stuck", { icon: "hand", pressed: state.stuckMe })}${o.calc === false || !state.tools.calc ? "" : btn("calc", "Calculator", { popup: true })}${btn("go", "My work", { arg: "student-home", cls: "quiet" })}</div>`;
+    const questionsHtml = (o) => {
+      const total = STUDENT_QS.length;
+      if (!state.one) return STUDENT_QS.map((q, i) => question(q, i, { ...o, total })).join("");
+      const at = state.at;
+      return `${question(STUDENT_QS[at], at, { ...o, total })}
+        <div class="row">${btn("at", "Previous question", { arg: -1 })}${btn("at", "Next question", { arg: 1 })}</div>`;
+    };
+    const workPage = (extra = "", o = {}) =>
+      `<div class="page narrow">
+      <div class="head"><h1>${esc(o.title || LONG_TITLE)}</h1></div>
+      ${extra}
+      ${state.stuckMe ? banner("Your teacher can see you asked for help. Keep going if you can.", "", "hand") : ""}
+      ${state.handed && !o.test ? banner("Handed in. Well done.", "ok", "done") : ""}
+      ${workBar(o)}
+      ${hint("<kbd>Tab</kbd> to the next box or button")}
+      <div class="board"><div class="board-items">${questionsHtml(o)}</div></div>
+      <div class="row">${btn("hand-in", o.test ? "Hand in the test" : "Hand in", { cls: "primary", popup: true })}</div></div>`;
+    def("student-work", "Student: work", "Doing an assignment", () => workPage(), {
+      student: true,
+      enter: () => (state.one = false),
+    });
+    def("student-one", "Student: work", "One question at a time", () => workPage(), {
+      student: true,
+      enter: () => (state.one = true),
+    });
+    def(
+      "student-test",
+      "Student: work",
+      "A test with time left",
+      () =>
+        workPage(
+          `<div class="banner"><span>${state.showTime ? "<b>18 minutes left</b>, with your extra time." : "The time is hidden."}</span>${btn("time", state.showTime ? "Hide the time" : "Show the time")}</div>`,
+          { test: true, title: "Unit 3 test", calc: state.students[0].calc },
+        ),
+      { student: true },
+    );
+    def(
+      "student-paused",
+      "Student: work",
+      "Paused by the teacher",
+      () =>
+        `<div class="page narrow paused">
+      <div class="banner warn">${icon("pause")}<span><b>Look up: your teacher paused the screens.</b> Your work is saved.</span></div>
+      <div class="row">${btn("read", "Read this aloud")}</div>
+      <h1>${esc(LONG_TITLE)}</h1>
+      <div class="board"><div class="board-items"><div class="obj"><p>Solve for x: 4x − 3 = 17</p><p class="math">4x = 20</p></div></div></div></div>`,
+      { student: true },
+    );
+    def(
+      "student-returned",
+      "Student: work",
+      "Work sent back",
+      () =>
+        `<div class="page narrow">
+      <div class="head"><h1>Slope from two points</h1></div>
+      ${banner("Sent back to fix. 6 of 10 points.", "warn", "redo")}
+      <div class="board"><div class="board-items"><div class="obj"><p>Find the slope through (1, 2) and (3, 8).</p>
+        <p class="math">8 − 2 = 6</p><p class="math">slope = 6</p>
+        <div class="teacher-mark"><b>Your teacher's mark</b>${scribble("teacher", "Your teacher's pen mark under the last line")}</div>
+        <div class="teacher-mark"><b>Your teacher says</b><span>Divide by the change in x too.</span></div>
+        <div class="row"><span class="chip">${icon("thumbs")}Good effort</span></div>
+      </div></div></div>
+      <div class="row">${btn("go", "Fix and hand in again", { arg: "student-work", cls: "primary" })}${btn("go", "My work", { arg: "student-home", cls: "quiet" })}</div></div>`,
+      { student: true },
+    );
+    def(
+      "student-offline",
+      "Student: work",
+      "No internet",
+      () =>
+        workPage(
+          state.offline
+            ? `<div class="banner warn">${icon("offline")}<span><b>No internet.</b> Keep working. It's saved on this device and sent later.</span>${btn("online", "Pretend it's back")}</div>`
+            : banner("Back online. Your work was sent.", "ok", "done"),
+        ),
+      { student: true, enter: () => (state.offline = true) },
+    );
+
+    // ----- Without a license -----
+    def(
+      "license",
+      "Without a license",
+      "The Class button without a license",
+      () =>
+        `<div class="narrow"><h1>Classes are part of the paid version</h1>
+      <p>With classes you can give assignments, see students' boards while they work, keep goals and make progress reports. Your boards are also saved online.</p>
+      <p>Everything on the board today stays free, including every access support.</p>
+      <p>It costs a set price per teacher per year, or one price for a whole school.</p>
+      <div class="row">${btn("go", "Try the demo class", { arg: "demo", cls: "primary" })}</div>
+      <p class="muted">Free, with made-up students.</p>
+      <div class="row">${btn("buy", "Buy for myself", { arg: "card", popup: true })}${btn("buy", "For a school or district", { arg: "school", popup: true })}</div></div>`,
+    );
+    def(
+      "demo",
+      "Without a license",
+      "The demo class",
+      () =>
+        `<div class="page">${classHead("class-work", btn("go", "Leave the demo", { arg: "license", cls: "primary" }))}
+      <p>Look around: open a mark, try the Live tab, build a report.</p>${grid()}</div>`,
+      { enter: () => (state.demo = true) },
+    );
+    def(
+      "approval",
+      "Without a license",
+      "School approval step",
+      () =>
+        `<div class="narrow"><h1>Before students use a class</h1>
+      <p>Your school or district has to approve MathCanvas first. Getting that approval is your responsibility.</p>
+      <div class="card"><h2>Something to give your administrator</h2><p>One document with what they need to review it.</p>${btn("go", "Show the document", { arg: "approval-doc" })}</div>
+      <div class="card">${tick("approved", "My school or district has approved MathCanvas", state.approved)}
+      ${state.needApproval && !state.approved ? banner("Tick the box first.", "warn", "redo") : ""}
+      ${btn("confirm-approval", "Confirm and go on", { cls: "primary" })}
+      <p class="note-small">The date you confirm is recorded.</p></div></div>`,
+    );
+    const DOC = [
+      [
+        "What it does",
+        "MathCanvas is a math whiteboard. With classes, teachers give assignments, see class work, keep goals and make progress reports.",
+      ],
+      [
+        "What is stored",
+        "For a student: a display name, their class work, supports, goals and data. No email, birthday or address. For a teacher: name, email and the sign-in provider's account number.",
+      ],
+      [
+        "How long",
+        "A class, with its goals and reports, is deleted on August 31, with warnings on August 1 and August 24. A teacher who needs to keep something downloads it first. Deleted data can stay recoverable for up to 30 days.",
+      ],
+      [
+        "Who can read it",
+        "The student's teachers and aides, and a case manager for linked students. The server can read what it stores.",
+      ],
+      ["Where", "Stored in the United States."],
+      [
+        "Vendors",
+        "Cloudflare (hosting and storage), Google (teacher sign-in), and a payment company for purchases, which gets no student data.",
+      ],
+      [
+        "Security",
+        "Encrypted in transit and at rest, with access rules enforced by the server. An outside security test hasn't happened yet.",
+      ],
+      ["Accessibility", "Keyboard, screen reader, switch, eye gaze and voice support, text to 200% and large buttons."],
+      ["Contact", "To be filled in."],
+    ];
+    def(
+      "approval-doc",
+      "Without a license",
+      "Document for an administrator",
+      () =>
+        `<div class="page">
+      <div class="head"><p class="grow muted">Draft: not yet checked by a lawyer.</p><div class="row">${btn("out", "Print or save as PDF", { arg: "print", cls: "primary", popup: true })}${btn("go", "Back", { arg: "approval", cls: "quiet" })}</div></div>
+      <article class="paper"><h1>MathCanvas: information for school review</h1>
+      ${DOC.map(([h, p]) => `<section><h2>${h}</h2><p>${p}</p></section>`).join("")}</article></div>`,
+    );
+    def("my-boards", "Without a license", "My boards and the storage limit", () => {
+      const gb = state.storage >= 1000;
+      const warn = state.storage >= 800;
+      return `<div class="page">
+      <div class="head"><h1>My boards</h1><div class="row">${btn("new-board", "New board", { cls: "primary", icon: "plus" })}</div></div>
+      <div class="card">
+        <p id="store-l"><b>${gb ? "1 GB" : state.storage + " MB"} of 1 GB</b> of online space used</p>
+        <div class="meter${warn ? " warn" : ""}" role="meter" aria-labelledby="store-l" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${state.storage}"><i style="width:${Math.min(100, state.storage / 10)}%"></i></div>
+        ${
+          gb
+            ? banner(
+                "Online space is full. Boards still open and save on this device. New changes are saved online again once you remove something.",
+                "warn",
+                "offline",
+              )
+            : warn
+              ? banner("Almost full. Remove boards you don't need.", "warn", "redo")
+              : ""
+        }
+        <p class="note-small">Up to 20 MB for one board.</p>
+        ${btn("fill", gb ? "Pretend there is room again" : "Pretend it's full", { cls: "quiet" })}
+      </div>
+      <ul class="cards">${state.boards
+        .map(
+          ([n, mb], i) =>
+            `<li class="card"><h2>${esc(n)}</h2><p class="muted">${mb} MB</p><div class="row">${btn("open-board-file", "Open", { aria: "Open " + n })}${btn("delete-board", "Delete", { arg: i, cls: "quiet danger", popup: true, aria: "Delete " + n })}</div></li>`,
+        )
+        .join("")}</ul></div>`;
+    });
+
+    // ---------- Dialogs and menus ----------
+    let dialogName = null;
+    let dialogArg = null;
+    let opener = null;
+    const DIALOGS = {};
+    const keyOf = (el) => {
+      if (!el || el === document.body) return null;
+      const d = el.dataset || {};
+      for (const a of ["act", "field", "toggle", "pick"])
+        if (d[a] !== undefined)
+          return `[data-${a}="${CSS.escape(d[a])}"]${d.arg !== undefined ? `[data-arg="${CSS.escape(d.arg)}"]` : ""}${a === "pick" ? `[value="${CSS.escape(el.value)}"]` : ""}`;
+      return null;
+    };
+    function openDialog(name, arg) {
+      if (!dlg.open) opener = keyOf(document.activeElement);
+      dialogName = name;
+      dialogArg = arg;
+      drawDialog();
+      if (!dlg.open) dlg.showModal();
+      autosize(dlg);
+      place();
+      const first = $(".dlg-body button, .dlg-body input, .dlg-body textarea", dlg) || $("button", dlg);
+      if (first) first.focus();
+      dlg.scrollTop = 0;
+    }
+    function drawDialog() {
+      const d = DIALOGS[dialogName](dialogArg);
+      dlg.className = d.menu ? "menu anchored" : "";
+      dlg.setAttribute("aria-labelledby", "dlg-title");
+      dlg.innerHTML = `<div class="dlg-head"><h2 id="dlg-title">${esc(d.title)}</h2>
+        <button type="button" class="btn icon" data-act="close" aria-label="Close" title="Close">${icon("close")}</button></div>
+        <div class="dlg-body">${d.body}</div>`;
+      autosize(dlg);
+    }
+    // A menu opens under the button that asked for it, and always stays on the screen.
+    function place() {
+      dlg.style.left = dlg.style.top = "";
+      if (!dlg.classList.contains("anchored")) return;
+      const from = opener && $(opener);
+      const r = from ? from.getBoundingClientRect() : { left: 8, right: 8, bottom: 8 };
+      const w = dlg.offsetWidth;
+      const h = dlg.offsetHeight;
+      dlg.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px";
+      dlg.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8)) + "px";
+    }
+    function closeDialog(restore = true) {
+      if (!dlg.open) return;
+      dlg.close();
+      dialogName = null;
+      const back = opener && $(opener);
+      if (restore) (back || screenEl).focus();
+    }
+    dlg.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeDialog();
+    });
+    dlg.addEventListener("pointerdown", (e) => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDialog();
+    });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab") return;
+      const all = [...dlg.querySelectorAll("button, input, textarea, [tabindex='0']")].filter(
+        (x) => x.getClientRects().length,
+      );
+      const first = all[0];
+      const last = all[all.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+
+    const menuList = (items) => `<div class="menu-list">${items}</div>`;
+    const item = (act, label, o = {}) =>
+      `<button type="button" data-act="${act}"${o.arg !== undefined ? ` data-arg="${esc(o.arg)}"` : ""}${o.current ? ' aria-current="true"' : ""}>${o.icon ? icon(o.icon) : ""}<span>${esc(label)}</span></button>`;
+
+    DIALOGS.screens = () => {
+      const groups = [...new Set(Object.values(SCREENS).map((s) => s.group))];
+      return {
+        title: "Go to screen",
+        menu: true,
+        body: groups
+          .map(
+            (g) =>
+              `<div class="grp"><h3>${g}</h3>${menuList(
+                Object.entries(SCREENS)
+                  .filter(([, s]) => s.group === g)
+                  .map(([id, s]) => item("go", s.label, { arg: id, current: id === current }))
+                  .join(""),
+              )}</div>`,
+          )
+          .join(""),
+      };
+    };
+    const look = { theme: null, text: 100, size: "compact" };
+    DIALOGS.look = () => {
+      const theme = look.theme || (effectiveDark() ? "dark" : "light");
+      const opt = (act, v, label, on) => btn(act, label, { arg: v, pressed: on, icon: on ? "done" : "" });
+      return {
+        title: "Settings",
+        menu: true,
+        body: `<fieldset><legend>Theme</legend><div class="choices">${[
+          ["light", "Light"],
+          ["dark", "Dark"],
+          ["hc", "High contrast"],
+        ]
+          .map(([v, l]) => opt("theme", v, l, theme === v))
+          .join("")}</div></fieldset>
+          <fieldset><legend>Text size</legend><div class="row">${btn("text", "A−", { arg: -25, aria: "A− smaller text" })}<span>${look.text}%</span>${btn("text", "A+", { arg: 25, aria: "A+ bigger text" })}</div></fieldset>
+          <fieldset><legend>Button size</legend><div class="choices">${[
+            ["compact", "Compact"],
+            ["accessible", "Accessible"],
+            ["largest", "Largest"],
+          ]
+            .map(([v, l]) => opt("size", v, l, look.size === v))
+            .join("")}</div></fieldset>`,
+      };
+    };
+    DIALOGS.classes = () => ({
+      title: "Change class",
+      menu: true,
+      body: menuList(
+        ["Algebra 1 · Period 2", "Algebra 1 · Period 5"]
+          .map((c) => item("pick-class", c, { arg: c, current: c === state.klass }))
+          .join("") + item("go", "Demo class", { arg: "demo", current: state.demo }),
+      ),
+    });
+    DIALOGS["more-work"] = () => ({
+      title: "More",
+      menu: true,
+      body: `${menuList(item("out", "Download marks as CSV", { arg: "grid-csv" }))}${sw("points", "Show points", state.points)}`,
+    });
+    DIALOGS.add = () => {
+      const w = state.addWay;
+      return {
+        title: "Add students",
+        body: `${choices(
+          "addWay",
+          [
+            ["type", "Type"],
+            ["paste", "Paste a list"],
+            ["csv", "CSV file"],
+          ],
+          w,
+          "How",
+        )}
+        <p class="note-small">A first name and last initial is enough.</p>
+        ${
+          w === "type"
+            ? field("addText", "Name", state.addText)
+            : w === "paste"
+              ? field("addText", "Names, one a line", state.addText, { lines: 5 })
+              : `<p>The file has one student a line, like this:</p><pre>name\nSam O.\nPriya K.\nMarcus D.</pre>
+              ${btn("csv-file", "Choose a file")}<p class="note-small">In this prototype, choosing a file adds the three names above.</p>`
+        }
+        ${state.addError ? banner(state.addError, "warn", "redo") : ""}
+        ${w === "csv" ? "" : btn("add-names", "Add", { cls: "primary" })}
+        <p class="note-small">Importing from Google Classroom comes later.</p>`,
+      };
+    };
+    DIALOGS.profile = (i) => {
+      const s = state.students[i];
+      const p = "students." + i + ".";
+      return {
+        title: "Supports for " + s.name,
+        body: `${field(p + "name", "Name", s.name, { lines: 1 })}
+        ${choices(
+          p + "extra",
+          [
+            ["1", "None"],
+            ["1.5", "Time and a half"],
+            ["2", "Double"],
+          ],
+          s.extra,
+          "Extra time",
+        )}
+        ${sw(p + "fewer", "Fewer questions", s.fewer)}${sw(p + "calc", "Calculator", s.calc)}${sw(p + "hints", "Hints", s.hints)}
+        <h3>Starting comfort settings</h3><p class="note-small">The student can always change these, and theme, voice, switch and dwell too.</p>
+        ${choices(
+          p + "size",
+          [
+            ["Compact", "Compact"],
+            ["Accessible", "Accessible"],
+            ["Largest", "Largest"],
+          ],
+          s.size,
+          "Button size",
+        )}
+        ${choices(
+          p + "text",
+          [
+            ["100", "100%"],
+            ["150", "150%"],
+            ["200", "200%"],
+          ],
+          s.text,
+          "Text size",
+        )}
+        ${sw(p + "read", "Read aloud", s.read)}
+        ${btn("close", "Done", { cls: "primary" })}
+        ${btn("remove-student", "Remove from class", { arg: i, cls: "quiet danger" })}`,
+      };
+    };
+    DIALOGS["remove-student"] = (i) => ({
+      title: "Remove " + state.students[i].name + "?",
+      body: `<p>Their work in this class is deleted.</p>${btn("remove-yes", "Remove", { arg: i, cls: "danger" })}${btn("close", "Keep", { cls: "primary" })}`,
+    });
+    const codeFor = (i) => ["K7M4 PX", "R3HD 8W", "T9QN 4C"][i % 3].slice(0, 6) + "ABCDEFGHJKMN"[i % 12];
+    DIALOGS["show-cards"] = () => ({
+      title: "Cards to print",
+      body: `<div class="cards">${state.students.map((s) => `<div class="card">${qr}<b>${esc(s.name)}</b></div>`).join("")}</div>${btn("out", "Print the cards", { arg: "print", cls: "primary" })}`,
+    });
+    DIALOGS["show-codes"] = () => ({
+      title: "Personal codes",
+      body: `<ul class="stack">${state.students.map((s, i) => `<li class="row between"><span>${esc(s.name)}</span><b>${codeFor(i)}</b></li>`).join("")}</ul>${btn("out", "Print the codes", { arg: "print", cls: "primary" })}`,
+    });
+    DIALOGS["show-class-code"] = () => ({
+      title: "Class code",
+      body: `<p class="math">MQ4 7HK</p><p>Students type this and their name. You let each one in.</p>${btn("close", "Done", { cls: "primary" })}`,
+    });
+    DIALOGS["add-goal"] = () => ({
+      title: "Add a goal",
+      body: `${choices(
+        "goalFor",
+        [
+          ["0", state.students[0].name],
+          ["2", "Devon C."],
+          ["3", "Elena R."],
+        ],
+        state.goalFor,
+        "Student",
+      )}
+        ${field("goal.text", "Goal", state.goal.text, { lines: 2 })}${choices("goal.measure", MEASURES, state.goal.measure, "Measured by")}
+        ${btn("go", "Save the goal", { arg: "goal", cls: "primary" })}`,
+    });
+    DIALOGS.question = () => {
+      const q = state.qs[state.q] || state.qs[0];
+      const i = state.q;
+      const t = q.type;
+      const p = "qs." + i + ".";
+      let body = field(p + "text", "Question", q.text, { lines: 2 });
+      if (t === "multi")
+        body += choices(
+          p + "answer",
+          [
+            ["2", "2"],
+            ["3", "3"],
+            ["-2", "−2"],
+          ],
+          q.answer,
+          "The right choice",
+        );
+      else if (t === "open")
+        body += choices(
+          "openWays",
+          [
+            ["write", "Write"],
+            ["draw", "Draw"],
+            ["dictate", "Dictate"],
+            ["any", "Any of these"],
+          ],
+          state.openWays || "any",
+          "Students can",
+        );
+      else if (t === "match")
+        body += `${field(p + "answer", "Pairs, one a line", q.answer === "3 pairs" ? "2(x + 3) = 2x + 6\nx + x + x = 3x\n5x − x = 4x" : q.answer, { lines: 3 })}
+          ${choices(
+            "matchKind",
+            [
+              ["match", "Match pairs"],
+              ["sort", "Put in order"],
+            ],
+            state.matchKind || "match",
+            "Kind",
+          )}`;
+      else
+        body += field(
+          p + "answer",
+          {
+            num: "Answer",
+            graph: "Points that must be on the graph",
+            steps: "Last line",
+            table: "Values to fill in",
+            geo: "Right answer",
+          }[t],
+          q.answer,
+          { lines: 1 },
+        );
+      if (t !== "open")
+        body +=
+          choices(
+            "check",
+            [
+              ["now", "Right away"],
+              ["hand", "After handing in"],
+              ["me", "When I check"],
+            ],
+            state.check,
+            "Check answers",
+          ) +
+          choices(
+            "tries",
+            [
+              ["any", "Unlimited"],
+              ["1", "1"],
+              ["2", "2"],
+              ["3", "3"],
+            ],
+            state.tries,
+            "Tries",
+          ) +
+          (state.check === "now" ? "" : "<p class='note-small'>The answer is kept off the student's device.</p>");
+      body += field(p + "points", "Points (can be empty)", q.points || "");
+      if (["steps", "table", "graph"].includes(t))
+        body += sw(
+          p + "partial",
+          "Partial credit",
+          q.partial,
+          { steps: "For each right line.", table: "For each right cell.", graph: "For each right point." }[t],
+        );
+      body += sw(p + "unlocked", "Let students move this", q.unlocked) + btn("close", "Done", { cls: "primary" });
+      return { title: `Question ${i + 1}: ${typeName(t)}`, body };
+    };
+    DIALOGS["add-menu"] = () => ({
+      title: "Add",
+      menu: true,
+      body: `<div class="grp"><h3>Questions</h3>${menuList(TYPES.map(([v, l]) => item("add-q", l, { arg: v })).join(""))}</div>
+        <div class="grp"><h3>Other</h3>${menuList(["Picture", "Table", "Sticky note"].map((l) => item("tool", l)).join(""))}</div>`,
+    });
+    DIALOGS.tools = () => ({
+      title: "Tools students can use",
+      menu: true,
+      body: `${sw("tools.calc", "Calculator", state.tools.calc)}${sw("tools.hints", "Hints", state.tools.hints)}<p class="note-small">Access supports, such as read aloud and voice, always stay on.</p>`,
+    });
+    DIALOGS["show-anon"] = () => ({
+      title: "What the class sees",
+      body: `<div class="obj"><p class="note-small">A classmate's work</p><p class="math">3x − 4 = 11</p><p class="math">3x = 7</p></div><p class="note-small">No name is shown.</p>${btn("close", "Show it", { cls: "primary" })}`,
+    });
+    DIALOGS.out = (kind) => {
+      const marks = () =>
+        ["Student," + state.work.map((w) => `"${w}"`).join(",")]
+          .concat(state.students.map((s, i) => `"${s.name}",` + state.marks[i].map((m) => M[m]).join(",")))
+          .join("\n");
+      const report = current === "report-page";
+      return {
+        title: {
+          work: "Class work",
+          print: "Printing",
+          text: "Text to paste",
+          word: "Word document",
+          csv: "CSV file",
+          "grid-csv": "CSV file",
+        }[kind],
+        body:
+          kind === "print"
+            ? "<p>In the app, your device's print window opens here with the page, and you can save it as a PDF. This prototype doesn't print.</p>" +
+              btn("close", "OK", { cls: "primary" })
+            : `<p>${kind === "word" ? "The app saves a Word document with this in it. This prototype doesn't download." : kind === "work" ? "The app saves every student's work as a PDF. This prototype doesn't download." : kind === "text" ? "In the app this is copied for you, ready to paste into your district's system." : "The app saves this as a file. This prototype doesn't download."}</p>
+          ${kind === "work" ? "" : `<pre>${esc(kind === "csv" ? "date,percent correct\n" + state.data.map((d) => d.join(",")).join("\n") : kind === "grid-csv" || !report ? marks() : reportText())}</pre>`}${btn("close", "OK", { cls: "primary" })}`,
+      };
+    };
+    DIALOGS.share = () => ({
+      title: "Share a copy",
+      body: `<p>A teacher who opens this link gets their own copy. No student names or work go with it.</p>
+        <pre>mathcanvas.example/copy/7QK4-M9TD</pre>${btn("copy-link", "Copy the link", { cls: "primary" })}
+        ${state.copied ? banner("In the app the link is copied now. This prototype doesn't copy.", "ok", "done") : ""}`,
+    });
+    DIALOGS.joined = () => ({
+      title: "You're in",
+      body: `<p>Your teachers can see your class work at any time. Your own boards stay on your device.</p>${btn("go", "OK, show my work", { arg: "student-home", cls: "primary" })}`,
+    });
+    DIALOGS["hand-in"] = () => ({
+      title: "Hand in?",
+      body: `<p>${current === "student-test" ? "You can't change a test after handing it in." : "You can still change it until the due date."}</p>${btn("hand-yes", "Hand in", { cls: "primary" })}${btn("close", "Keep working")}`,
+    });
+    DIALOGS.hint = () => ({
+      title: "Hint",
+      body: `<p>Do the same thing to both sides, one step at a time.</p>${btn("close", "OK", { cls: "primary" })}`,
+    });
+    DIALOGS.calc = () => ({
+      title: "Calculator",
+      body: `${field("calc", "Sum", state.calc || "")}<p>The answer shows here as you type.</p>${btn("close", "Done", { cls: "primary" })}`,
+    });
+    DIALOGS.buy = (kind) => ({
+      title: kind === "card" ? "Buy for yourself" : "For a school or district",
+      body:
+        (kind === "card"
+          ? "<p>You pay by card on the payment company's own page. No student information goes there.</p>"
+          : "<p>Ask for an invoice or a contract, at one price for the whole school or district.</p>") +
+        btn("go", "Go on to school approval", { arg: "approval", cls: "primary" }),
+    });
+    DIALOGS["delete-board"] = (i) => ({
+      title: "Delete this board?",
+      body: `<p>${esc(state.boards[i][0])}</p>${btn("delete-yes", "Delete", { arg: i, cls: "danger" })}${btn("close", "Keep", { cls: "primary" })}`,
+    });
+    const OPEN = { "make-question": "question" };
+
+    // ---------- Drawing the screen ----------
+    let current = "class-work";
+    let notice = "";
+    const autosize = (within) =>
+      within.querySelectorAll("textarea").forEach((t) => {
+        t.style.height = "auto";
+        t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + "px";
+      });
+    function render() {
+      const s = SCREENS[current];
+      const focused = keyOf(document.activeElement);
+      const y = scrollY;
+      screenEl.innerHTML = (notice ? `<div class="page">${banner(esc(notice), "ok", "done")}</div>` : "") + s.render();
+      $("#context").textContent = current.startsWith("join")
+        ? "Join a class"
+        : s.student
+          ? ME()
+          : state.demo
+            ? "Demo class"
+            : "Classes";
+      $("#tb").innerHTML = `${btn("screens", "Go to screen", { popup: true, icon: "list", cls: "quiet" })}
+        <button type="button" class="btn quiet icon" data-act="look" aria-haspopup="dialog" aria-label="Aa: settings" title="Settings">Aa</button>
+        <div class="seg" role="group" aria-label="See it as"><button type="button" data-act="mode" data-arg="teacher" aria-pressed="${!s.student}">Teacher</button><button type="button" data-act="mode" data-arg="student" aria-pressed="${!!s.student}">Student</button></div>`;
+      autosize(screenEl);
+      if (focused && !dlg.open) {
+        const el = app.querySelector(focused);
+        if (el) el.focus({ preventScroll: true });
+      }
+      scrollTo(0, y);
+    }
+    function go(id, o = {}) {
+      if (!SCREENS[id]) id = "class-work";
+      if (dialogName === "screens") state.demo = false;
+      closeDialog(false);
+      const changed = id !== current;
+      current = id;
+      const s = SCREENS[id];
+      // The demo lasts while you look round the class it shows.
+      if (changed && !/^(demo|class-|review|goal|report|live-)/.test(id)) state.demo = false;
+      // The IEP choice lasts only while this report is being made.
+      if (!["report", "report-page"].includes(id)) state.rep.iep = false;
+      if (changed) notice = o.notice || "";
+      if (s.enter) s.enter();
+      try {
+        if (location.hash.slice(1) !== id) location.hash = id;
+      } catch (e) {
+        /* A sandbox without history: the screen still changes. */
+      }
+      render();
+      if (changed) {
+        scrollTo(0, 0);
+        screenEl.setAttribute("tabindex", "-1");
+        screenEl.focus({ preventScroll: true });
+        say(s.label);
+      }
+      if (s.open) openDialog(OPEN[id]);
+    }
+    addEventListener("hashchange", () => {
+      const id = location.hash.slice(1);
+      if (id !== current && SCREENS[id]) go(id);
+    });
+
+    // ---------- Settings ----------
+    const effectiveDark = () =>
+      root.dataset.theme === "dark" ||
+      (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    function applyLook() {
+      if (look.theme) {
+        app.classList.toggle("hc", look.theme === "hc");
+        root.dataset.theme = look.theme === "light" ? "light" : "dark";
+      }
+      root.style.fontSize = look.text + "%";
+      if (look.size === "compact") delete root.dataset.targets;
+      else root.dataset.targets = look.size;
+    }
+    function saveLook() {
+      try {
+        localStorage.setItem("mc-classes-proto", JSON.stringify(look));
+      } catch (e) {
+        /* Storage may be blocked in the sandbox; the choice still lasts until the page closes. */
+      }
+    }
+
+    // ---------- What the buttons do ----------
+    const setPath = (path, value) => {
+      const parts = path.split(".");
+      const last = parts.pop();
+      let o = state;
+      for (const p of parts) o = o[p];
+      o[last] = value;
+    };
+    function redraw() {
+      render();
+      if (dlg.open) {
+        const focused = keyOf(document.activeElement);
+        const at = dlg.scrollTop;
+        drawDialog();
+        place();
+        dlg.scrollTop = at;
+        const el = focused && dlg.querySelector(focused);
+        if (el) el.focus({ preventScroll: true });
+        else $("button", dlg).focus();
+      }
+    }
+    const addStudents = (names) => {
+      for (const n of names) {
+        state.students.push({
+          name: n,
+          how: "Personal code",
+          extra: "1",
+          fewer: false,
+          calc: true,
+          hints: true,
+          read: false,
+          text: "100",
+          size: "Compact",
+        });
+        state.marks.push(state.work.map(() => "none"));
+      }
+      state.addText = "";
+      state.addError = "";
+      closeDialog();
+      notice = names.length === 1 ? `Added ${names[0]}.` : `Added ${names.length} students.`;
+      say(notice);
+      render();
+    };
+    const DIALOG_ACTS = [
+      "screens",
+      "look",
+      "classes",
+      "more-work",
+      "add",
+      "show-cards",
+      "show-codes",
+      "show-class-code",
+      "add-goal",
+      "add-menu",
+      "tools",
+      "show-anon",
+      "joined",
+      "hand-in",
+      "calc",
+      "hint",
+      "share",
+    ];
+    const ACT = {
+      go: (a) => go(a),
+      close: () => closeDialog(),
+      set: (a) => {
+        const i = a.indexOf("|");
+        setPath(a.slice(0, i), a.slice(i + 1));
+        redraw();
+      },
+      mode: (a) => go(a === "student" ? "student-home" : "class-work"),
+      theme: (a) => {
+        look.theme = a;
+        applyLook();
+        saveLook();
+        redraw();
+      },
+      text: (a) => {
+        look.text = Math.max(100, Math.min(200, look.text + Number(a)));
+        applyLook();
+        saveLook();
+        redraw();
+        say("Text " + look.text + "%.");
+      },
+      size: (a) => {
+        look.size = a;
+        applyLook();
+        saveLook();
+        redraw();
+      },
+      "pick-class": (a) => {
+        state.klass = a;
+        state.demo = false;
+        closeDialog();
+        render();
+      },
+      review: (a) => {
+        const [s, w] = a.split("|").map(Number);
+        state.sel = s;
+        state.asg = w;
+        state.mark = state.marks[s][w] === "done" ? "done" : "not";
+        state.replay = 4;
+        go("review");
+      },
+      "step-student": (a) => {
+        state.sel = (state.sel + Number(a) + state.students.length) % state.students.length;
+        redraw();
+        say(state.students[state.sel].name);
+      },
+      return: () => {
+        state.marks[state.sel][state.asg] = state.mark;
+        go("class-work", { notice: `Returned to ${state.students[state.sel].name}.` });
+      },
+      sticker: (a) => {
+        const i = Number(a);
+        state.stickers = state.stickers.includes(i) ? state.stickers.filter((x) => x !== i) : [...state.stickers, i];
+        redraw();
+      },
+      "my-pen": () => ((state.myPen = !state.myPen), redraw()),
+      replay: (a) => {
+        state.replay = Math.max(0, Math.min(REPLAY.length - 1, state.replay + Number(a)));
+        redraw();
+        say(`Change ${state.replay + 1} of ${REPLAY.length}`);
+      },
+      "replay-all": () => {
+        state.replay = 0;
+        redraw();
+        say("Back at the first change. Press Later to step on.");
+      },
+      "add-names": () => {
+        const names = state.addText
+          .split("\n")
+          .map((n) => n.trim())
+          .filter(Boolean);
+        if (!names.length) {
+          state.addError = "Type a name first.";
+          return redraw();
+        }
+        addStudents(names);
+      },
+      "csv-file": () => addStudents(["Sam O.", "Priya K.", "Marcus D."]),
+      profile: (a) => openDialog("profile", Number(a)),
+      "remove-student": (a) => openDialog("remove-student", Number(a)),
+      "remove-yes": (a) => {
+        const i = Number(a);
+        const [s] = state.students.splice(i, 1);
+        state.marks.splice(i, 1);
+        closeDialog(false);
+        notice = `Removed ${s.name}.`;
+        render();
+        screenEl.focus();
+      },
+      "let-in": (a) => {
+        const [n] = state.waiting.splice(Number(a), 1);
+        addStudents([n]);
+      },
+      "turn-away": (a) => {
+        state.waiting.splice(Number(a), 1);
+        redraw();
+      },
+      pause: () => {
+        state.paused = !state.paused;
+        redraw();
+        say(state.paused ? "All screens paused." : "Screens resumed.");
+      },
+      "show-mine": () => ((state.showBoard = !state.showBoard), redraw()),
+      "open-board": (a) => {
+        state.live = Number(a);
+        state.livePen = false;
+        go("live-board");
+      },
+      "live-pen": () => ((state.livePen = !state.livePen), redraw()),
+      "send-q": () => {
+        state.asked = true;
+        redraw();
+        say("Asked. 4 answers so far.");
+      },
+      panel: () => ((state.panelOpen = state.panelOpen === false), redraw()),
+      "q-settings": (a) => {
+        state.q = Number(a);
+        openDialog("question");
+      },
+      "add-q": (a) => {
+        closeDialog(false);
+        addQuestion(a);
+        render();
+        openDialog("question");
+        // Closing the settings goes back to the + button.
+        opener = '[data-act="add-menu"]';
+      },
+      "form-add": () => {
+        addQuestion(state.formAdd);
+        redraw();
+        say(typeName(state.formAdd) + " question added.");
+      },
+      "form-make": () => go("make-board", { notice: "The board is made. Move things where you like." }),
+      give: () => {
+        state.work.push(state.title || "Untitled");
+        state.marks.forEach((m) => m.push("none"));
+        go("class-work", { notice: "Assignment given." });
+      },
+      "add-data": () => {
+        const v = Math.max(0, Math.min(100, Math.round(Number(state.newValue))));
+        if (!state.newDate.trim() || state.newValue.trim() === "" || Number.isNaN(v))
+          return say("Type a date and a percent from 0 to 100.");
+        state.data.push([state.newDate.trim(), v]);
+        redraw();
+        say("Added.");
+      },
+      out: (a) => openDialog("out", a),
+      "ask-join": () => ((state.join.asked = true), redraw()),
+      check: (a) => {
+        const n = Number(a);
+        const k = "q" + n;
+        const t = STUDENT_QS[n].type;
+        const v = (x) => String(ansVal(x)).replace(/\s/g, "");
+        const ok = {
+          num: () => v(k) === "5",
+          multi: () => v(k) === "3",
+          geo: () => v(k) === "A",
+          steps: () => [1, 2, 3].some((i) => v(`${k}-${i}`) === "x=5"),
+          table: () => [1, 2, 3].every((x) => v(`${k}-${x}`) === String(2 * x + 1)),
+          match: () => v(k + "-0") === "2x+6" && v(k + "-1") === "3x",
+          graph: () => (state.ans[k] || []).filter(([x, y]) => y === x + 1).length >= 2,
+        }[t]();
+        state.ans[k + "c"] = ok ? "ok" : "no";
+        redraw();
+        say(ok ? "That's right." : "Check this again.");
+      },
+      move: (a) => {
+        const [k, axis, d] = a.split("|");
+        const p = state.ans[k + "p"] || [2, 2];
+        p[axis] = Math.max(0, Math.min(5, p[axis] + Number(d)));
+        state.ans[k + "p"] = p;
+        redraw();
+        say(`Cursor at ${p[0]}, ${p[1]}`);
+      },
+      point: (k) => {
+        state.ans[k] = [...(state.ans[k] || []), [...(state.ans[k + "p"] || [2, 2])]];
+        redraw();
+      },
+      unpoint: (k) => {
+        state.ans[k] = (state.ans[k] || []).slice(0, -1);
+        redraw();
+      },
+      draw: (k) => ((state.ans[k + "d"] = !state.ans[k + "d"]), redraw()),
+      dictate: (k) => {
+        state.ans[k] = "I put 4 back in: 2 times 4 plus 5 is 13.";
+        redraw();
+        say("Dictated text added.");
+      },
+      stuck: () => ((state.stuckMe = !state.stuckMe), redraw()),
+      at: (a) => {
+        state.at = Math.max(0, Math.min(STUDENT_QS.length - 1, state.at + Number(a)));
+        redraw();
+        say(`Question ${state.at + 1} of ${STUDENT_QS.length}`);
+      },
+      days: () => ((state.days = state.days === 30 ? 7 : 30), redraw()),
+      time: () => ((state.showTime = !state.showTime), redraw()),
+      read: () => say("Look up: your teacher paused the screens. Your work is saved."),
+      online: () => ((state.offline = false), redraw()),
+      "hand-yes": () => {
+        closeDialog(false);
+        state.handed = true;
+        go("student-home", { notice: "Handed in." });
+      },
+      joined: () => openDialog("joined"),
+      buy: (a) => openDialog("buy", a),
+      "confirm-approval": () => {
+        if (!state.approved) {
+          state.needApproval = true;
+          return redraw();
+        }
+        go("class-students", { notice: "Thank you. Now add your students." });
+      },
+      "new-board": () => {
+        state.boards.unshift(["Untitled board", 1]);
+        redraw();
+        say("New board added.");
+      },
+      "open-board-file": () => go("panel"),
+      "delete-board": (a) => openDialog("delete-board", Number(a)),
+      "delete-yes": (a) => {
+        const [b] = state.boards.splice(Number(a), 1);
+        state.storage = Math.max(0, state.storage - b[1] - (state.storage >= 1000 ? 250 : 0));
+        closeDialog(false);
+        notice = "Board deleted.";
+        render();
+        screenEl.focus();
+      },
+      fill: () => ((state.storage = state.storage >= 1000 ? 820 : 1000), redraw()),
+      "copy-link": () => ((state.copied = true), redraw()),
+      tool: () => {
+        if (dlg.open) closeDialog();
+        say("The board's own tools work as they do today.");
+      },
+    };
+    app.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const a = b.dataset.act;
+      if (ACT[a]) ACT[a](b.dataset.arg);
+      else if (DIALOG_ACTS.includes(a)) openDialog(a);
+    });
+    app.addEventListener("input", (e) => {
+      const f = e.target.dataset.field;
+      if (!f) return;
+      setPath(f, e.target.value);
+      if (e.target.tagName === "TEXTAREA") autosize(e.target.parentElement);
+    });
+    // Enter doesn't break the line in a one-line answer or name.
+    app.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.matches("textarea[data-single]")) e.preventDefault();
+    });
+    app.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.dataset.toggle) {
+        setPath(t.dataset.toggle, t.checked);
+        redraw();
+      } else if (t.dataset.pick) {
+        const list = state.give[t.dataset.pick];
+        const i = Number(t.value);
+        if (t.checked) list.push(i);
+        else list.splice(list.indexOf(i), 1);
+      }
+    });
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !dlg.open && current === "live-board") go("class-live");
+    });
+    addEventListener("resize", () => {
+      autosize(app);
+      if (dlg.open) place();
+    });
+
+    // ---------- Start ----------
+    try {
+      Object.assign(look, JSON.parse(localStorage.getItem("mc-classes-proto")) || {});
+    } catch (e) {
+      /* No saved settings. */
+    }
+    applyLook();
+    go(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : "class-work");
+    if (document.fonts) document.fonts.ready.then(() => autosize(app));
+    // For the automatic checks (scripts/check-classes-prototype.mjs): the screens, and a way to set them up.
+    window.classesPrototype = {
+      screens: () => Object.keys(SCREENS),
+      state,
+      go: (id) => go(id),
+      look: (o) => {
+        Object.assign(look, o);
+        applyLook();
+        autosize(app);
+        if (dlg.open) place();
+      },
+      redraw,
+    };
+  })();
+</script>

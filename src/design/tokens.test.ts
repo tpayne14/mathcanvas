@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import classesHtml from "../../docs/prototype/classes-prototype.html?raw";
 import prototypeHtml from "../../docs/prototype/ui-prototype.html?raw";
 import { NOTE_COLOR_INFO } from "../doc/palette";
 import { NOTE_COLORS } from "../doc/types";
@@ -161,9 +162,13 @@ describe("sticky note colors", () => {
   });
 });
 
-describe("the UI prototype", () => {
-  // The prototype names its colors without the "mc-" prefix, and calls the selected fill "accent-soft".
-  const style = /<style>([\s\S]*?)<\/style>/.exec(prototypeHtml)?.[1] ?? "";
+// Both prototypes, so they look like one product. They name the colors without the "mc-" prefix, and call the
+// selected fill "accent-soft".
+describe.each([
+  ["the UI prototype", prototypeHtml],
+  ["the classes prototype", classesHtml],
+])("%s", (_name, html) => {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
   const proto = customProperties(style);
   const PROTOTYPE_THEMES: [Theme, string][] = [
     ["light", ":root"],
