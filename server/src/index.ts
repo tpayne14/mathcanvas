@@ -1,5 +1,6 @@
 /** The deployed entry of the `mathcanvas-api` Worker (wrangler.jsonc). It never imports anything made for tests. */
 import { createApp } from "./app";
+import { retryCleanups } from "./boards";
 import { deleteExpired } from "./cleanup";
 import type { Env } from "./env";
 import { routes } from "./routes";
@@ -11,5 +12,8 @@ export default {
   // Once a day (wrangler.jsonc).
   async scheduled(_controller, env) {
     await deleteExpired(env.DB, Date.now());
+    await retryCleanups(env);
   },
 } satisfies ExportedHandler<Env>;
+
+export { BoardRoom } from "./boardRoom";

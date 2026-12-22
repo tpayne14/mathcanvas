@@ -22,11 +22,14 @@ export interface World {
   personal?: string[];
   /** Who has confirmed their school's approval; `current`: the wording in force, not an older one. */
   approvals?: { org: string; user: string; current: boolean }[];
+  /** Boards saved online. */
+  boards?: { id: string; org: string; owner: string }[];
   /** Users who are the app's owner. */
   owners: string[];
 }
 
 export const emailOf = (user: string) => `${user.replaceAll("_", "")}@example.test`;
+export const boardNameOf = (boardId: string) => `Board ${boardId.replaceAll("_", "")}`;
 export const classNameOf = (classId: string) => `Class ${classId.replaceAll("_", "")}`;
 export const studentNameOf = (studentId: string) => `Pupil ${studentId.replaceAll("_", "")}`;
 export const ownerList = (world: World) => world.owners.map(emailOf);
@@ -68,6 +71,7 @@ export function worlds(size: Size): fc.Arbitrary<World> {
       ),
       students: list(fc.record({ org, linked: list(mostly(3), size.users) }), size.students),
       owners: list(mostly(3), size.users),
+      boards: list(list(mostly(2), size.orgs), size.users),
       personal: list(mostly(2), size.orgs),
       approvals: list(list(often(fc.boolean()), size.orgs), size.users),
     })
@@ -95,6 +99,11 @@ export function worlds(size: Size): fc.Arbitrary<World> {
       world.approvals = raw.approvals.flatMap((row, u) =>
         row.flatMap((current, o) =>
           current !== null && isMember(orgs[o]!, users[u]!) ? [{ org: orgs[o]!, user: users[u]!, current }] : [],
+        ),
+      );
+      world.boards = raw.boards.flatMap((row, u) =>
+        row.flatMap((has, o) =>
+          has && isMember(orgs[o]!, users[u]!) ? [{ id: id(`board${u}-${o}`), org: orgs[o]!, owner: users[u]! }] : [],
         ),
       );
       raw.classes.forEach((c, i) => {
@@ -163,10 +172,15 @@ export function requests(world: World): AccessRequest[] {
       { action: "goals.see", studentId } as const,
       { action: "goals.add", studentId } as const,
     ]),
+    ...[...(world.boards ?? []).map((b) => b.id), id("noboard")].flatMap((boardId) => [
+      { action: "board.see", boardId } as const,
+      { action: "board.change", boardId } as const,
+    ]),
     ...[...orgIds, null].map((organizationId) => ({ action: "invitations.manage", organizationId }) as const),
     ...orgIds.flatMap((organizationId) => [
       { action: "teachers.manage", organizationId } as const,
       { action: "class.create", organizationId } as const,
+      { action: "board.create", organizationId } as const,
       { action: "approval.confirm", organizationId } as const,
       { action: "license.manage", organizationId } as const,
     ]),
@@ -177,13 +191,15 @@ export function requests(world: World): AccessRequest[] {
 export function factsFromWorld(world: World, actor: Actor, request: AccessRequest): Facts | null {
   const cls = "classId" in request ? world.classes.find((c) => c.id === request.classId) : undefined;
   const student = "studentId" in request ? world.students.find((s) => s.id === request.studentId) : undefined;
+  const board = "boardId" in request ? world.boards?.find((b) => b.id === request.boardId) : undefined;
   if (("classId" in request && !cls) || ("studentId" in request && !student)) return null;
+  if ("boardId" in request && !board) return null;
   if (cls && student && cls.org !== student.org) return null;
   const personal = "organizationId" in request && request.organizationId === null;
   const organizationId =
     "organizationId" in request
       ? (world.orgs.find((o) => o === request.organizationId) ?? null)
-      : (cls?.org ?? student?.org ?? null);
+      : (cls?.org ?? student?.org ?? board?.org ?? null);
   if (organizationId === null && !personal) return null;
 
   const userId = actor.kind === "user" ? actor.userId : null;
@@ -210,6 +226,7 @@ export function factsFromWorld(world: World, actor: Actor, request: AccessReques
           caseLinked: world.links.some((l) => l.student === student.id && l.user === userId),
         }
       : null,
+    board: board ? { boardId: board.id, organizationId: board.org, ownerId: board.owner } : null,
     classes: relevant.map((c) => ({
       classId: c.id,
       organizationId: c.org,
@@ -231,7 +248,7 @@ const kindOf = (world: World, org: string) => (world.personal?.includes(org) ? "
 
 // The second statement of the table. A "hat" is what someone is towards the very thing asked about.
 
-type Hat = StaffRole | "caseManager" | "themself" | "admin" | "owner" | "member";
+type Hat = StaffRole | "caseManager" | "themself" | "admin" | "owner" | "member" | "boardOwner";
 
 export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "roster.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes", themself: "yes" },
@@ -250,6 +267,9 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "student.delete": { teacher: "yes", "co-teacher": "yes" },
   "student.enroll": { teacher: "yes", "co-teacher": "yes" },
   "caselinks.manage": { teacher: "yes", "co-teacher": "yes" },
+  "board.see": { boardOwner: "yes" },
+  "board.change": { boardOwner: "yes" },
+  "board.create": { member: "yes" },
   "class.create": { member: "yes" },
   "join.manage": { teacher: "yes", "co-teacher": "yes" },
   "join.student": { teacher: "yes", "co-teacher": "yes" },
@@ -287,6 +307,7 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
     ...(classId ? [world.classes.find((c) => c.id === classId)?.org] : []),
     ...(studentId ? [world.students.find((s) => s.id === studentId)?.org] : []),
     ...("organizationId" in request ? [world.orgs.find((o) => o === request.organizationId)] : []),
+    ...("boardId" in request ? [world.boards?.find((b) => b.id === request.boardId)?.org] : []),
   ];
   const org = named[0];
   if (!org || named.some((other) => other !== org)) return no;
@@ -310,6 +331,10 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
     const member = world.members.find((m) => m.org === org && m.user === actor.userId && !m.removed);
     if (!member) return no;
     if (member.admin) hats.add("admin");
+    if (request.action === "board.create") hats.add("member");
+    if ("boardId" in request && world.boards?.some((b) => b.id === request.boardId && b.owner === actor.userId)) {
+      hats.add("boardOwner");
+    }
     // Making a class: any member of a school; in a space of one's own only its teacher, once approval is confirmed.
     const personal = kindOf(world, org) === "individual";
     if (request.action === "approval.confirm" && !personal) return no;
@@ -346,6 +371,7 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
 /** The SQL that puts a world into the database. */
 export function statements(world: World): [string, ...unknown[]][] {
   return [
+    ["DELETE FROM boards"],
     ["DELETE FROM organizations"],
     ["DELETE FROM users"],
     ...world.orgs.map((o): [string, ...unknown[]] => [
@@ -371,6 +397,13 @@ export function statements(world: World): [string, ...unknown[]][] {
       a.org,
       a.user,
       a.current ? APPROVAL_VERSION : "an-older-wording",
+    ]),
+    ...(world.boards ?? []).map((b): [string, ...unknown[]] => [
+      `INSERT INTO boards (id, organization_id, owner_id, name, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 0, 0)`,
+      b.id,
+      b.org,
+      b.owner,
+      boardNameOf(b.id),
     ]),
     ...world.classes.map((c): [string, ...unknown[]] => [
       `INSERT INTO classes (id, organization_id, name, ends_on, delete_on, status, created_at)

@@ -28,10 +28,11 @@ const post = (worker: Miniflare, path: string, body: unknown) =>
 /** What must not be in a deployed bundle. */
 function testShortcuts({ code, inputs }: Bundle): string[] {
   return [
-    // Our own source, and the one library the server uses.
+    // Our own source, and the libraries the server uses.
     ...inputs.filter(
       (input) =>
-        !/^(server[/\\]src|shared|node_modules[/\\]oauth4webapi)[/\\]/.test(input) || /\.test\.ts$/.test(input),
+        !/^(server[/\\]src|shared|node_modules[/\\](oauth4webapi|yjs|lib0))[/\\]/.test(input) ||
+        /\.test\.ts$/.test(input),
     ),
     ...["mathcanvas-test-only", "/api/test", "TEST_ONLY", "test-client", "BEGIN PRIVATE KEY"].filter((marker) =>
       code.includes(marker),

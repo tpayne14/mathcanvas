@@ -50,6 +50,12 @@ export type AccessRequest =
   | { action: "join.student"; classId: string; studentId: string }
   /** Sign a student out everywhere. */
   | { action: "student.signout"; studentId: string }
+  /** Read a board saved online, and its pictures. */
+  | { action: "board.see"; boardId: string }
+  /** Save to it, rename or delete it. */
+  | { action: "board.change"; boardId: string }
+  /** Make a board of one's own. */
+  | { action: "board.create"; organizationId: string }
   /** Make a class. */
   | { action: "class.create"; organizationId: string }
   /** Confirm one's school has approved MathCanvas (an individual teacher). */
@@ -95,6 +101,8 @@ export interface Facts {
   self: { studentId: string; organizationId: string } | null;
   /** The student asked about. */
   student: { studentId: string; organizationId: string; caseLinked: boolean } | null;
+  /** The board asked about. */
+  board: { boardId: string; organizationId: string; ownerId: string } | null;
   /** The class asked about; for a request about a student only, every class they are in now. */
   classes: readonly ClassFacts[];
 }
@@ -136,6 +144,21 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
     );
   }
   if (org === null) return DENY;
+
+  if (request.action === "board.see" || request.action === "board.change") {
+    // A teacher's own board: its owner's alone, while they belong to its organization. (A class's board, later, gets
+    // its own line here, by the class role.)
+    const board = facts.board?.boardId === request.boardId ? facts.board : null;
+    return when(
+      actor.kind === "user" &&
+        board?.organizationId === org &&
+        board.ownerId === actor.userId &&
+        facts.membership?.organizationId === org,
+    );
+  }
+  if (request.action === "board.create") {
+    return when(actor.kind === "user" && request.organizationId === org && facts.membership?.organizationId === org);
+  }
 
   if (request.action === "class.create" || request.action === "approval.confirm") {
     const member =

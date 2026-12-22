@@ -1,6 +1,12 @@
+import type { BoardRoom } from "./boardRoom";
+
 /** What the Worker is bound to (server/wrangler.jsonc). */
 export interface Env {
   DB: D1Database;
+  /** One room per board (boardRoom.ts). */
+  ROOMS: DurableObjectNamespace<BoardRoom>;
+  /** Boards' pictures, private. */
+  PICTURES: R2Bucket;
   /** Cloudflare's rate limiter, for sign-in starts and callbacks, per address. */
   SIGN_IN_LIMIT: RateLimit;
   /** Students joining: per address, generous because a school shares one. */

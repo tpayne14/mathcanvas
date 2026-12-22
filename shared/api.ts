@@ -25,6 +25,8 @@ export const API_ERROR_CODES = [
   // A student hasn't yet confirmed what teachers can see.
   "notice_needed",
   "limit",
+  // No room left online for this board or this teacher. Reading, renaming and deleting still work.
+  "full",
   "internal",
 ] as const;
 

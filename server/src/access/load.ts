@@ -49,7 +49,16 @@ export async function loadFacts(
   let approved = false;
   let classes: ClassFacts[] = [];
 
-  if ("classId" in request) {
+  let board: Facts["board"] = null;
+  if ("boardId" in request) {
+    const row = await db
+      .prepare("SELECT organization_id, owner_id FROM boards WHERE id = ?1")
+      .bind(request.boardId)
+      .first<{ organization_id: string; owner_id: string }>();
+    if (!row) return null;
+    organizationId = row.organization_id;
+    board = { boardId: request.boardId, organizationId: row.organization_id, ownerId: row.owner_id };
+  } else if ("classId" in request) {
     const row = await db
       .prepare(
         `SELECT ${CLASS_COLUMNS}, EXISTS (SELECT 1 FROM enrollments e
@@ -139,6 +148,7 @@ export async function loadFacts(
     membership,
     self,
     student,
+    board,
     classes,
   };
 }

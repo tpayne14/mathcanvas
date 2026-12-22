@@ -22,6 +22,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   last_teacher: 409,
   last_admin: 409,
   notice_needed: 409,
+  full: 409,
   limit: 409,
   internal: 500,
 };
@@ -52,6 +53,8 @@ export interface Route {
   /** The whole path. A `:name` segment matches one id and is given to the handler in `params`. */
   path: string;
   maxBodyBytes?: number;
+  /** The body is bytes (application/octet-stream), given to the handler as a Uint8Array, not JSON. */
+  binary?: boolean;
   handler(context: RouteContext): Response | Promise<Response>;
 }
 
@@ -148,8 +151,11 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
       let body: unknown;
       if (changing) {
         const type = (request.headers.get("Content-Type") ?? "").split(";")[0]!.trim().toLowerCase();
-        if (type !== "application/json") throw new ApiError("unsupported_type");
-        body = parseJson(await readBody(request, route.maxBodyBytes ?? MAX_BODY_BYTES));
+        if (type !== (route.binary ? "application/octet-stream" : "application/json")) {
+          throw new ApiError("unsupported_type");
+        }
+        const bytes = await readBody(request, route.maxBodyBytes ?? MAX_BODY_BYTES);
+        body = route.binary ? bytes : parseJson(bytes);
       }
       response = await route.handler({
         request,

@@ -12,6 +12,7 @@ export interface Reply {
   headers: Headers;
   text: string;
   json: unknown;
+  raw: Uint8Array;
 }
 
 export class Browser {
@@ -22,7 +23,9 @@ export class Browser {
     public address = "203.0.113.1",
   ) {}
 
+  /** A `body` that is a Uint8Array is sent as bytes; anything else as JSON. */
   async send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply> {
+    const bytes = body instanceof Uint8Array ? body : null;
     const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; ");
     const response = await this.mf.dispatchFetch(path.startsWith("http") ? path : `${SITE}${path}`, {
       method,
@@ -30,10 +33,13 @@ export class Browser {
       headers: {
         "CF-Connecting-IP": this.address,
         ...(cookie && { Cookie: cookie }),
-        ...(method !== "GET" && { Origin: SITE, "Content-Type": "application/json" }),
+        ...(method !== "GET" && {
+          Origin: SITE,
+          "Content-Type": bytes ? "application/octet-stream" : "application/json",
+        }),
         ...headers,
       },
-      ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }),
+      ...(method !== "GET" && { body: bytes ?? JSON.stringify(body ?? {}) }),
     });
     for (const line of response.headers.getSetCookie()) {
       const [pair] = line.split(";");
@@ -41,14 +47,15 @@ export class Browser {
       if (/Max-Age=0\b/.test(line)) this.cookies.delete(pair!.slice(0, at));
       else this.cookies.set(pair!.slice(0, at), pair!.slice(at + 1));
     }
-    const text = await response.text();
+    const raw = new Uint8Array(await response.arrayBuffer());
+    const text = new TextDecoder().decode(raw);
     let json: unknown;
     try {
       json = JSON.parse(text);
     } catch {
       json = undefined;
     }
-    return { status: response.status, headers: response.headers as unknown as Headers, text, json };
+    return { status: response.status, headers: response.headers as unknown as Headers, text, json, raw };
   }
 
   get = (path: string, headers?: Record<string, string>) => this.send("GET", path, undefined, headers);

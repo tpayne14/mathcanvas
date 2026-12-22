@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import fc from "fast-check";
 import type { Miniflare } from "miniflare";
+import * as Y from "yjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { APPROVAL_VERSION } from "../../shared/classes";
 import { NOTICE_VERSION } from "../../shared/join";
@@ -10,7 +11,19 @@ import type { AccessRequest, Actor } from "../src/access/rules";
 import { bundleWorker } from "./build";
 import { Browser, type Reply } from "./client";
 import { startWorker } from "./d1";
-import { actors, classNameOf, emailOf, expected, id, seed, studentNameOf, worlds, type World, TODAY } from "./world";
+import {
+  actors,
+  classNameOf,
+  emailOf,
+  expected,
+  id,
+  seed,
+  studentNameOf,
+  worlds,
+  type World,
+  TODAY,
+  boardNameOf,
+} from "./world";
 
 let mf: Miniflare;
 let db: D1Database;
@@ -39,6 +52,9 @@ interface Call {
   method: "GET" | "POST" | "PATCH" | "DELETE";
   path: string;
   body?: unknown;
+  /** A body that is bytes rather than JSON, and what follows the path. */
+  bytes?: Uint8Array;
+  query?: string;
   /** All of these must be allowed, by the table. */
   needs: AccessRequest[];
   /** Also a refusal: things named that are in different organizations. */
@@ -49,6 +65,15 @@ interface Call {
   endpoint: string;
 }
 
+const PICTURE = "picture-0000001";
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+const UPDATE = (() => {
+  const doc = new Y.Doc();
+  doc.getMap("m").set("a", 1);
+  return Y.encodeStateAsUpdate(doc);
+})();
+const send = (browser: Browser, call: Pick<Call, "method" | "path" | "body" | "bytes">) =>
+  browser.send(call.method, call.path, call.bytes ?? call.body);
 const token = (who: string) => createHash("sha256").update(who).digest("base64url");
 const requestId = (classId: string) => id(`ask${classId.replaceAll("_", "")}`);
 const waiterName = (classId: string) => `Waiter ${classId.replaceAll("_", "")}`;
@@ -56,6 +81,14 @@ const invitationId = (org: string | null) => id(`invite${org ? org.replaceAll("_
 
 async function fill(world: World) {
   await seed(db, dated(world));
+  const pictures = await mf.getR2Bucket("PICTURES");
+  for (const board of world.boards ?? []) {
+    await db
+      .prepare("INSERT INTO board_pictures VALUES (?1, ?2, 'image/png', ?3, 0)")
+      .bind(board.id, PICTURE, PNG.byteLength)
+      .run();
+    await pictures.put(`boards/${board.id}/${PICTURE}`, PNG);
+  }
   const session = (who: string, kind: "staff" | "student") =>
     db
       .prepare(
@@ -117,7 +150,7 @@ function calls(world: World): Call[] {
   const all: Call[] = [];
   const add = (endpoint: string, params: Record<string, string>, rest: Omit<Call, "endpoint" | "method" | "path">) => {
     const [method, pattern] = endpoint.split(" ") as [Call["method"], string];
-    const path = pattern.replace(/:(\w+)/g, (_, name: string) => params[name]!);
+    const path = pattern.replace(/:(\w+)/g, (_, name: string) => params[name]!) + (rest.query ?? "");
     all.push({ endpoint, method, path, ...rest });
   };
 
@@ -243,6 +276,27 @@ function calls(world: World): Call[] {
       needs: [{ action: "invitations.manage", organizationId }],
     });
   }
+  for (const boardId of [...(world.boards ?? []).map((b) => b.id), id("noboard")]) {
+    const see: AccessRequest[] = [{ action: "board.see", boardId }];
+    const change: AccessRequest[] = [{ action: "board.change", boardId }];
+    const at = { boardId, pictureId: PICTURE };
+    add("PATCH /api/boards/:boardId", at, { needs: change, body: { name: "New", version: 1 } });
+    add("DELETE /api/boards/:boardId", at, { needs: change, body: {} });
+    add("GET /api/boards/:boardId/updates", at, { needs: see });
+    add("POST /api/boards/:boardId/updates", at, { needs: change, bytes: UPDATE, query: "?id=update-00000002" });
+    add("GET /api/boards/:boardId/pictures/:pictureId", at, { needs: see });
+    add("POST /api/boards/:boardId/pictures", at, { needs: change, bytes: PNG, query: "?id=picture-0000002" });
+  }
+  for (const organizationId of [...world.orgs, id("noorg")]) {
+    add(
+      "POST /api/boards",
+      {},
+      {
+        needs: [{ action: "board.create", organizationId }],
+        body: { organizationId, name: "New board" },
+      },
+    );
+  }
   for (const organizationId of [...world.orgs, id("noorg")]) {
     const needs: AccessRequest[] = [{ action: "teachers.manage", organizationId }];
     add("GET /api/organizations/:organizationId/members", { organizationId }, { needs });
@@ -287,6 +341,10 @@ function foreign(world: World, actor: Actor): string[] {
   return [
     ...world.classes.filter((c) => !home.has(c.org)).flatMap((c) => [c.id, classNameOf(c.id), waiterName(c.id)]),
     ...world.students.filter((s) => !home.has(s.org)).flatMap((s) => [s.id, studentNameOf(s.id)]),
+    // Nobody else's board, in whichever school.
+    ...(world.boards ?? [])
+      .filter((b) => !(actor.kind === "user" && b.owner === actor.userId && home.has(b.org)))
+      .flatMap((b) => [b.id, boardNameOf(b.id)]),
   ];
 }
 
@@ -313,6 +371,8 @@ async function snapshot(): Promise<string> {
     "case_links",
     "sessions",
     "access_log",
+    "boards",
+    "board_pictures",
   ];
   const results = await db.batch(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2, 3`)));
   return JSON.stringify(results.map((r) => r.results));
@@ -360,6 +420,10 @@ const full: World = {
     { classId: id("class2"), org, student: one, removed: false },
   ],
   links: [{ org, user: aide, student: one }],
+  boards: [
+    { id: id("board-teacher"), org, owner: teacher },
+    { id: id("board-outsider"), org: other, owner: outsider },
+  ],
   owners: [teacher],
 };
 
@@ -403,9 +467,7 @@ describe("every endpoint, as everyone", () => {
                 : approval
                   ? '409 {"error":{"code":"approval_needed"}}'
                   : `404 ${NOT_FOUND}`;
-            refused.push(async () =>
-              check(actor, call, await browserFor(actor).send(call.method, call.path, call.body), want),
-            );
+            refused.push(async () => check(actor, call, await send(browserFor(actor), call), want));
           }
         }
         // None of them may change anything, so they can be sent many at a time.
@@ -422,7 +484,7 @@ describe("every endpoint, as everyone", () => {
           if (tried.has(kind)) continue;
           if (dirty) await fill(world);
           dirty = call.method !== "GET";
-          const reply = await browserFor(actor).send(call.method, call.path, call.body);
+          const reply = await send(browserFor(actor), call);
           if (call.absent) {
             check(actor, call, reply, `404 ${NOT_FOUND}`);
             tried.add(kind);
@@ -438,6 +500,13 @@ describe("every endpoint, as everyone", () => {
         }
         // The lists, which name nothing in their address.
         await fill(world);
+        for (const actor of everyone) {
+          if (actor?.kind !== "user") continue;
+          const reply = await browserFor(actor).get("/api/boards");
+          for (const theirs of foreign(world, actor)) {
+            if (reply.text.includes(theirs)) wrong.push(`the board list gave ${theirs} to ${actor.userId}`);
+          }
+        }
         for (const actor of everyone) {
           const reply = await browserFor(actor).get("/api/classes");
           if (actor?.kind === "user") {

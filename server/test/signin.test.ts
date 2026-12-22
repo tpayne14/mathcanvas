@@ -34,7 +34,9 @@ afterAll(() => mf?.dispose());
 
 beforeEach(async () => {
   await db.batch(
-    ["sign_ins", "sessions", "invitations", "organizations", "users"].map((t) => db.prepare(`DELETE FROM ${t}`)),
+    ["sign_ins", "sessions", "invitations", "boards", "organizations", "users"].map((t) =>
+      db.prepare(`DELETE FROM ${t}`),
+    ),
   );
 });
 

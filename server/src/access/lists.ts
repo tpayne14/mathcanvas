@@ -15,6 +15,7 @@ const facts = (now: number, organizationId: string, rest: Partial<Facts>): Facts
   membership: null,
   self: null,
   student: null,
+  board: null,
   classes: [],
   ...rest,
 });

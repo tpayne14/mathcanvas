@@ -19,6 +19,9 @@ const EVERY_GRANT = [
   "user answerkey.get",
   "user approval.confirm",
   "user assignments.manage",
+  "user board.change",
+  "user board.create",
+  "user board.see",
   "user caselinks.manage",
   "user class.change",
   "user class.create",
@@ -96,10 +99,18 @@ describe("access rules", () => {
             ...("classId" in request ? [world.classes.find((c) => c.id === request.classId)!.org] : []),
             ...("studentId" in request ? [world.students.find((s) => s.id === request.studentId)!.org] : []),
             ...("organizationId" in request ? [request.organizationId!] : []),
+            ...("boardId" in request ? [world.boards!.find((b) => b.id === request.boardId)!.org] : []),
           ];
           if (new Set(touched).size !== 1 || !homes(world, actor).includes(touched[0]!)) fail("crossed organizations");
           if (actor.kind === "student" && !("studentId" in request && request.studentId === actor.studentId))
             fail("a student reached beyond themself");
+          if ("boardId" in request) {
+            const mine = world.boards!.some(
+              (b) => b.id === request.boardId && actor.kind === "user" && b.owner === actor.userId,
+            );
+            if (!mine) fail("reached a board that isn't theirs");
+            return;
+          }
           if (actor.kind === "user" && !("organizationId" in request)) {
             const teaches = world.staff.some((s) => s.user === actor.userId && !s.removed);
             const links = world.links.some((l) => l.user === actor.userId);
@@ -123,6 +134,7 @@ describe("access rules", () => {
       membership: { organizationId: "o", admin: true },
       self: null,
       student: { studentId: "s", organizationId: "o", caseLinked: true },
+      board: null,
       classes: [
         {
           classId: "c",

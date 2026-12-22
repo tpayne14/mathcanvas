@@ -1,0 +1,74 @@
+/**
+ * How much room boards take, and deleting them. The limits are checked inside the statement that takes the room, so two
+ * saves at once can't both slip under them.
+ */
+import { BOARD_BYTES_MAX, TEACHER_BYTES_MAX, type Usage } from "../../shared/boards";
+import type { Env } from "./env";
+import { roomFor } from "./rooms";
+
+/** SQL: the bytes of board `board` (a column or parameter), pictures included. */
+const boardBytes = (board: string) =>
+  `((SELECT update_bytes FROM boards WHERE id = ${board}) +
+    (SELECT COALESCE(SUM(bytes), 0) FROM board_pictures WHERE board_id = ${board}))`;
+
+/** SQL: the bytes of all boards of `owner`, in the organizations they belong to now. */
+const teacherBytes = (owner: string) =>
+  `(SELECT COALESCE(SUM(b.update_bytes +
+      (SELECT COALESCE(SUM(p.bytes), 0) FROM board_pictures p WHERE p.board_id = b.id)), 0)
+    FROM boards b JOIN organization_members m ON m.organization_id = b.organization_id AND m.user_id = b.owner_id
+    WHERE b.owner_id = ${owner} AND m.removed_at IS NULL)`;
+
+/** SQL: true if `more` bytes still fit in the board and in its owner's boards. */
+export const fits = (board: string, more: string) =>
+  `(${boardBytes(board)} + ${more} <= ${BOARD_BYTES_MAX} AND
+    ${teacherBytes(`(SELECT owner_id FROM boards WHERE id = ${board})`)} + ${more} <= ${TEACHER_BYTES_MAX})`;
+
+export async function usage(db: D1Database, userId: string, boardId: string | null): Promise<Usage> {
+  const row = await db
+    .prepare(`SELECT ${teacherBytes("?1")} AS used, COALESCE(${boardBytes("?2")}, 0) AS board`)
+    .bind(userId, boardId)
+    .first<{ used: number; board: number }>();
+  return { used: row!.used, limit: TEACHER_BYTES_MAX, boardUsed: row!.board, boardLimit: BOARD_BYTES_MAX };
+}
+
+export const picturePrefix = (boardId: string) => `boards/${boardId}/`;
+
+/** Clears what a deleted board has outside the database, then forgets that it was owed. Safe to do again. */
+async function clean(env: Env, boardId: string): Promise<void> {
+  await roomFor(env, boardId).destroy();
+  let more = true;
+  while (more) {
+    const list = await env.PICTURES.list({ prefix: picturePrefix(boardId) });
+    if (list.objects.length) await env.PICTURES.delete(list.objects.map((object) => object.key));
+    more = list.truncated;
+  }
+  await env.DB.prepare("DELETE FROM board_cleanups WHERE board_id = ?1").bind(boardId).run();
+}
+
+async function tryToClean(env: Env, boardId: string): Promise<void> {
+  try {
+    await clean(env, boardId);
+  } catch (error) {
+    // Still owed: the daily run tries again.
+    console.log({ cleanup: "failed", error: error instanceof Error ? error.constructor.name : typeof error });
+  }
+}
+
+/**
+ * The database, the room and the pictures can't share a transaction. So the database forgets the board and notes what
+ * is owed in one step (access is gone at once), and then the rest is cleared.
+ */
+export async function deleteBoard(env: Env, boardId: string, now: number): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO board_cleanups (board_id, deleted_at) VALUES (?1, ?2)").bind(boardId, now),
+    env.DB.prepare("DELETE FROM boards WHERE id = ?1").bind(boardId),
+  ]);
+  await tryToClean(env, boardId);
+}
+
+export async function retryCleanups(env: Env): Promise<void> {
+  const { results } = await env.DB.prepare("SELECT board_id FROM board_cleanups ORDER BY deleted_at LIMIT 100").all<{
+    board_id: string;
+  }>();
+  for (const { board_id: boardId } of results) await tryToClean(env, boardId);
+}

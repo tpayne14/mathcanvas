@@ -2,6 +2,7 @@
 import type { HealthBody } from "../../shared/api";
 import { json, type Route } from "./app";
 import { authRoutes } from "./routes/auth";
+import { boardRoutes } from "./routes/boards";
 import { cardRoutes } from "./routes/cards";
 import { classRoutes } from "./routes/classes";
 import { invitationRoutes } from "./routes/invitations";
@@ -20,4 +21,5 @@ export const routes: readonly Route[] = [
   ...memberRoutes,
   ...joinRoutes,
   ...cardRoutes,
+  ...boardRoutes,
 ];

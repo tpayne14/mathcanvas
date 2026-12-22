@@ -2,19 +2,20 @@
 
 The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/phase3-plan.md), section 2). Nothing is deployed yet. Teachers sign in with Google, by invitation only.
 
-| Where                                 | What                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `src/index.ts`                        | The deployed entry                                                                          |
-| `src/app.ts`                          | What every request goes through: Origin, size, type, errors, headers, logs                  |
-| `src/routes/`                         | The endpoints                                                                               |
-| `src/auth/`                           | Sign-in: the providers (as data), OpenID Connect through `oauth4webapi`, accounts           |
-| `src/sessions.ts`                     | Sessions                                                                                    |
-| `src/deletion.ts`, `src/accessLog.ts` | Deleting a student or class, and the record of exports, deletions and (from B5) opened work |
-| `src/access/`                         | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                      |
-| `migrations/`                         | The database. Statements end with `;` at a line's end, with none inside one                 |
-| `test/`                               | Tests. `test/provider.ts` is the made-up provider: it answers from outside the Worker       |
-| `../shared/`                          | What crosses the network, used by the app and the server                                    |
-| `../functions/api/`                   | The Pages Function that passes `/api/*` to the Worker over the `API` binding                |
+| Where                                                  | What                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `src/index.ts`                                         | The deployed entry                                                                          |
+| `src/app.ts`                                           | What every request goes through: Origin, size, type, errors, headers, logs                  |
+| `src/routes/`                                          | The endpoints                                                                               |
+| `src/auth/`                                            | Sign-in: the providers (as data), OpenID Connect through `oauth4webapi`, accounts           |
+| `src/sessions.ts`                                      | Sessions                                                                                    |
+| `src/boardRoom.ts`, `src/boardLog.ts`, `src/boards.ts` | A board's Durable Object, its list of updates, and limits and deleting                      |
+| `src/deletion.ts`, `src/accessLog.ts`                  | Deleting a student or class, and the record of exports, deletions and (from B5) opened work |
+| `src/access/`                                          | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                      |
+| `migrations/`                                          | The database. Statements end with `;` at a line's end, with none inside one                 |
+| `test/`                                                | Tests. `test/provider.ts` is the made-up provider: it answers from outside the Worker       |
+| `../shared/`                                           | What crosses the network, used by the app and the server                                    |
+| `../functions/api/`                                    | The Pages Function that passes `/api/*` to the Worker over the `API` binding                |
 
 ## Signing in
 
@@ -58,6 +59,7 @@ Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code
 | `student/me`, `student/notice`                                                                                    | A student's own, and confirming what teachers can see                           |
 | `classes/:id/cards`, `…/students/:studentId/card`, `…/code`                                                       | Making and cancelling cards and personal codes                                  |
 | `classes/:id/code`, `…/waiting`, `…/joins`, `students/:id/sign-out`                                               | The class code, letting people in, when each last joined, signing a student out |
+| `boards`, `boards/:id`, `…/updates`, `…/pictures`, `…/pictures/:pictureId`                                        | A teacher's own boards                                                          |
 
 ## Joining, and what guessing it takes
 
@@ -73,6 +75,15 @@ One address may try 120 cards or codes a minute (a school shares one, and a clas
 Someone with many addresses gets proportionally further: from 100 of them for a day, about 1 in 50 for a personal code. A right class code only puts a name in a teacher's waiting list. A right personal code signs in as that student, who has class work and a display name, and nothing else. If that isn't good enough, the next step is a limit across all addresses, or longer codes.
 
 **What the stored hash of a personal code is worth.** Only the SHA-256 of a code is kept, but there are few enough 8-character codes that someone holding a copy of the database could try them all in minutes. The hash stops the codes being read at a glance, not more. What limits the harm: such a copy already holds what a code would reach; a code signs in only while the student has an open class; a teacher can replace or cancel any code and sign a student out everywhere; and no code signs in as a teacher. Card secrets are too long for this. A class code is kept as it is: it is shown to the whole room, closes within 8 hours and only asks to join.
+
+## Boards saved online
+
+A board here is a teacher's own: nobody else can reach it, and students' boards stay on their device.
+
+- **Content.** Each board has a Durable Object (`BoardRoom`, in the `us` jurisdiction) holding its Yjs updates in order. The app makes an id for each update, so sending one again adds nothing. `GET …/updates?after=N` answers in pages, as bytes (`shared/boards.ts`). Past 200 updates they are merged into one, which loses nothing. Something that isn't a Yjs update is refused and nothing changes.
+- **Pictures** are in a private R2 bucket and come only through the Worker: PNG, JPEG, GIF or WebP, told from their first bytes, never SVG. Today the app keeps pictures inside the board (as `data:` addresses, SVG among them), so B5's app side has to send them here or leave them in the board.
+- **Room.** 20 MB a board and 1 GB a teacher, pictures included, checked in the statement that takes the room. Past it, saving answers `full`; reading, renaming and deleting still work.
+- **Deleting** removes the board from the database at once, with a note of what is still owed (its room and pictures) that is cleared right after, or by the daily run.
 
 ## Run it on your computer
 

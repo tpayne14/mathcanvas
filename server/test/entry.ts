@@ -37,3 +37,5 @@ const testRoutes: Route[] = [
 const app = createApp([...routes, ...testRoutes], () => {});
 
 export default { fetch: app } satisfies ExportedHandler<Env>;
+
+export { BoardRoom } from "../src/boardRoom";
