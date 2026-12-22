@@ -27,6 +27,8 @@ export default defineConfig({
           setupFiles: ["server/test/setup.ts"],
           testTimeout: 90_000,
           hookTimeout: 60_000,
+          // After the app's tests, not beside them: workerd's load made the app's slower property tests time out.
+          sequence: { groupOrder: 1 },
         },
       },
     ],
