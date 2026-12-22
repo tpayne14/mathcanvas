@@ -144,12 +144,14 @@ export function requests(world: World): AccessRequest[] {
       { action: "class.delete", classId } as const,
       { action: "class.export", classId } as const,
       { action: "people.manage", classId } as const,
+      { action: "join.manage", classId } as const,
       { action: "assignments.manage", classId } as const,
       { action: "answerkey.get", classId } as const,
       ...studentIds.flatMap((studentId) => [
         { action: "roster.see", classId, studentId } as const,
         { action: "work.see", classId, studentId } as const,
         { action: "work.write", classId, studentId } as const,
+        { action: "join.student", classId, studentId } as const,
       ]),
     ]),
     ...studentIds.flatMap((studentId) => [
@@ -157,6 +159,7 @@ export function requests(world: World): AccessRequest[] {
       { action: "student.delete", studentId } as const,
       { action: "student.enroll", studentId } as const,
       { action: "caselinks.manage", studentId } as const,
+      { action: "student.signout", studentId } as const,
       { action: "goals.see", studentId } as const,
       { action: "goals.add", studentId } as const,
     ]),
@@ -248,6 +251,9 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "student.enroll": { teacher: "yes", "co-teacher": "yes" },
   "caselinks.manage": { teacher: "yes", "co-teacher": "yes" },
   "class.create": { member: "yes" },
+  "join.manage": { teacher: "yes", "co-teacher": "yes" },
+  "join.student": { teacher: "yes", "co-teacher": "yes" },
+  "student.signout": { teacher: "yes", "co-teacher": "yes" },
   "approval.confirm": { admin: "yes" },
   "invitations.manage": { admin: "yes", owner: "yes" },
   "teachers.manage": { admin: "yes" },
@@ -255,7 +261,15 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
 };
 
 /** Actions that change something, which an ended class doesn't allow. */
-const CHANGES = new Set<Action>(["class.change", "profile.change", "assignments.manage", "work.write", "goals.add"]);
+const CHANGES = new Set<Action>([
+  "class.change",
+  "profile.change",
+  "assignments.manage",
+  "work.write",
+  "goals.add",
+  "join.manage",
+  "join.student",
+]);
 
 export function expected(world: World, actor: Actor | null, request: AccessRequest): Decision {
   const no: Decision = { allowed: false };

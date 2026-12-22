@@ -108,3 +108,20 @@ export async function sessionFor(
   browser.cookies.set("__Host-mathcanvas-session", token);
   return browser;
 }
+
+/**
+ * Repeats a request until it is rate limited. The limiter counts in fixed minutes, so a run that crosses into the next
+ * one gets up to twice the limit through, never more.
+ */
+export async function untilLimited(
+  limit: number,
+  send: () => Promise<Reply>,
+): Promise<{ passed: number; last: Reply }> {
+  let passed = 0;
+  let last = await send();
+  while (last.status !== 429 && passed <= 2 * limit) {
+    passed++;
+    last = await send();
+  }
+  return { passed, last };
+}

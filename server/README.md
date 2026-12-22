@@ -45,15 +45,34 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
 
 Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student).
 
-| Path under `/api`                                                                                                 | What                                                             |
-| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                                               |
-| `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                                                      |
-| `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)                               |
-| `organizations/:id/approval`                                                                                      | An individual teacher's confirmation                             |
-| `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                                                         |
-| `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                                                           |
-| `organizations/:id/members`, `…/members/:userId`                                                                  | Who belongs to an organization, and removing someone (its admin) |
+| Path under `/api`                                                                                                 | What                                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                                                              |
+| `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                                                                     |
+| `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)                                              |
+| `organizations/:id/approval`                                                                                      | An individual teacher's confirmation                                            |
+| `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                                                                        |
+| `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                                                                          |
+| `organizations/:id/members`, `…/members/:userId`                                                                  | Who belongs to an organization, and removing someone (its admin)                |
+| `join/card`, `join/code`, `join/class`, `join/waiting`                                                            | A student joining (no session needed)                                           |
+| `student/me`, `student/notice`                                                                                    | A student's own, and confirming what teachers can see                           |
+| `classes/:id/cards`, `…/students/:studentId/card`, `…/code`                                                       | Making and cancelling cards and personal codes                                  |
+| `classes/:id/code`, `…/waiting`, `…/joins`, `students/:id/sign-out`                                               | The class code, letting people in, when each last joined, signing a student out |
+
+## Joining, and what guessing it takes
+
+Students have no password. A **card** carries 32 random bytes after the `#` of its address, so it reaches no log, and can't be guessed. A **personal code** is 8 of 31 symbols (no 0, O, 1, I or L): 852,891,037,441 codes. A **class code** is 6 of them: 887,503,681.
+
+One address may try 120 cards or codes a minute (a school shares one, and a class joins at once). The limit is Cloudflare's: approximate, and counted in each of its locations separately.
+
+| Guessing                                              | Chance a guess is right | One address for a whole day |
+| ----------------------------------------------------- | ----------------------- | --------------------------- |
+| Some student's personal code, with 1,000 codes in use | about 1 in 853 million  | about 1 in 4,900            |
+| Some class's code, with 20 classes open               | about 1 in 44 million   | about 1 in 260              |
+
+Someone with many addresses gets proportionally further: from 100 of them for a day, about 1 in 50 for a personal code. A right class code only puts a name in a teacher's waiting list. A right personal code signs in as that student, who has class work and a display name, and nothing else. If that isn't good enough, the next step is a limit across all addresses, or longer codes.
+
+**What the stored hash of a personal code is worth.** Only the SHA-256 of a code is kept, but there are few enough 8-character codes that someone holding a copy of the database could try them all in minutes. The hash stops the codes being read at a glance, not more. What limits the harm: such a copy already holds what a code would reach; a code signs in only while the student has an open class; a teacher can replace or cancel any code and sign a student out everywhere; and no code signs in as a teacher. Card secrets are too long for this. A class code is kept as it is: it is shown to the whole room, closes within 8 hours and only asks to join.
 
 ## Run it on your computer
 

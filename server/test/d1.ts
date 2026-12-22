@@ -35,7 +35,11 @@ export async function startWorker({ script, bindings, outbound }: WorkerSetup = 
       d1Databases: ["DB"],
       compatibilityDate: "2026-12-01",
       bindings,
-      ratelimits: { SIGN_IN_LIMIT: { namespace_id: "4301", simple: { limit: 30, period: 60 } } },
+      ratelimits: {
+        SIGN_IN_LIMIT: { namespace_id: "4301", simple: { limit: 30, period: 60 } },
+        JOIN_LIMIT: { namespace_id: "4303", simple: { limit: 120, period: 60 } },
+        CLASS_JOIN_LIMIT: { namespace_id: "4304", simple: { limit: 60, period: 60 } },
+      },
       outboundService: (outbound ?? (() => new Response(null, { status: 502 }))) as V4OutboundService,
       // What the Worker writes with console, and what workerd itself complains about.
       handleStructuredLogs: (log: { message: string }) => void logs.push(log.message),

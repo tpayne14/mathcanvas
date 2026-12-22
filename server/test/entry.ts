@@ -21,8 +21,14 @@ const testRoutes: Route[] = [
         owners: string[];
         checks: [Actor | null, AccessRequest][];
       };
+      // Reads only, so many at a time.
       const decisions = [];
-      for (const [actor, request] of checks) decisions.push(await authorize(env.DB, actor, request, now, owners));
+      for (let i = 0; i < checks.length; i += 32) {
+        const some = checks.slice(i, i + 32);
+        decisions.push(
+          ...(await Promise.all(some.map(([actor, request]) => authorize(env.DB, actor, request, now, owners)))),
+        );
+      }
       return json({ marker: TEST_ONLY_MARKER, decisions });
     },
   },

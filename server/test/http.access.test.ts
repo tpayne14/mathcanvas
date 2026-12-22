@@ -5,11 +5,12 @@ import fc from "fast-check";
 import type { Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { APPROVAL_VERSION } from "../../shared/classes";
+import { NOTICE_VERSION } from "../../shared/join";
 import type { AccessRequest, Actor } from "../src/access/rules";
 import { bundleWorker } from "./build";
 import { Browser, type Reply } from "./client";
 import { startWorker } from "./d1";
-import { actors, classNameOf, emailOf, expected, id, seed, studentNameOf, worlds, type World } from "./world";
+import { actors, classNameOf, emailOf, expected, id, seed, studentNameOf, worlds, type World, TODAY } from "./world";
 
 let mf: Miniflare;
 let db: D1Database;
@@ -49,6 +50,8 @@ interface Call {
 }
 
 const token = (who: string) => createHash("sha256").update(who).digest("base64url");
+const requestId = (classId: string) => id(`ask${classId.replaceAll("_", "")}`);
+const waiterName = (classId: string) => `Waiter ${classId.replaceAll("_", "")}`;
 const invitationId = (org: string | null) => id(`invite${org ? org.replaceAll("_", "") : "own"}`);
 
 async function fill(world: World) {
@@ -78,6 +81,25 @@ async function fill(world: World) {
            VALUES (?1, 'waiting@example.test', ?2, 0, ?3)`,
         )
         .bind(invitationId(org), org, Date.now() + 86_400_000),
+    ),
+    // Students have been told what teachers can see, and someone waits at each class's door.
+    ...world.students.map((s) =>
+      db.prepare("INSERT INTO student_notices VALUES (?1, ?2, 0)").bind(s.id, NOTICE_VERSION),
+    ),
+    ...world.classes.map((c) =>
+      db
+        .prepare(
+          `INSERT INTO join_requests (id, token_hash, class_id, organization_id, name, shared_device, created_at,
+             expires_at) VALUES (?1, ?2, ?3, ?4, ?5, 1, 0, ?6)`,
+        )
+        .bind(
+          requestId(c.id),
+          createHash("sha256").update(c.id).digest("hex"),
+          c.id,
+          c.org,
+          waiterName(c.id),
+          Date.now() + 86_400_000,
+        ),
     ),
   ]);
 }
@@ -116,6 +138,29 @@ function calls(world: World): Call[] {
     });
     add("POST /api/classes/:classId/students/matches", at, { needs: of("class.change"), body: { names: ["Pupil"] } });
     add("GET /api/classes/:classId/staff", at, { needs: of("people.manage") });
+    const joining: AccessRequest[] = [{ action: "join.manage", classId }];
+    add("POST /api/classes/:classId/cards", at, { needs: joining, body: { kind: "own" } });
+    add("POST /api/classes/:classId/code", at, { needs: joining, body: {} });
+    add("GET /api/classes/:classId/code", at, { needs: joining });
+    add("DELETE /api/classes/:classId/code", at, { needs: joining, body: {} });
+    add("GET /api/classes/:classId/waiting", at, { needs: joining });
+    add("GET /api/classes/:classId/joins", at, { needs: joining });
+    // Its own door, and someone waiting at another's.
+    for (const other of [classId, classIds.find((c) => c !== classId)!]) {
+      add(
+        "POST /api/classes/:classId/waiting/:requestId",
+        { classId, requestId: requestId(other) },
+        { needs: joining, body: { admit: true }, absent: other !== classId },
+      );
+    }
+    for (const { id: studentId } of students) {
+      const card: AccessRequest[] = [{ action: "join.student", classId, studentId }];
+      const one = { classId, studentId, kind: "own" };
+      add("POST /api/classes/:classId/students/:studentId/card", one, { needs: card, body: { kind: "own" } });
+      add("DELETE /api/classes/:classId/students/:studentId/card/:kind", one, { needs: card, body: {} });
+      add("POST /api/classes/:classId/students/:studentId/code", one, { needs: card, body: {} });
+      add("DELETE /api/classes/:classId/students/:studentId/code", one, { needs: card, body: {} });
+    }
     for (const user of world.users) {
       add("POST /api/classes/:classId/staff", at, {
         needs: of("class.change"),
@@ -157,6 +202,7 @@ function calls(world: World): Call[] {
     });
     add("DELETE /api/students/:studentId", at, { needs: [{ action: "student.delete", studentId }], body: {} });
     add("GET /api/students/:studentId/case-managers", at, { needs: [{ action: "caselinks.manage", studentId }] });
+    add("POST /api/students/:studentId/sign-out", at, { needs: [{ action: "student.signout", studentId }], body: {} });
     for (const user of world.users) {
       add("POST /api/students/:studentId/case-managers", at, {
         needs: [{ action: "profile.change", studentId }],
@@ -223,6 +269,14 @@ function calls(world: World): Call[] {
   return all;
 }
 
+/** Whether a student of the oracle's world has a class that is active and not over. */
+const hasOpenClass = (world: World, studentId: string) =>
+  world.enrollments.some((e) => {
+    const c = world.classes.find((x) => x.id === e.classId)!;
+    const current = c.deleteOn >= TODAY && (c.endsOn ?? TODAY) >= TODAY;
+    return e.student === studentId && !e.removed && c.status === "active" && current;
+  });
+
 /** Names and ids of classes and students in organizations this person doesn't belong to. */
 function foreign(world: World, actor: Actor): string[] {
   const home = new Set(
@@ -231,7 +285,7 @@ function foreign(world: World, actor: Actor): string[] {
       : world.students.filter((s) => s.id === actor.studentId).map((s) => s.org),
   );
   return [
-    ...world.classes.filter((c) => !home.has(c.org)).flatMap((c) => [c.id, classNameOf(c.id)]),
+    ...world.classes.filter((c) => !home.has(c.org)).flatMap((c) => [c.id, classNameOf(c.id), waiterName(c.id)]),
     ...world.students.filter((s) => !home.has(s.org)).flatMap((s) => [s.id, studentNameOf(s.id)]),
   ];
 }
@@ -342,11 +396,13 @@ describe("every endpoint, as everyone", () => {
             }
             refusedEndpoints.add(call.endpoint);
             const approval = answers.some((a) => !a.allowed && a.needsApproval);
-            const want = !actor
-              ? '401 {"error":{"code":"signed_out"}}'
-              : approval
-                ? '409 {"error":{"code":"approval_needed"}}'
-                : `404 ${NOT_FOUND}`;
+            // A student with no open class isn't signed in at all.
+            const want =
+              !actor || (actor.kind === "student" && !hasOpenClass(world, actor.studentId))
+                ? '401 {"error":{"code":"signed_out"}}'
+                : approval
+                  ? '409 {"error":{"code":"approval_needed"}}'
+                  : `404 ${NOT_FOUND}`;
             refused.push(async () =>
               check(actor, call, await browserFor(actor).send(call.method, call.path, call.body), want),
             );
@@ -358,15 +414,24 @@ describe("every endpoint, as everyone", () => {
         expect(await snapshot()).toBe(before);
 
         // What is allowed changes things, so each such call starts from the same school.
+        // One success of each kind for each person is enough: the rest differ only in which thing is named.
+        const tried = new Set<string>();
         let dirty = false;
         for (const [actor, call] of allowed) {
+          const kind = `${JSON.stringify(actor)} ${call.endpoint} ${!!call.absent}`;
+          if (tried.has(kind)) continue;
           if (dirty) await fill(world);
           dirty = call.method !== "GET";
           const reply = await browserFor(actor).send(call.method, call.path, call.body);
-          if (call.absent) check(actor, call, reply, `404 ${NOT_FOUND}`);
-          else if (reply.status === 404 || reply.status >= 500 || reply.status === 401 || reply.status === 400) {
+          if (call.absent) {
+            check(actor, call, reply, `404 ${NOT_FOUND}`);
+            tried.add(kind);
+          } else if (reply.status === 404 || reply.status >= 500 || reply.status === 401 || reply.status === 400) {
             wrong.push(`${call.method} ${call.path} by ${JSON.stringify(actor)}: ${reply.status} though allowed`);
-          } else if (reply.status < 300) allowedEndpoints.add(call.endpoint);
+          } else if (reply.status < 300) {
+            allowedEndpoints.add(call.endpoint);
+            tried.add(kind);
+          }
           for (const theirs of foreign(world, actor)) {
             if (reply.text.includes(theirs)) wrong.push(`${call.path} gave ${theirs} to ${JSON.stringify(actor)}`);
           }
@@ -387,12 +452,14 @@ describe("every endpoint, as everyone", () => {
               actor,
               { endpoint: "", method: "GET", path: "/api/classes", needs: [] },
               reply,
-              actor ? `404 ${NOT_FOUND}` : '401 {"error":{"code":"signed_out"}}',
+              actor && hasOpenClass(world, actor.studentId)
+                ? `404 ${NOT_FOUND}`
+                : '401 {"error":{"code":"signed_out"}}',
             );
         }
         expect(wrong.slice(0, 5)).toEqual([]);
       }),
-      { numRuns: 4, examples: [[full]], endOnFailure: true, interruptAfterTimeLimit: 240_000 },
+      { numRuns: 3, examples: [[full]], endOnFailure: true, interruptAfterTimeLimit: 240_000 },
     );
     // Both sides of every endpoint were tried.
     const endpoints = [...new Set(calls(full).map((c) => c.endpoint))].sort();

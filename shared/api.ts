@@ -22,6 +22,8 @@ export const API_ERROR_CODES = [
   "last_teacher",
   // An organization always keeps an admin.
   "last_admin",
+  // A student hasn't yet confirmed what teachers can see.
+  "notice_needed",
   "limit",
   "internal",
 ] as const;

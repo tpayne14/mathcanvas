@@ -44,6 +44,12 @@ export type AccessRequest =
   | { action: "student.enroll"; studentId: string }
   /** See and take away a student's case managers. */
   | { action: "caselinks.manage"; studentId: string }
+  /** Let students join: the class code, who is waiting, cards for the whole class, when each last joined. */
+  | { action: "join.manage"; classId: string }
+  /** Make or cancel one student's card or code. */
+  | { action: "join.student"; classId: string; studentId: string }
+  /** Sign a student out everywhere. */
+  | { action: "student.signout"; studentId: string }
   /** Make a class. */
   | { action: "class.create"; organizationId: string }
   /** Confirm one's school has approved MathCanvas (an individual teacher). */
@@ -185,6 +191,9 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
       if (role(cls) === "aide") return ALLOW_RECORDED;
       return when(oneself);
     }
+    case "join.student":
+      return when(!!cls?.studentEnrolled && open(cls, today) && leads(role(cls)));
+    case "join.manage":
     case "class.change":
     case "assignments.manage":
       return when(!!cls && open(cls, today) && leads(role(cls)));
@@ -203,6 +212,7 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
     case "student.delete":
       // It takes them out of every class at once, so it needs to be all one's own.
       return when(classes.length > 0 && classes.every((c) => c.studentEnrolled && leads(role(c))));
+    case "student.signout":
     case "student.enroll":
     case "caselinks.manage":
       return when(classes.some((c) => c.studentEnrolled && leads(role(c))));

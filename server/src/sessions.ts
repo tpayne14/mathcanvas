@@ -3,7 +3,9 @@
  * sites' requests don't carry. Only the SHA-256 of the token is stored, so a copy of the database signs no one in.
  */
 import type { Actor } from "./access/rules";
+import { todayFor } from "./access/dates";
 import { newToken } from "./ids";
+import { hasOpenClass } from "./studentAccess";
 
 export const SESSION_COOKIE = "__Host-mathcanvas-session";
 
@@ -64,19 +66,33 @@ export async function createSession(
   return { token, cookie: sessionCookie(token, sharedDevice ? null : expiresAt - now), expiresAt };
 }
 
-/** Null for a token that is unknown, revoked, expired or not a token at all. */
+/**
+ * Null for a token that is unknown, revoked, expired or not a token at all, and for a student with no open class left
+ * (their session is kept, and finds nothing).
+ */
 export async function findSession(db: D1Database, token: string, now = Date.now()): Promise<Session | null> {
   if (!TOKEN_FORM.test(token)) return null;
   const hash = await hashToken(token);
   const row = await db
-    .prepare("SELECT user_id, student_id, shared_device, expires_at FROM sessions WHERE token_hash = ?1")
-    .bind(hash)
-    .first<{ user_id: string | null; student_id: string | null; shared_device: number; expires_at: number }>();
+    .prepare(
+      `SELECT user_id, student_id, shared_device, expires_at,
+         (student_id IS NULL OR ${hasOpenClass("sessions.student_id", "?2")}) AS usable
+       FROM sessions WHERE token_hash = ?1`,
+    )
+    .bind(hash, todayFor(now))
+    .first<{
+      user_id: string | null;
+      student_id: string | null;
+      shared_device: number;
+      expires_at: number;
+      usable: number;
+    }>();
   if (!row) return null;
   if (row.expires_at <= now) {
     await db.prepare("DELETE FROM sessions WHERE token_hash = ?1").bind(hash).run();
     return null;
   }
+  if (!row.usable) return null;
   const actor: Actor | null = row.user_id
     ? { kind: "user", userId: row.user_id }
     : row.student_id

@@ -7,7 +7,7 @@ import { accountFor } from "../src/auth/accounts";
 import { PROVIDERS, type Provider } from "../src/auth/providers";
 import { newId } from "../src/ids";
 import { bundleWorker } from "./build";
-import { Browser, GOOGLE_BINDINGS, SITE } from "./client";
+import { Browser, GOOGLE_BINDINGS, SITE, untilLimited } from "./client";
 import { startWorker } from "./d1";
 import { CLIENT_SECRET, ISSUER, makeProvider, type FakeProvider, type Person, type Tweaks } from "./provider";
 
@@ -372,17 +372,15 @@ describe("a sign-in that isn't what it should be", () => {
 describe("limits and signing out", () => {
   it("stops an address that starts or returns too often, and nobody else", async () => {
     const hammer = browser();
-    const statuses = [];
-    for (let i = 0; i < 40; i++) statuses.push((await hammer.get("/api/auth/start?provider=google")).status);
-    expect(statuses.filter((status) => status === 303).length).toBeLessThanOrEqual(31);
-    const last = await hammer.get("/api/auth/start?provider=google");
-    expect([last.status, parseErrorBody(last.json).error.code]).toEqual([429, "rate_limited"]);
+    const start = () => hammer.get("/api/auth/start?provider=google");
+    const starts = await untilLimited(30, start);
+    expect(starts.passed).toBeGreaterThanOrEqual(30);
+    expect([starts.last.status, parseErrorBody(starts.last.json).error.code]).toEqual([429, "rate_limited"]);
     expect((await browser().get("/api/auth/start?provider=google")).status).toBe(303);
 
     const returns = browser();
-    let status = 0;
-    for (let i = 0; i < 40; i++) status = (await returns.get("/api/auth/callback/google?code=x&state=y")).status;
-    expect(status).toBe(429);
+    const back = await untilLimited(30, () => returns.get("/api/auth/callback/google?code=x&state=y"));
+    expect(back.last.status).toBe(429);
     expect(await everything()).not.toContain(hammer.address);
   });
 

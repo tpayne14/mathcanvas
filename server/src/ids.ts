@@ -19,3 +19,15 @@ export function newId(): string {
 export function newToken(): string {
   return randomBase64Url(32);
 }
+
+/** A code to type: each symbol equally likely (bytes past the last whole run of the alphabet are drawn again). */
+export function randomCode(alphabet: string, length: number): string {
+  const limit = 256 - (256 % alphabet.length);
+  let code = "";
+  while (code.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < limit && code.length < length) code += alphabet[byte % alphabet.length];
+    }
+  }
+  return code;
+}

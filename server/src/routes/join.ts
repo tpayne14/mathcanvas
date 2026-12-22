@@ -1,0 +1,219 @@
+/**
+ * A student joining (docs/phase3-plan.md, step B4), and the student's own endpoints. A wrong, used, cancelled or
+ * expired card or code is answered the same way, as not found.
+ */
+import {
+  CLASS_CODE_LENGTH,
+  NOTICE_VERSION,
+  normalizeCode,
+  parseCardSecret,
+  parseClassCode,
+  parseNoticeVersion,
+  parsePersonalCode,
+  PERSONAL_CODE_LENGTH,
+} from "../../../shared/join";
+import { todayFor } from "../access/dates";
+import { ApiError, errorResponse, json, type Route, type RouteContext } from "../app";
+import { requireStudent, signedInStudent } from "../http";
+import { newId, newToken } from "../ids";
+import { signInStudent } from "../joining";
+import { hashToken } from "../sessions";
+import { hasOpenClass } from "../studentAccess";
+
+export const WAITING_COOKIE = "__Host-mathcanvas-waiting";
+const REQUEST_LASTS = 30 * 60 * 1000;
+const WAITING_MAX = 100;
+
+const waitingCookie = (token: string, maxAge: number) =>
+  `${WAITING_COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
+
+function waitingToken(request: Request): string | null {
+  const found = (request.headers.get("Cookie") ?? "")
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith(`${WAITING_COOKIE}=`))
+    .map((part) => part.slice(WAITING_COOKIE.length + 1));
+  return found.length === 1 && /^[A-Za-z0-9_-]{43}$/.test(found[0]!) ? found[0]! : null;
+}
+
+/** A whole school may share one address, so the limit is generous. The address is neither stored nor logged by us. */
+async function limit({ env, request }: RouteContext): Promise<void> {
+  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const { success } = await env.JOIN_LIMIT.limit({ key: address });
+  if (!success) throw new ApiError("rate_limited");
+}
+
+const signedIn = (cookie: string) => json({ status: "ok" }, 200, { "Set-Cookie": cookie });
+
+export const joinRoutes: readonly Route[] = [
+  {
+    method: "POST",
+    path: "/api/join/card",
+    async handler(context) {
+      await limit(context);
+      const { secret } = parseCardSecret(context.body);
+      const { env, request, now } = context;
+      // One statement, whatever is wrong: a card for one's own device is used up as it is read, so it works once
+      // even when two arrive together.
+      const card = await env.DB.prepare(
+        `UPDATE join_cards SET used_at = ?2 WHERE secret_hash = ?1 AND (kind = 'shared' OR used_at IS NULL)
+         AND ${hasOpenClass("join_cards.student_id", "?3")} RETURNING student_id, kind`,
+      )
+        .bind(await hashToken(secret), now, todayFor(now))
+        .first<{ student_id: string; kind: "own" | "shared" }>();
+      if (!card) return errorResponse("not_found");
+      const shared = card.kind === "shared";
+      const way = shared ? "shared-card" : "card";
+      const cookie = await signInStudent(env.DB, request, card.student_id, shared, way, now);
+      return cookie ? signedIn(cookie) : errorResponse("not_found");
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/join/code",
+    async handler(context) {
+      await limit(context);
+      const { code, shared } = parsePersonalCode(context.body);
+      const { env, request, now } = context;
+      // Something that couldn't be a code is looked up all the same.
+      const studentId = await env.DB.prepare("SELECT student_id FROM personal_codes WHERE code_hash = ?1")
+        .bind(await hashToken(normalizeCode(code, PERSONAL_CODE_LENGTH) ?? ""))
+        .first<string>("student_id");
+      const cookie = studentId && (await signInStudent(env.DB, request, studentId, shared, "code", now));
+      return cookie ? signedIn(cookie) : errorResponse("not_found");
+    },
+  },
+  {
+    // A class's code only asks to join. The answer says nothing about the class.
+    method: "POST",
+    path: "/api/join/class",
+    async handler(context) {
+      await limit(context);
+      const { code, name, shared } = parseClassCode(context.body);
+      const { env, request, now } = context;
+      // A signed-in student asks as themselves, whatever else is sent.
+      const self = await signedInStudent(context);
+      if (!self && name === null) throw new ApiError("bad_request");
+
+      const open = await env.DB.prepare(
+        `SELECT c.id, c.organization_id FROM class_codes k JOIN classes c ON c.id = k.class_id
+         WHERE k.code = ?1 AND k.closes_at > ?2 AND c.status = 'active' AND c.delete_on >= ?3
+           AND (c.ends_on IS NULL OR c.ends_on >= ?3)`,
+      )
+        .bind(normalizeCode(code, CLASS_CODE_LENGTH) ?? "", now, todayFor(now))
+        .first<{ id: string; organization_id: string }>();
+      // Another school's code is as wrong as any other.
+      if (!open || (self && self.organizationId !== open.organization_id)) return errorResponse("not_found");
+      if (!(await env.CLASS_JOIN_LIMIT.limit({ key: open.id })).success) throw new ApiError("rate_limited");
+
+      const token = newToken();
+      const tokenHash = await hashToken(token);
+      const previous = waitingToken(request);
+      const [, , added] = await env.DB.batch([
+        env.DB.prepare("DELETE FROM join_requests WHERE expires_at <= ?1").bind(now),
+        // Asking again replaces what this browser, or this student, asked before.
+        env.DB.prepare("DELETE FROM join_requests WHERE token_hash = ?1 OR (student_id = ?2 AND class_id = ?3)").bind(
+          previous ? await hashToken(previous) : "",
+          self?.studentId ?? null,
+          open.id,
+        ),
+        env.DB.prepare(
+          `INSERT INTO join_requests (id, token_hash, class_id, organization_id, name, student_id, shared_device,
+             created_at, expires_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+           WHERE (SELECT COUNT(*) FROM join_requests WHERE class_id = ?3 AND status = 'waiting') < ?10`,
+        ).bind(
+          newId(),
+          tokenHash,
+          open.id,
+          open.organization_id,
+          self ? null : name,
+          self?.studentId ?? null,
+          Number(self ? self.sharedDevice : shared),
+          now,
+          now + REQUEST_LASTS,
+          WAITING_MAX,
+        ),
+      ]);
+      if (added!.meta.changes === 0) throw new ApiError("limit");
+      return json({ status: "waiting" }, 201, { "Set-Cookie": waitingCookie(token, REQUEST_LASTS / 1000) });
+    },
+  },
+  {
+    // The waiting page asks every few seconds. The token is 256 random bits, so it isn't counted against the limit.
+    method: "POST",
+    path: "/api/join/waiting",
+    async handler(context) {
+      const { env, request, now } = context;
+      const token = waitingToken(request);
+      const tokenHash = token ? await hashToken(token) : "";
+      const row = await env.DB.prepare(
+        "SELECT status, student_id FROM join_requests WHERE token_hash = ?1 AND expires_at > ?2",
+      )
+        .bind(tokenHash, now)
+        .first<{ status: "waiting" | "admitted" | "refused"; student_id: string | null }>();
+      if (!row) return errorResponse("not_found");
+      if (row.status === "waiting") return json({ status: "waiting" });
+      // A student who asked as themselves must still be signed in as themselves: on a shared device the next person
+      // gets nothing.
+      if (row.student_id && (await signedInStudent(context))?.studentId !== row.student_id) {
+        return errorResponse("not_found");
+      }
+      // Taken as it is read, so an answer is collected once.
+      const taken = await env.DB.prepare(
+        `DELETE FROM join_requests WHERE token_hash = ?1 AND status = ?2
+         RETURNING admitted_student_id, shared_device`,
+      )
+        .bind(tokenHash, row.status)
+        .first<{ admitted_student_id: string | null; shared_device: number }>();
+      if (!taken) return errorResponse("not_found");
+      const cleared = waitingCookie("", 0);
+      if (row.status === "refused") return json({ status: "refused" }, 200, { "Set-Cookie": cleared });
+      const cookie = await signInStudent(
+        env.DB,
+        request,
+        taken.admitted_student_id!,
+        taken.shared_device === 1,
+        "class-code",
+        now,
+      );
+      if (!cookie) return errorResponse("not_found");
+      const response = json({ status: "admitted" }, 200, { "Set-Cookie": cleared });
+      response.headers.append("Set-Cookie", cookie);
+      return response;
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/student/me",
+    async handler(context) {
+      const student = await requireStudent(context, { beforeNotice: true });
+      const name = await context.env.DB.prepare("SELECT display_name FROM students WHERE id = ?1")
+        .bind(student.studentId)
+        .first<string>("display_name");
+      return json({
+        student: { id: student.studentId, name },
+        sharedDevice: student.sharedDevice,
+        notice: { needed: !student.noticeConfirmed, version: NOTICE_VERSION },
+      });
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/student/notice",
+    async handler(context) {
+      const { version } = parseNoticeVersion(context.body);
+      const { studentId } = await requireStudent(context, { beforeNotice: true });
+      // Confirming words that have since changed counts for nothing.
+      if (version !== NOTICE_VERSION) throw new ApiError("conflict");
+      await context.env.DB.prepare(
+        `INSERT INTO student_notices (student_id, version, confirmed_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT (student_id) DO UPDATE SET version = excluded.version, confirmed_at = excluded.confirmed_at
+         WHERE student_notices.version <> excluded.version`,
+      )
+        .bind(studentId, version, context.now)
+        .run();
+      return json({ status: "ok" });
+    },
+  },
+];

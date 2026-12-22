@@ -25,10 +25,11 @@ const world: World = {
   orgs: [org],
   users: [teacher],
   members: [{ org, user: teacher, admin: false, removed: false }],
-  classes: [],
+  // A student is signed in only while a class of theirs is open.
+  classes: [{ id: id("klass"), org, status: "active", endsOn: null, deleteOn: "2090-08-31" }],
   staff: [],
   students: [{ id: student, org }],
-  enrollments: [],
+  enrollments: [{ classId: id("klass"), org, student, removed: false }],
   links: [],
   owners: [],
 };

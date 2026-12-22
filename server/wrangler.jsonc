@@ -24,8 +24,16 @@
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // Sign-in needs, set when deploying (B9) and never written here: the vars GOOGLE_CLIENT_ID and OWNER_EMAILS, and the
   // secret GOOGLE_CLIENT_SECRET (`wrangler secret put GOOGLE_CLIENT_SECRET`). Without the Google pair nobody can sign in.
-  // Sign-in starts and callbacks: 30 a minute from one address. namespace_id is any number unused in the account.
-  "ratelimits": [{ "name": "SIGN_IN_LIMIT", "namespace_id": "4301", "simple": { "limit": 30, "period": 60 } }],
+  // Per minute: sign-in starts and callbacks, 30 from one address; students joining, 120 from one address (a whole
+  // school may share it); asking to join by class code, 60 for one class. namespace_id is any number unused in the
+  // account.
+  "ratelimits": [
+    { "name": "SIGN_IN_LIMIT", "namespace_id": "4301", "simple": { "limit": 30, "period": 60 } },
+    { "name": "JOIN_LIMIT", "namespace_id": "4303", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CLASS_JOIN_LIMIT", "namespace_id": "4304", "simple": { "limit": 60, "period": 60 } },
+  ],
+  // The daily run that clears away what is past its time.
+  "triggers": { "crons": ["23 9 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -40,7 +48,11 @@
       "name": "mathcanvas-api-preview",
       "workers_dev": false,
       "preview_urls": false,
-      "ratelimits": [{ "name": "SIGN_IN_LIMIT", "namespace_id": "4302", "simple": { "limit": 30, "period": 60 } }],
+      "ratelimits": [
+        { "name": "SIGN_IN_LIMIT", "namespace_id": "4302", "simple": { "limit": 30, "period": 60 } },
+        { "name": "JOIN_LIMIT", "namespace_id": "4305", "simple": { "limit": 120, "period": 60 } },
+        { "name": "CLASS_JOIN_LIMIT", "namespace_id": "4306", "simple": { "limit": 60, "period": 60 } },
+      ],
       "d1_databases": [
         {
           "binding": "DB",

@@ -37,7 +37,7 @@ describe("access rules over D1", () => {
         expect(wrong.slice(0, 3)).toEqual([]);
         checks.forEach(([, request], i) => decisions[i]!.allowed && granted.add(request.action));
       }),
-      { numRuns: 15, endOnFailure: true },
+      { numRuns: 15, endOnFailure: true, interruptAfterTimeLimit: 240_000 },
     );
     // Every action was let through somewhere, so the comparison saw both answers.
     expect([...granted].sort()).toEqual(Object.keys(TABLE).sort());

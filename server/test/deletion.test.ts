@@ -2,7 +2,8 @@
 // schema is walked, so a table added by a later step is covered without changing this test.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { logOpenWork } from "../src/accessLog";
-import { sessionFor } from "./client";
+import { NOTICE_VERSION } from "../../shared/join";
+import { Browser, sessionFor } from "./client";
 import { addStudents, makeClass, startSchool, type School } from "./school";
 
 let school: School;
@@ -18,19 +19,15 @@ async function mentions(...values: string[]): Promise<string[]> {
   const tables = await db
     .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")
     .all<{ name: string }>();
-  const found: string[] = [];
-  for (const { name: table } of tables.results.filter((t) => !t.name.startsWith("_cf_"))) {
-    const columns = await db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>();
-    for (const { name: column } of columns.results) {
-      for (const value of values) {
-        const n = await db
-          .prepare(`SELECT COUNT(*) AS n FROM "${table}" WHERE instr(CAST("${column}" AS TEXT), ?1) > 0`)
-          .bind(value)
-          .first<number>("n");
-        if (n! > 0) found.push(`${table}.${column}`);
-      }
-    }
-  }
+  const names = tables.results.map((t) => t.name).filter((name) => !name.startsWith("_cf_"));
+  const contents = await db.batch<Record<string, unknown>>(names.map((name) => db.prepare(`SELECT * FROM "${name}"`)));
+  const found = contents.flatMap(({ results }, i) =>
+    results.flatMap((row) =>
+      Object.entries(row)
+        .filter(([, cell]) => values.some((value) => String(cell).includes(value)))
+        .map(([column]) => `${names[i]}.${column}`),
+    ),
+  );
   return [...new Set(found)].sort();
 }
 
@@ -48,6 +45,16 @@ async function setUp() {
   await logOpenWork(school.db, { ...opened, targetKind: "student", targetId: sam!.id }, 1);
   await logOpenWork(school.db, { ...opened, targetKind: "student", targetId: lee!.id }, 2);
   await tess.browser.get(`/api/classes/${made.id}/export`);
+  // Everything joining keeps about a student.
+  const own = `/api/classes/${made.id}/students/${sam!.id}`;
+  await tess.browser.post(`${own}/card`, { kind: "shared" });
+  await tess.browser.post(`${own}/code`);
+  const { secret } = (await tess.browser.post(`${own}/card`, { kind: "own" })).json as { secret: string };
+  const phone = new Browser(school.mf, "198.51.100.9");
+  await phone.post("/api/join/card", { secret });
+  await phone.post("/api/student/notice", { version: NOTICE_VERSION });
+  const { code } = (await tess.browser.post(`/api/classes/${made.id}/code`)).json as { code: string };
+  await phone.post("/api/join/class", { code });
   return { org, tess, made, sam: sam!, lee: lee! };
 }
 
@@ -58,7 +65,12 @@ describe("deleting", () => {
       "access_log.target_id",
       "case_links.student_id",
       "enrollments.student_id",
+      "join_cards.student_id",
+      "join_requests.student_id",
+      "personal_codes.student_id",
       "sessions.student_id",
+      "student_joins.student_id",
+      "student_notices.student_id",
       "students.display_name",
       "students.id",
     ]);

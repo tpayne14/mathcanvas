@@ -21,6 +21,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   last_class: 409,
   last_teacher: 409,
   last_admin: 409,
+  notice_needed: 409,
   limit: 409,
   internal: 500,
 };
