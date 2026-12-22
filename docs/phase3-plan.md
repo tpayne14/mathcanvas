@@ -13,7 +13,7 @@
 - An individual teacher must confirm their school or district has approved MathCanvas before using classes with students. The app gives them a printable document with everything an administrator needs to review it.
 - A demo class with made-up students is free for everyone. There is no trial with real students.
 - Without a license, the Class button opens a short page that explains the paid version. Nothing else on the board changes.
-- When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default). For those classes, that date replaces 31 July.
+- When a license ends, classes are read-only and downloadable until they are deleted on 31 August.
 - A paid teacher's boards are all saved online automatically, up to a limit (section 4).
 
 **People**
@@ -65,7 +65,7 @@
 **Feedback, data and the pilot**
 
 - Pinned comments, pen marks and stickers first. Replay holds every change made in an assignment. A student answers by fixing the work. No email; notices are in the app.
-- A class is deleted on 31 July, with warnings 30 and 7 days before, and its goals and reports are deleted with it (a class whose license has ended stays until 31 August). There is no archive. Teachers download the reports and anything else they need to keep; the warnings say so and link to the downloads.
+- A class is deleted on the 31 August that ends its school year, with warnings 30 and 7 days before (1 and 24 August), and its goals and reports are deleted with it. A class made from 1 July on belongs to the next school year, so it isn't deleted weeks after it was made. There is no archive. Teachers download the reports and anything else they need to keep; the warnings say so and link to the downloads.
 - The pilot is the owner's own classes this spring, with students 13 and over. It needs the school's written approval, the privacy documents and our own security checks (OWASP ASVS level 2). The LLC, insurance, and an independent security audit and penetration test come before any money is taken and before any other school. Until the pilot: made-up students only, on the `redesign` preview.
 
 ## 2. How it's built
@@ -148,7 +148,7 @@ Each step leaves `redesign` working, is hidden without the server, and passes ev
 - **B5. Boards online:** many boards rather than one, a My boards page, `BoardRoom`, saving over HTTP, offline queue, the limits. The board already on the device stays, and is added after the teacher is told once.
 - **B6. The class page and the panel,** the page for people without a license, and the demo class (made in the browser, never sent).
 - **B7. Student profiles:** supports that apply everywhere by themselves, extra time included. Only the teacher sets extra time, hints and calculator (and fewer questions, in C5); the student can always change theme, text size, button size, read aloud, voice, switch and dwell.
-- **B8. Keeping and deleting:** deletion on 31 July (31 August after a license ends), goals and reports included, warnings that say to download what must be kept and link to the downloads, one-click delete, exports, the access log's page, read-only after a license ends.
+- **B8. Keeping and deleting:** deletion on 31 August, goals and reports included, warnings that say to download what must be kept and link to the downloads, one-click delete, exports, the access log's page, read-only after a license ends.
 - **B9. On the preview:** the owner's Cloudflare and Google setup, written step by step in `docs/hosting.md`; deploy; try it with made-up students.
 
 ### Stage C: assignments (3.4 to 3.7, 3.10)

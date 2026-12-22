@@ -46,7 +46,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 - **Answer keys:** practice answers are on the student's device. Anything checked after handing in keeps its answers off the device; a student can never fetch a kept-back key.
 - **Local copies:** class work cached on a device is cleared when the student or teacher signs out, as in section 8. Work done with no internet is kept on the device until it can be sent.
 - **What teachers see:** class work only. A student's own boards stay on their device, and students are told once, when they join, that teachers can see class work at any time.
-- **Keeping and deleting:** a class is deleted on 31 July, with warnings 30 and 7 days before, and its goals and reports with it. There is no archive: teachers download what they need to keep, and the warnings say so and link to the downloads. When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default), and are deleted then instead. Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
+- **Keeping and deleting:** a class is deleted on 31 August, with warnings 30 and 7 days before, and its goals and reports with it. There is no archive: teachers download what they need to keep, and the warnings say so and link to the downloads. When a license ends, classes are read-only and downloadable until that same date. Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
 
 **Built so end-to-end encryption can replace it:**
 

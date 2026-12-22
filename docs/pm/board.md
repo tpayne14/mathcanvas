@@ -12,7 +12,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-Nothing at the moment. The Phase 3 questions are all answered ([`phase3-plan.md`](../phase3-plan.md), section 1).
+- **An outside security test before other schools use MathCanvas?** (asked 22 December 2026) This is not the cryptographer's review, which the first version avoids by having no cryptography of our own. It is someone outside trying to break into the finished app (3.0). Options: (a) only when a school or district requires it, with our own checks until then, and the teacher page's promise of an independent audit removed; (b) one paid test before the first other school. Recommended: (b), a test of the app only, no audit of cryptography. Holds up nothing now; it is needed before the first sale.
 
 ### Not holding anything up yet
 
