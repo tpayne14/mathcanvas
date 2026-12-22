@@ -50,7 +50,8 @@ describe("the database", () => {
       run("UPDATE classes SET organization_id = ?1", b),
       run("UPDATE students SET organization_id = ?1 WHERE id = ?2", b, student),
     ];
-    for (const attempt of refused) await expect(attempt).rejects.toThrow(/FOREIGN KEY/);
+    // Waited for together: each is already running, so one left waiting its turn would count as unhandled.
+    await Promise.all(refused.map((attempt) => expect(attempt).rejects.toThrow(/FOREIGN KEY/)));
   });
 
   it("keeps nothing that identifies a student but a display name", async () => {
@@ -69,7 +70,7 @@ describe("the database", () => {
       run("INSERT INTO sessions VALUES (?1, 'staff', NULL, NULL, 0, 0, 1)", "0".repeat(64)),
       run("INSERT INTO sessions VALUES ('the token itself', 'staff', ?1, NULL, 0, 0, 1)", teacher),
     ];
-    for (const attempt of refused) await expect(attempt).rejects.toThrow(/CHECK/);
+    await Promise.all(refused.map((attempt) => expect(attempt).rejects.toThrow(/CHECK/)));
   });
 
   // The migration's default, tried at chosen moments: SQLite's 'now' is swapped for the date under test.
