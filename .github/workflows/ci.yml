@@ -100,12 +100,42 @@ jobs:
           path: playwright-report
           retention-days: 14
 
+  api-preview:
+    # The classes server for the preview (scripts/deploy-api.mjs; docs/hosting.md, "Classes on the preview"). Only for
+    # pushes to redesign, only once the owner has set the repository variable CLASSES_PREVIEW to "on", and only after
+    # every test job. It never touches production.
+    needs: [check, e2e, e2e-class]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/redesign' && vars.CLASSES_PREVIEW == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/deploy-api.mjs
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          OWNER_EMAILS: ${{ secrets.OWNER_EMAILS }}
+
   deploy:
     # Publishes to Cloudflare Pages once every check passes. main is the test link; other branches get preview links.
     # Skipped until the repository has the CLOUDFLARE_ACCOUNT_ID variable and CLOUDFLARE_API_TOKEN secret
     # (docs/hosting.md).
-    needs: [check, e2e, e2e-class]
-    if: github.event_name != 'pull_request' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    # A failed server deploy holds the site back, so screens never go out ahead of the server they expect. With the
+    # server's job switched off (skipped), the site goes out as before.
+    needs: [check, e2e, e2e-class, api-preview]
+    if: >-
+      !cancelled() && needs.check.result == 'success' && needs.e2e.result == 'success' &&
+      needs.e2e-class.result == 'success' &&
+      (needs.api-preview.result == 'success' || needs.api-preview.result == 'skipped') &&
+      github.event_name != 'pull_request' && vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -137,3 +167,10 @@ jobs:
             | tee deploy.log
           url=$(grep -oE 'https://[^ ]+\.pages\.dev' deploy.log | tail -n 1)
           echo "Deployed \`$GITHUB_REF_NAME\` to $url" >> "$GITHUB_STEP_SUMMARY"
+      # The preview's server, checked through the site just deployed. The token is the preview's own.
+      - name: Check the preview's server
+        if: github.ref == 'refs/heads/redesign' && vars.CLASSES_PREVIEW == 'on'
+        run: node scripts/deploy-api.mjs check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}

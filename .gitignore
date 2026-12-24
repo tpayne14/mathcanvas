@@ -12,3 +12,4 @@ coverage/
 *.tsbuildinfo
 .wrangler/
 .dev.vars*
+server/.preview-deploy.json

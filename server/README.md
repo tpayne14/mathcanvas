@@ -47,27 +47,28 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
 
 Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student).
 
-| Path under `/api`                                                                                                 | What                                                                            |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                                                              |
-| `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                                                                     |
-| `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)                                              |
-| `organizations/:id/approval`                                                                                      | An individual teacher's confirmation                                            |
-| `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                                                                        |
-| `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                                                                          |
-| `organizations/:id/members`, `…/members/:userId`                                                                  | Who belongs to an organization, and removing someone (its admin)                |
-| `join/card`, `join/code`, `join/class`, `join/waiting`, `join/cancel`                                             | A student joining (no session needed)                                           |
-| `student/me`, `student/notice`                                                                                    | A student's own, and confirming what teachers can see                           |
-| `classes/:id/cards`, `…/students/:studentId/card`, `…/code`                                                       | Making and cancelling cards and personal codes                                  |
-| `classes/:id/code`, `…/waiting`, `…/joins`, `students/:id/sign-out`                                               | The class code, letting people in, when each last joined, signing a student out |
-| `boards`, `boards/:id`, `…/updates`, `…/pictures`, `…/pictures/:pictureId`                                        | A teacher's own boards                                                          |
-| `assignments`, `assignments/:id` (GET, POST, PATCH, DELETE), `…/key`, `…/give`                                    | A teacher's own assignments, their keys, and giving one to a class              |
-| `classes/:id/given`, `given/:id` (GET, PATCH, DELETE), `…/key`, `…/correct`, `…/students`                         | What a class was given: where each student is, releasing, corrections           |
-| `student/work`, `student/supports`                                                                                | A student's list of work, and the supports that apply to it                     |
-| `work/:id`, `…/open`, `…/answers`, `…/hand-in`                                                                    | One student's work: seeing it, starting it, answering, handing in               |
-| `work/:id/updates`, `…/history`, `…/pictures`, `…/pictures/:pictureId` (`?layer=work\|marks`)                     | Its board and the teacher's marks on it                                         |
-| `work/:id/marks`, `…/return`, `…/accept-late`                                                                     | Marking, sending back, counting what arrived after a test's time                |
-| `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                  |
+| Path under `/api`                                                                                                 | What                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                                                                           |
+| `health`, `health/ready`                                                                                          | Is it up; and, after a deploy, can the storage be read and does the visitor's address arrive |
+| `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                                                                                  |
+| `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)                                                           |
+| `organizations/:id/approval`                                                                                      | An individual teacher's confirmation                                                         |
+| `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                                                                                     |
+| `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                                                                                       |
+| `organizations/:id/members`, `…/members/:userId`                                                                  | Who belongs to an organization, and removing someone (its admin)                             |
+| `join/card`, `join/code`, `join/class`, `join/waiting`, `join/cancel`                                             | A student joining (no session needed)                                                        |
+| `student/me`, `student/notice`                                                                                    | A student's own, and confirming what teachers can see                                        |
+| `classes/:id/cards`, `…/students/:studentId/card`, `…/code`                                                       | Making and cancelling cards and personal codes                                               |
+| `classes/:id/code`, `…/waiting`, `…/joins`, `students/:id/sign-out`                                               | The class code, letting people in, when each last joined, signing a student out              |
+| `boards`, `boards/:id`, `…/updates`, `…/pictures`, `…/pictures/:pictureId`                                        | A teacher's own boards                                                                       |
+| `assignments`, `assignments/:id` (GET, POST, PATCH, DELETE), `…/key`, `…/give`                                    | A teacher's own assignments, their keys, and giving one to a class                           |
+| `classes/:id/given`, `given/:id` (GET, PATCH, DELETE), `…/key`, `…/correct`, `…/students`                         | What a class was given: where each student is, releasing, corrections                        |
+| `student/work`, `student/supports`                                                                                | A student's list of work, and the supports that apply to it                                  |
+| `work/:id`, `…/open`, `…/answers`, `…/hand-in`                                                                    | One student's work: seeing it, starting it, answering, handing in                            |
+| `work/:id/updates`, `…/history`, `…/pictures`, `…/pictures/:pictureId` (`?layer=work\|marks`)                     | Its board and the teacher's marks on it                                                      |
+| `work/:id/marks`, `…/return`, `…/accept-late`                                                                     | Marking, sending back, counting what arrived after a test's time                             |
+| `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                               |
 
 ## Joining, and what guessing it takes
 
