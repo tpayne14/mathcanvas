@@ -55,10 +55,10 @@ const questions: Question[] = [
 ];
 
 const keys: Keys = {
-  [id("number")]: { answer: "1234.5", form: "equal", tolerance: 0 },
+  [id("number")]: { answer: "5", form: "equal", tolerance: 0 },
   [id("choice")]: { correct: ["p1"] },
   [id("graph")]: { line: "y = x + 1", tolerance: 0.25 },
-  [id("steps")]: { answer: "x = 777", form: "equal", tolerance: 0 },
+  [id("steps")]: { answer: "x = 7", form: "equal", tolerance: 0 },
   [id("table")]: { cells: { "0,1": "3", "1,1": "5" }, tolerance: 0 },
   [id("match")]: { pairs: { p1: "t1", p2: "t2" } },
   [id("geometry")]: { correct: ["p1"] },

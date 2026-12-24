@@ -78,7 +78,12 @@ function Picks({
 
 /** A math box to type in, or what was typed, typeset. */
 function MathBox({ label, value, onChange }: { label: string; value: string; onChange?(latex: string): void }) {
-  if (onChange) return <MathField label={label} value={value} onInput={onChange} />;
+  if (onChange)
+    return (
+      <div className="w-full">
+        <MathField label={label} value={value} onInput={onChange} />
+      </div>
+    );
   return (
     <p className="m-0">
       {label}: {value.trim() ? <MathText latex={value} /> : "nothing written"}
