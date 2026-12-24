@@ -580,7 +580,7 @@ describe("marks and corrections", () => {
     const past = Date.now() - 60_000;
     const open1 = await setUp({ settings: { due: past } });
     await open(sam.browser, open1.samWork);
-    const made = entry("number", { text: SECRET.number }, { deviceAt: Date.now() - 120_000, check: true });
+    const made = entry("number", { text: SECRET.number }, { deviceAt: Date.now() - 90_000, check: true });
     await handIn(sam.browser, open1.samWork, [made]);
     let seen = await review(open1.samWork);
     expect([seen.late, seen.offline, seen.mark.points]).toEqual([true, false, 2]);
