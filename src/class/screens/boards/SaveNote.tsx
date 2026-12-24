@@ -1,10 +1,31 @@
 /** Where the open board's work is, in words, with what can be done about it. */
+import { useState } from "react";
 import { CloudCheck, CloudOff } from "lucide-react";
-import { Button } from "../../../ui/base";
+import { Button, Dialog } from "../../../ui/base";
 import { downloadDocument } from "../../../persistence/file";
 import type { OpenBoard } from "../../logic/boards/open";
 import { useStatus } from "./status";
 import { also, where } from "./words";
+
+/**
+ * On the board when something needs saying: a few words, and the whole of it (with what to do) a press away. The words
+ * in full don't fit beside the zoom buttons on a narrow screen with large text.
+ */
+export function SaveWarning({ board }: { board: OpenBoard }) {
+  const status = useStatus(board);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="danger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <CloudOff size={20} aria-hidden="true" />
+        {status.device === "failed" ? "Not saved" : "Not sent"}
+      </Button>
+      <Dialog open={open} title="Your work" onClose={() => setOpen(false)}>
+        <SaveNote board={board} />
+      </Dialog>
+    </>
+  );
+}
 
 export function SaveNote({ board }: { board: OpenBoard }) {
   const status = useStatus(board);

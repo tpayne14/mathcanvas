@@ -227,8 +227,8 @@ export interface AppProps {
 export interface BoardKeeper {
   /** Where the work is, in words, in place of "Saved only on this device". */
   note: ReactNode;
-  /** Said on the board too, not only in the menu: something needs saying. */
-  warn: boolean;
+  /** What goes on the board itself when something needs saying: small, as it shares the bottom with the zoom buttons. */
+  warning: ReactNode;
   /** This board's own menu items, in place of New board and Classes. */
   menuItems: MenuItem[];
 }
@@ -1568,7 +1568,6 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
       );
   };
 
-  const warnAboutSaving = keeper ? keeper.warn : saveStatus === "unavailable";
   const saveNote = keeper ? (
     keeper.note
   ) : saveStatus === "unavailable" ? (
@@ -1880,7 +1879,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     />
                     <RenamePageHost pages={pages} current={page} actions={actions} />
                     {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
-                    {warnAboutSaving ? (
+                    {keeper ? (
+                      <div className="pointer-events-auto self-center">{keeper.warning}</div>
+                    ) : saveStatus === "unavailable" ? (
                       <div className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
                         {saveNote}
                       </div>

@@ -8,7 +8,7 @@ import { useApplySettings, useResolvedSettings } from "../../../settings/setting
 import { Button } from "../../../ui/base";
 import { openBoard, type OpenBoard } from "../../logic/boards/open";
 import { LINK } from "../ui";
-import { SaveNote } from "./SaveNote";
+import { SaveNote, SaveWarning } from "./SaveNote";
 import { useStatus } from "./status";
 import { where } from "./words";
 
@@ -24,7 +24,7 @@ function Kept({ board }: { board: OpenBoard }) {
   }, [warn, said.words]);
   const keeper: BoardKeeper = {
     note: <SaveNote board={board} />,
-    warn,
+    warning: warn ? <SaveWarning board={board} /> : null,
     menuItems: [{ label: "My boards", icon: <Cloud size={20} />, onSelect: toMyBoards }],
   };
   return <App workspace={board.workspace} keeper={keeper} />;

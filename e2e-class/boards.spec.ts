@@ -4,6 +4,7 @@
 import { readFile } from "node:fs/promises";
 import type { Browser, Page } from "@playwright/test";
 import { chooseFromMenu, expectAccessible } from "../e2e/helpers";
+import { findLayoutProblems } from "../scripts/check-overlap.mjs";
 import { button, checkScreen, expect, heading, LONG_NAME, otherBrowser, signedIn, signIn, test } from "./helpers";
 import type { BenchSet } from "../server/test/bench/types";
 
@@ -190,7 +191,8 @@ test("signing out with something waiting says so; it is shown to no one else, an
   await close();
 });
 
-test("no room online is said plainly, nothing is lost, and Try again sends it", async ({ page, people }) => {
+test("no room online is said plainly, nothing is lost, and Try again sends it", async ({ page, people }, testInfo) => {
+  test.setTimeout(150_000);
   await signedIn(page, people, "staff");
   await makeBoard(page, "Full");
   await page.route("**/api/boards/*/updates?*", (route) =>
@@ -199,13 +201,30 @@ test("no room online is said plainly, nothing is lost, and Try again sends it", 
       : route.continue(),
   );
   await write(page, "no room for me", 300);
-  const warning = page.locator("span").filter({ hasText: "No room left online.", visible: true });
+  const warning = button(page, "Not sent");
   await expect(warning).toBeVisible();
   await page.reload();
   await opened(page);
   await sees(page, ["no room for me"]);
+  // The warning is whole and within reach at the narrowest width and the largest text too, and so is what it opens.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator("html").evaluate((el) => el.style.setProperty("--mc-text-scale", "2"));
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  // Floating over the drawing is what every control on the board does.
+  const problems = (await findLayoutProblems(page)) as string[];
+  expect(problems.filter((p) => p.includes("Not sent") && !p.includes("and picture <svg"))).toEqual([]);
+  await warning.click();
+  const dialog = page.getByRole("dialog", { name: "Your work" });
+  await expect(dialog).toContainText("No room left online.");
+  expect(await findLayoutProblems(page)).toEqual([]);
+  await expectAccessible(page, testInfo, "board-full");
+  await page.locator("html").evaluate((el) => el.style.removeProperty("--mc-text-scale"));
+  await page.setViewportSize(size);
   await page.unroute("**/api/boards/*/updates?*");
-  await page.getByRole("button", { name: "Try again" }).filter({ visible: true }).click();
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(warning).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await says(page, "Saved online.");
 });
 
@@ -227,9 +246,8 @@ test("a board deleted elsewhere stays on the device and can be saved to a file o
   await close();
 
   await write(page, "written after", 400);
-  await expect(
-    page.locator("span").filter({ hasText: "This board isn't online any more.", visible: true }),
-  ).toBeVisible();
+  await button(page, "Not sent").click();
+  await expect(page.getByRole("dialog", { name: "Your work" })).toContainText("This board isn't online any more.");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save a copy" }).filter({ visible: true }).click();
   const saved = await readFile((await (await download).path())!, "utf8");
