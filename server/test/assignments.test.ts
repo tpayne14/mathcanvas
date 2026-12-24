@@ -822,6 +822,49 @@ describe("work boards", () => {
     );
   });
 
+  it("gives a student the marks as they are now: nothing the teacher erased is in the bytes", async () => {
+    const { samWork } = await setUp();
+    await open(sam.browser, samWork);
+    const doc = new Y.Doc();
+    const sent: Uint8Array[] = [];
+    doc.on("update", (update: Uint8Array) => sent.push(update));
+    const map = doc.getMap<unknown>("m");
+    map.set("kept", "good work");
+    map.set("answer", "erasedsecret-mark");
+    map.delete("answer");
+    map.set("value", "overwrittensecret-mark");
+    map.set("value", "see me");
+    let n = 0;
+    const send = async (update: Uint8Array) => {
+      const path = `/api/work/${samWork}/updates?layer=marks&id=erased-mark-${++n}&deviceAt=1&sentAt=1`;
+      ok(await tess.browser.send("POST", path, update));
+    };
+    for (const update of sent) await send(update);
+
+    const reply = await sam.browser.get(`/api/work/${samWork}/updates?layer=marks`);
+    expect(reply.text).not.toContain("erasedsecret-mark");
+    expect(reply.text).not.toContain("overwrittensecret-mark");
+    const first = decodeUpdates(reply.raw);
+    const copy = new Y.Doc();
+    for (const u of first.updates) Y.applyUpdate(copy, u.data);
+    expect(copy.getMap("m").toJSON()).toEqual(map.toJSON());
+
+    // Nothing new: nothing sent. Something erased later is gone from a device that already had it.
+    const again = await sam.browser.get(`/api/work/${samWork}/updates?layer=marks&after=${first.latest}`);
+    expect(decodeUpdates(again.raw).updates).toEqual([]);
+    sent.length = 0;
+    map.delete("kept");
+    for (const update of sent) await send(update);
+    const later = await sam.browser.get(`/api/work/${samWork}/updates?layer=marks&after=${first.latest}`);
+    expect(later.text).not.toContain("good work");
+    for (const u of decodeUpdates(later.raw).updates) Y.applyUpdate(copy, u.data);
+    expect(copy.getMap("m").toJSON()).toEqual({ value: "see me" });
+
+    // Staff keep everything, and so does the history.
+    const staff = await tess.browser.get(`/api/work/${samWork}/updates?layer=marks`);
+    expect(staff.text).toContain("erasedsecret-mark");
+  });
+
   it("never stops a student handing in when the teacher's room is full", async () => {
     const { assignment, samWork } = await setUp();
     await open(sam.browser, samWork);

@@ -24,6 +24,7 @@ import { workFits } from "../boards";
 import { requireAccess, requireStudent, requireUser } from "../http";
 import { newId, toBase64Url } from "../ids";
 import { keepPicture, picturePrefix, pictureResponse, pictureType } from "../pictures";
+import type { Read } from "../boardLog";
 import { roomFor } from "../rooms";
 import {
   factsOf,
@@ -39,7 +40,7 @@ import {
   type Loaded,
   type WorkRow,
 } from "../work";
-import { boardContent } from "./assignments";
+import { boardContent, withoutErased } from "./assignments";
 
 const PAGE_BYTES = 4 * 1024 * 1024;
 const HISTORY_BYTES = 1024 * 1024;
@@ -129,6 +130,22 @@ async function keep(
     db.prepare("UPDATE works SET rev = rev + 1 WHERE id = ?1").bind(work.row.id),
   ]);
   return { unknown };
+}
+
+/**
+ * The teacher's marks as a student gets them: as they are now, in one update, so that a comment or an answer written
+ * there and erased again never reaches the device. Staff and the history keep everything.
+ */
+async function marksForStudent(context: RouteContext, row: WorkRow, from: number): Promise<Read> {
+  const room = layerRoom(context, row, "marks");
+  let latest = 0;
+  const content = await withoutErased(async (after) => {
+    const page = await room.readKept(after, PAGE_BYTES);
+    latest = page.latest;
+    return page;
+  });
+  const updates = content && latest > from ? [{ seq: latest, data: content }] : [];
+  return { latest, more: false, updates };
 }
 
 /** A work board begins as a copy of the given one: made at the first look, and only once. */
@@ -345,11 +362,14 @@ export const workRoutes: readonly Route[] = [
       opened(actor, row);
       const layer = layerOf(context);
       const from = after(context);
-      let read = { latest: 0, more: false, updates: [] as { seq: number; data: Uint8Array }[] };
+      let read: Read = { latest: 0, more: false, updates: [] };
       // The teacher's pen says what is right, so it waits with the answers.
       if (layer === "work" || actor.kind === "user" || maySeeMarks(await load(context.env.DB, row), context.now)) {
         if (layer === "work") await startBoard(context, row);
-        read = await layerRoom(context, row, layer).readKept(from, PAGE_BYTES);
+        read =
+          layer === "marks" && actor.kind === "student"
+            ? await marksForStudent(context, row, from)
+            : await layerRoom(context, row, layer).readKept(from, PAGE_BYTES);
       }
       await logOpened(context, actor, row);
       return new Response(encodeUpdates(read), {
