@@ -35,7 +35,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-Nothing.
+- **Phase 3, Q1 corrections** (eight from the planner's review, on `shared/` and `server/`): claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
 
