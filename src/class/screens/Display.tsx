@@ -9,7 +9,8 @@ import { useSettings, type ButtonSize, type FontSetting, type ThemeSetting } fro
 import { Button, Dialog, SegmentedControl } from "../../ui/base";
 import { stepScale } from "../../ui/shell/textScale";
 
-const CHOICES = "w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!";
+// `seg`: a segmented control's parts touch, one control to the layout check (scripts/check-overlap.mjs).
+const CHOICES = "seg w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!";
 
 export function Display() {
   const [open, setOpen] = useState(false);

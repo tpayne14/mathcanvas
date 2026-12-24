@@ -33,7 +33,7 @@ export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageNa
   const c = loaded.data;
   if (!c) {
     return (
-      <Screen heading={loaded.failure ? "Class not found" : null}>
+      <Screen heading={loaded.failure ? "This class couldn't be opened" : null}>
         <Problem failure={loaded.failure} onRetry={() => void loaded.reload()} />
         <Go to={{ name: "classes" }}>Go to your classes</Go>
       </Screen>

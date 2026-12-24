@@ -2,11 +2,11 @@
 import { useState, type FormEvent } from "react";
 import type { MeBody } from "../../../shared/auth";
 import type { ClassBody, StaffBody } from "../../../shared/classes";
-import { Button, Dialog, Field } from "../../ui/base";
+import { Button, Dialog } from "../../ui/base";
 import { api } from "../logic/endpoints";
 import { may } from "../logic/permissions";
 import { useAction, useLoad } from "./hooks";
-import { Confirm, LIST, Problem, ROW, Select, STACK, WRAP } from "./ui";
+import { Confirm, LIST, Problem, ROW, Select, STACK, WRAP, NameField } from "./ui";
 import { focusHeading } from "./focus";
 import { ROLES } from "./words";
 
@@ -125,12 +125,13 @@ function AddPerson({ c, onClose, onAdded }: { c: ClassBody; onClose(): void; onA
       }
     >
       <form noValidate className={STACK} onSubmit={(e) => void submit(e)}>
-        <Field
+        <NameField
           label="Their email address"
           hint="Someone already in your school."
-          type="email"
+          inputMode="email"
+          maxLength={320}
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={setEmail}
         />
         <Select
           label="What they do"

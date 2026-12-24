@@ -10,7 +10,7 @@ import { isOpen } from "../logic/permissions";
 import { navigate } from "../logic/router";
 import type { Failure } from "../logic/api";
 import { useLoad } from "./hooks";
-import { Go, LIST, PRIMARY_LINK, Problem, ROW, Screen, Select, STACK, WRAP } from "./ui";
+import { Go, LIST, NameField, PRIMARY_LINK, Problem, ROW, Screen, Select, STACK, WRAP } from "./ui";
 import { day, ROLES } from "./words";
 
 function when(c: ClassBody): string {
@@ -73,12 +73,12 @@ export function ClassFields({
     problem && FORM_PROBLEMS[problem].field === field ? FORM_PROBLEMS[problem].words : "";
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
-      <Field
+      <NameField
         label="Class name"
         value={form.name}
         maxLength={200}
         error={error("name")}
-        onChange={(e) => onChange({ ...form, name: e.target.value })}
+        onChange={(name) => onChange({ ...form, name })}
       />
       <Field
         label="First day (optional)"

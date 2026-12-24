@@ -1,5 +1,5 @@
 /** The few pieces every class screen uses. Looks are plain on purpose: a new design replaces them (function first). */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { announce } from "../../a11y/announcer";
 import { Button, Dialog } from "../../ui/base";
 import { FOCUS_RING, TARGET } from "../../ui/base/styles";
@@ -83,17 +83,17 @@ export function Screen({
       <h1
         ref={heading}
         tabIndex={-1}
+        aria-label={title !== null && page ? `${title}: ${page}` : undefined}
         className={`m-0 mb-4 text-(length:--mc-text-xl) leading-tight ${WRAP} ${FOCUS_RING}`}
       >
         {title ?? "Loading…"}
-        {title !== null && page ? <span className="sr-only">: {page}</span> : null}
       </h1>
       {said ? (
         <p className="mt-0 rounded-(--mc-radius) bg-ok-bg p-3 font-bold" role="note">
           {said}
         </p>
       ) : null}
-      {children}
+      <div className="flex flex-col gap-3">{children}</div>
     </>
   );
 }
@@ -153,8 +153,10 @@ export function Confirm({
   busy,
   children,
   failure,
+  returnFocus,
 }: {
   heading: string;
+  returnFocus?: RefObject<HTMLElement | null>;
   /** The words on the button that does it. */
   confirm: string;
   keep?: string;
@@ -168,6 +170,7 @@ export function Confirm({
     <Dialog
       open
       title={title}
+      returnFocus={returnFocus}
       onClose={onClose}
       footer={
         <>
@@ -183,5 +186,68 @@ export function Confirm({
       <div className={WRAP}>{children}</div>
       <Problem failure={failure} />
     </Dialog>
+  );
+}
+
+/**
+ * A name, which can be long: the box wraps and grows rather than cutting it off (a browser without field-sizing
+ * shows three lines and scrolls). Enter sends the form, as in a one-line field.
+ */
+export function NameField({
+  label,
+  hint,
+  value,
+  error,
+  maxLength,
+  inputMode,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  error?: string;
+  maxLength: number;
+  /** "email" for an address: it wraps the same way, with the right keys on a phone. */
+  inputMode?: "email";
+  onChange(value: string): void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex w-full flex-col gap-1">
+      <label htmlFor={id} className="text-(length:--mc-text-sm) text-muted">
+        {label}
+      </label>
+      {hint ? (
+        <span id={`${id}-hint`} className="text-(length:--mc-text-sm) text-muted">
+          {hint}
+        </span>
+      ) : null}
+      <textarea
+        id={id}
+        rows={1}
+        value={value}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...(inputMode === "email" && { autoCapitalize: "off", spellCheck: false, autoComplete: "off" })}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[error ? `${id}-error` : "", hint ? `${id}-hint` : ""].join(" ").trim() || undefined}
+        onChange={(e) =>
+          onChange(
+            e.target.value.replace(inputMode === "email" ? /\s+/g : /[\r\n]+/g, inputMode === "email" ? "" : " "),
+          )
+        }
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          e.currentTarget.form?.requestSubmit();
+        }}
+        className={`field-sizing-content w-full min-h-(--mc-size-target) resize-none rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-3 py-2 font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg aria-invalid:border-danger ${FOCUS_RING}`}
+      />
+      {error ? (
+        <span id={`${id}-error`} className="text-danger">
+          {error}
+        </span>
+      ) : null}
+    </div>
   );
 }

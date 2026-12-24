@@ -1,10 +1,10 @@
 /** A school's members (for its admin), and invitations: the only way to get an account. */
 import { useState, type FormEvent } from "react";
 import { INVITATION_DAYS, type MeBody } from "../../../shared/auth";
-import { Button, Field } from "../../ui/base";
+import { Button } from "../../ui/base";
 import { api } from "../logic/endpoints";
 import { useAction, useLoad } from "./hooks";
-import { CHECK, CHECKBOX, Confirm, Go, LIST, Problem, ROW, Screen, STACK, WRAP } from "./ui";
+import { CHECK, CHECKBOX, Confirm, Go, LIST, Problem, ROW, Screen, STACK, WRAP, NameField } from "./ui";
 import { focusHeading } from "./focus";
 import { dayOf } from "./words";
 
@@ -129,7 +129,7 @@ function Invites({ organizationId }: { organizationId: string | null }) {
         Invitations
       </h2>
       <form noValidate className={STACK + " w-full"} onSubmit={(e) => void invite(e)}>
-        <Field label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <NameField label="Email address" inputMode="email" maxLength={320} value={email} onChange={setEmail} />
         {organizationId ? (
           <label className={CHECK}>
             <input type="checkbox" className={CHECKBOX} checked={admin} onChange={(e) => setAdmin(e.target.checked)} />

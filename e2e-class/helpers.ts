@@ -1,0 +1,155 @@
+/**
+ * Each test gets made-up people of its own from the bench (server/test/bench/server.ts), so tests run side by side and
+ * lean on nothing another did.
+ */
+import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
+import { findLayoutProblems } from "../scripts/check-overlap.mjs";
+import type { BenchPerson, BenchSet, Role } from "../server/test/bench/types";
+import { expectAccessible } from "../e2e/helpers";
+import { expect, test as base } from "../e2e/test";
+
+export { expect };
+
+let addresses = 0;
+
+export async function newPeople(page: Page, testInfo: TestInfo): Promise<BenchSet> {
+  const reply = await page.request.post("/bench/people");
+  const set = (await reply.json()) as BenchSet;
+  // The made-up provider offers this set's people, and the Worker sees an address of this test's own.
+  const address = `10.${testInfo.workerIndex}.${set.set}.${++addresses}`;
+  await page.context().setExtraHTTPHeaders({ "x-bench-set": String(set.set), "x-bench-address": address });
+  return set;
+}
+
+export const test = base.extend<{ people: BenchSet }>({
+  people: async ({ page }, use, testInfo) => {
+    await use(await newPeople(page, testInfo));
+  },
+});
+
+export const heading = (page: Page, name: string | RegExp) => page.getByRole("heading", { level: 1, name });
+
+/** Tabs forward to a control, as someone with only a keyboard would. */
+export async function tabTo(page: Page, control: Locator) {
+  await expect(control).toBeVisible();
+  for (let i = 0; i < 80; i++) {
+    if (await control.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(control).toBeFocused();
+}
+
+export async function press(page: Page, control: Locator, key = "Enter") {
+  await tabTo(page, control);
+  await page.keyboard.press(key);
+}
+
+export async function type(page: Page, control: Locator, text: string) {
+  await tabTo(page, control);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type(text);
+}
+
+export const link = (page: Page, name: string | RegExp) => page.getByRole("link", { name });
+export const button = (page: Page, name: string | RegExp, exact = true) => page.getByRole("button", { name, exact });
+
+/** Signs in through the made-up provider's page. */
+export async function signIn(page: Page, who: BenchPerson, path = "/class") {
+  await page.goto(path);
+  await press(page, link(page, "Sign in with Google"));
+  await press(page, link(page, `Sign in as ${who.person.name}`));
+  await expect(heading(page, "Your classes")).toBeFocused();
+}
+
+export async function signedIn(page: Page, people: BenchSet, role: Role) {
+  await signIn(page, people.people[role]);
+}
+
+/** A second person in a browser of their own, with the same made-up people. */
+export async function otherBrowser(browser: Browser, page: Page, set: BenchSet, role: Role) {
+  const context = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+    extraHTTPHeaders: { "x-bench-set": String(set.set), "x-bench-address": `10.99.${set.set}.${++addresses}` },
+  });
+  const other = await context.newPage();
+  await signIn(other, set.people[role]);
+  return { other, close: () => context.close() };
+}
+
+/** Asks the server as the page would, to set a test up. */
+export async function api<T>(page: Page, method: string, path: string, body?: unknown): Promise<T> {
+  const reply = await page.evaluate(
+    async ([method, path, body]) => {
+      const response = await fetch(`/api/${path}`, {
+        method,
+        ...(method !== "GET" && { headers: { "Content-Type": "application/json" }, body: body ?? "{}" }),
+      });
+      return { status: response.status, text: await response.text() };
+    },
+    [method, path, body === undefined ? undefined : JSON.stringify(body)] as const,
+  );
+  expect(reply.status, `${method} ${path}: ${reply.text}`).toBeLessThan(300);
+  return JSON.parse(reply.text) as T;
+}
+
+export interface Class {
+  id: string;
+  version: number;
+}
+
+/** A class at the school, made by whoever is signed in. */
+export async function schoolClass(page: Page, set: BenchSet, name: string, students: string[] = []) {
+  const made = await api<Class>(page, "POST", "classes", { organizationId: set.school.id, name });
+  const added = students.length
+    ? (
+        await api<{ students: { id: string; name: string }[] }>(page, "POST", `classes/${made.id}/students`, {
+          students: students.map((n) => ({ name: n })),
+        })
+      ).students
+    : [];
+  return { ...made, students: added };
+}
+
+export const LONG_CLASS = "Integrated Mathematics One, Period Seven, Room 214 (second semester)";
+export const LONG_NAME = "Maximiliano-Alexander V.";
+export const LONGER_NAME = "Anastasia-Guinevere Oluwaseun-Fitzgerald-Ramanathan";
+
+/**
+ * The screen as it is now: no serious or critical axe finding in any theme, and the layout check at 360, 768 and 1366
+ * wide with text at 100% and 200% (docs/phase3-plan.md, section 6). What is open (a dialog) stays open.
+ */
+export async function checkScreen(page: Page, testInfo: TestInfo, label: string) {
+  const found = await page
+    .locator("html")
+    .evaluate((el) => [
+      (el as HTMLElement).style.getPropertyValue("--mc-text-scale") || "1",
+      (el as HTMLElement).dataset.theme!,
+    ]);
+  // Colors fade on a change of theme; checked half way they aren't any theme's.
+  const motion = await page.locator("html").evaluate((el) => el.getAttribute("data-motion"));
+  await page.locator("html").evaluate((el) => el.setAttribute("data-motion", "reduce"));
+  for (const theme of ["dark", "high-contrast", "light"]) {
+    await page.locator("html").evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
+    await expectAccessible(page, testInfo, `${label}-${theme}`);
+  }
+  await page.locator("html").evaluate((el, motion) => el.setAttribute("data-motion", motion ?? "full"), motion);
+  const before = page.viewportSize()!;
+  for (const width of [360, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const scale of ["1", "2"]) {
+      await page.locator("html").evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
+      expect(await findLayoutProblems(page), `${label} at ${width} wide, text ${scale}00%`).toEqual([]);
+    }
+  }
+  await page.locator("html").evaluate((el, [scale, theme]) => {
+    (el as HTMLElement).style.setProperty("--mc-text-scale", scale!);
+    (el as HTMLElement).dataset.theme = theme;
+  }, found);
+  await page.setViewportSize(before);
+}
+
+/** Chooses one of a row's actions, in the dialog its button opens. */
+export async function choose(page: Page, trigger: Locator, item: string) {
+  await press(page, trigger);
+  await press(page, page.getByRole("dialog").getByRole("button", { name: item, exact: true }));
+}

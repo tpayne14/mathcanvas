@@ -254,7 +254,10 @@ function OpenDialog(props: DialogProps) {
                 carries (headerExtras: a search field) is its own row under them. */}
             <div className="flex items-start gap-4">
               <div className="me-auto flex min-w-0 flex-1 flex-col gap-1">
-                <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) leading-tight font-bold">
+                <h2
+                  id={titleId}
+                  className="m-0 text-(length:--mc-text-lg) leading-tight font-bold [overflow-wrap:anywhere]"
+                >
                   {title}
                 </h2>
                 {description ? (
