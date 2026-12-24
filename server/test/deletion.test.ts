@@ -1,5 +1,6 @@
 // Deleting a student or a class leaves nothing about them in any table (docs/phase3-plan.md, step B3). The whole
 // schema is walked, so a table added by a later step is covered without changing this test.
+import * as Y from "yjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { logOpenWork } from "../src/accessLog";
 import { NOTICE_VERSION } from "../../shared/join";
@@ -55,12 +56,63 @@ async function setUp() {
   await phone.post("/api/student/notice", { version: NOTICE_VERSION });
   const { code } = (await tess.browser.post(`/api/classes/${made.id}/code`)).json as { code: string };
   await phone.post("/api/join/class", { code });
-  return { org, tess, made, sam: sam!, lee: lee! };
+  // Everything assignments keep about a student.
+  await tess.browser.send("PUT", `/api/students/${sam!.id}/profile`, {
+    extraTime: 2,
+    hints: true,
+    calculator: true,
+    fewerQuestions: false,
+    version: 0,
+  });
+  const assignment = (
+    await tess.browser.post("/api/assignments", {
+      organizationId: org,
+      title: "Homework",
+      questions: [{ id: "question-one", type: "number", prompt: "?" }],
+      keys: { "question-one": { answer: "1" } },
+    })
+  ).json as { id: string; boardId: string };
+  const doc = new Y.Doc();
+  doc.getMap("m").set("a", 1);
+  const update = Y.encodeStateAsUpdate(doc);
+  await tess.browser.send("POST", `/api/boards/${assignment.boardId}/updates?id=board-update-1`, update);
+  const given = (await tess.browser.post(`/api/assignments/${assignment.id}/give`, { classId: made.id })).json as {
+    id: string;
+  };
+  const grid = (await tess.browser.get(`/api/given/${given.id}`)).json as {
+    students: { workId: string; studentId: string }[];
+  };
+  const workId = grid.students.find((s) => s.studentId === sam!.id)!.workId;
+  const kid = await sessionFor(school.mf, school.db, { studentId: sam!.id });
+  await kid.post(`/api/work/${workId}/open`);
+  const answer = { id: "answer-000001", questionId: "question-one", answer: { text: "1" }, deviceAt: 1, n: 1 };
+  await kid.post(`/api/work/${workId}/hand-in`, {
+    id: "handin-000001",
+    round: 1,
+    deviceAt: 1,
+    sentAt: 1,
+    answers: [answer],
+  });
+  await kid.send("POST", `/api/work/${workId}/updates?id=work-update-1&deviceAt=1&sentAt=1`, update);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+  await kid.send("POST", `/api/work/${workId}/pictures?id=picture-0000001`, png);
+  await tess.browser.send("PUT", `/api/work/${workId}/marks`, { marks: [{ questionId: null, comment: "Zebedee" }] });
+  await tess.browser.get(`/api/work/${workId}`);
+  return { org, tess, made, sam: sam!, lee: lee!, workId, given: given.id };
+}
+
+const count = async (table: string) => school.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<number>("n");
+
+/** No room or picture of this work is left, and nothing is still owed. */
+async function cleared(id: string) {
+  const bucket = await school.mf.getR2Bucket("PICTURES");
+  expect((await bucket.list({ prefix: `boards/${id}/` })).objects).toEqual([]);
+  expect((await school.db.prepare("SELECT * FROM board_cleanups").all()).results).toEqual([]);
 }
 
 describe("deleting", () => {
   it("leaves nothing about a student", async () => {
-    const { tess, made, sam, lee } = await setUp();
+    const { tess, made, sam, lee, workId } = await setUp();
     expect(await mentions(sam.id, "Zebedee")).toEqual([
       "access_log.target_id",
       "case_links.student_id",
@@ -71,12 +123,18 @@ describe("deleting", () => {
       "sessions.student_id",
       "student_joins.student_id",
       "student_notices.student_id",
+      "student_profiles.student_id",
       "students.display_name",
       "students.id",
+      "work_marks.comment",
+      "works.student_id",
     ]);
     expect((await tess.browser.send("DELETE", `/api/students/${sam.id}`)).status).toBe(200);
     expect(await mentions(sam.id, "Zebedee")).toEqual([]);
     expect(await mentions(lee.id)).not.toEqual([]);
+    for (const table of ["work_answers", "work_handins", "work_marks", "work_pictures"])
+      expect(await count(table), table).toBe(0);
+    await cleared(workId);
     const log = await school.db.prepare("SELECT * FROM access_log WHERE action = 'delete'").all();
     expect(log.results).toMatchObject([
       { actor_id: tess.id, class_id: made.id, target_kind: "student", target_id: null },
@@ -84,12 +142,24 @@ describe("deleting", () => {
   });
 
   it("leaves nothing about a class, nor its students who were in no other", async () => {
-    const { tess, org, made, sam, lee } = await setUp();
+    const { tess, org, made, sam, lee, workId, given } = await setUp();
     const kept = await makeClass(tess.browser, org, "Kept");
     await addStudents(tess.browser, kept.id, { studentId: lee.id });
     expect((await tess.browser.send("DELETE", `/api/classes/${made.id}`)).status).toBe(200);
     expect(await mentions(made.id, "Unmistakable", sam.id, "Zebedee")).toEqual([]);
     expect(await mentions(lee.id)).toEqual(["enrollments.student_id", "students.id"]);
+    for (const table of [
+      "givens",
+      "given_keys",
+      "works",
+      "work_answers",
+      "work_handins",
+      "work_marks",
+      "work_pictures",
+    ])
+      expect(await count(table), table).toBe(0);
+    await cleared(workId);
+    await cleared(given);
     const log = await school.db.prepare("SELECT * FROM access_log").all();
     expect(log.results).toMatchObject([
       { actor_id: tess.id, action: "delete", target_kind: "class", target_id: null, class_id: null },
