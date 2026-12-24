@@ -1,3 +1,4 @@
+import { UNFILLED_QUESTION } from "../../doc/questionSlot";
 import { hasInlineMath } from "../../doc/inlineMath";
 import type { CSSProperties, ReactNode } from "react";
 import { PICTURE_DATA } from "../../doc/validate";
@@ -15,6 +16,7 @@ import {
   type Tiles,
   type XBox,
   type Calculator,
+  type QuestionBox,
 } from "../../doc/types";
 import { noteColor } from "../../doc/palette";
 import { drawGridMath } from "./gridMathDraw";
@@ -667,6 +669,40 @@ function drawFrame(obj: Frame): ReactNode {
   );
 }
 
+/** How big a question box's own words are, and how they break. */
+const QUESTION_WORDS = 18;
+const QUESTION_LINES = UNFILLED_QUESTION.replace("from a ", "from a\n").split("\n");
+
+/**
+ * A question box with nothing to fill it: a dashed card saying what it is. With a source, the HTML layer's card covers
+ * it (board.css hides the words), and a copy as a picture still says only this.
+ */
+function drawQuestion(obj: QuestionBox): ReactNode {
+  const { width, height } = obj.size;
+  return (
+    <>
+      <rect
+        data-part="box"
+        width={width}
+        height={height}
+        rx={8}
+        ry={8}
+        fill="#ffffff"
+        stroke="#5f6675"
+        strokeWidth={2}
+        strokeDasharray="8 6"
+      />
+      <g data-part="question-words" fill="#16181d" fontSize={QUESTION_WORDS} textAnchor="middle">
+        {QUESTION_LINES.map((line, i) => (
+          <text key={line} x={width / 2} y={height / 2 + i * QUESTION_WORDS * 1.4} className="mc-text">
+            {line}
+          </text>
+        ))}
+      </g>
+    </>
+  );
+}
+
 /**
  * Geometry is drawn as on the Excalidraw board (`GeometryView` with `board`), nested in the object's own
  * group, so it stacks with everything else and turns with its box. An empty one keeps its outline.
@@ -762,6 +798,8 @@ function drawing(obj: DocObject, note?: string): ReactNode {
       return drawGridMath(obj);
     case "frame":
       return drawFrame(obj);
+    case "question":
+      return drawQuestion(obj);
     case "geometry":
       return drawGeometry(obj);
     case "equation":

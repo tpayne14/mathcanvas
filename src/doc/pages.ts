@@ -1,3 +1,4 @@
+import { lockedView } from "./teacherLock";
 import type { Command } from "./commands";
 import { newId } from "./factories";
 import { displayName } from "./naming";
@@ -148,11 +149,13 @@ export function backgroundSpeech(backdrop: WorkspaceDocument): string {
 /** What a view reads from the store for the background. */
 interface ShownBackground extends Shown {
   readonly editBackground: boolean;
+  readonly teacherLock?: unknown;
 }
 
 /** The page being looked at as a student reaches it (see `liveView`). */
 export function liveDoc(state: ShownBackground): WorkspaceDocument {
-  return liveView(shownDoc(state), state.editBackground);
+  const view = liveView(shownDoc(state), state.editBackground);
+  return state.teacherLock ? lockedView(view) : view;
 }
 
 /** The background drawn under the page when it is locked; null when it has none or it is unlocked for editing. */

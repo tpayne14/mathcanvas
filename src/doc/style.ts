@@ -32,6 +32,7 @@ export function styleParts(obj: DocObject): StyleParts {
     case "graph":
     case "image":
     case "frame":
+    case "question":
       return NO_STYLE;
     case "table":
     case "gridMath":

@@ -15,7 +15,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q2a. The question box                       | In progress | Being built since 24 December.                                                                    |
 | Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do): Q2a. Done and pushed: the server fix, the `question` object (`src/doc`, `src/canvas`), the slot (`src/doc/questionSlot.ts`), the student's locks (`src/doc/teacherLock.ts`), the source and editing (`src/class/logic/questions/`) and the screens (`src/class/screens/questions/`), with unit tests. Nobody can reach any of it from the app yet. Next: the test bench page (item 8) and its browser tests, then the docs.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 

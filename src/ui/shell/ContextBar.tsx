@@ -565,6 +565,16 @@ export function ContextBar({
       action("Write factored form", <Pencil size={18} />, () => onCommand!("write the factored form")),
     editTable: () =>
       action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    openQuestion: () =>
+      action(
+        "Open question",
+        <Pencil size={18} />,
+        () =>
+          document
+            .querySelector<HTMLElement>(`.mc-question[data-object-id="${CSS.escape(only!.id)}"] [data-question-open]`)
+            ?.click(),
+        { primary: true },
+      ),
     editGridMath: () =>
       action("Write in boxes", <Grid3x3 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
     moveGridTerm: () => action("Move a term", <GripVertical size={18} />, () => canvas.current?.moveTerm(only!.id)),

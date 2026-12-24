@@ -15,10 +15,12 @@
  * references, so the canvas still skips them.
  */
 import * as Y from "yjs";
+import { announce } from "../a11y/announcer";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { applyCommand, graphLinkOf, type Command } from "./commands";
 import { deepEqual } from "./equality";
-import { currentPageId } from "./pages";
+import { currentPageId, stampAuthor } from "./pages";
+import { keepsTeachersWork, teacherLockOf, TEACHERS_SAYS, type TeacherLock } from "./teacherLock";
 import {
   DEFAULT_PAGE_ID,
   type DocObject,
@@ -83,6 +85,11 @@ export interface WorkspaceState {
    * is not in the document. Off: the background is drawn under everything and nothing reaches it.
    */
   readonly editBackground: boolean;
+  /**
+   * An assignment's board as a student has it (teacherLock.ts): what the teacher placed can't be changed. Null:
+   * an ordinary board. View state, not part of the document.
+   */
+  readonly teacherLock: TeacherLock | null;
   /** Undo steps, oldest first, in step with the UndoManager's undo stack. */
   readonly past: readonly HistoryEntry[];
   /** Redo steps, the next one to redo last, in step with its redo stack. */
@@ -108,6 +115,11 @@ export interface WorkspaceState {
   setPage(id: ObjectId): boolean;
   /** Unlocks (true) or locks (false) the background for editing. Nothing is selected afterwards. */
   setEditBackground(on: boolean): void;
+  /**
+   * Turns the student's locks on or off. The history is cleared, so undo can't reach what came before them, and the
+   * background is locked again.
+   */
+  setTeacherLock(on: boolean): void;
   /** Replaces the document without recording history (startup restore). */
   load(doc: WorkspaceDocument): void;
   /**
@@ -504,6 +516,7 @@ export function createWorkspaceStore(
       selection: [],
       page: DEFAULT_PAGE_ID,
       editBackground: false,
+      teacherLock: null,
       past: [],
       future: [],
       lastEvent: null,
@@ -512,8 +525,14 @@ export function createWorkspaceStore(
 
       execute(command, label, options) {
         const state = get();
+        // A student's additions are the student's, whatever the app's mode.
+        if (state.teacherLock) command = stampAuthor(command, true);
         const result = applyCommand(state.doc, command);
         if (!result.changed) return false;
+        if (state.teacherLock && !keepsTeachersWork(state.doc, result.doc, state.teacherLock)) {
+          announce(TEACHERS_SAYS);
+          return false;
+        }
         const now = Date.now();
         const last = state.past[state.past.length - 1];
         const merge =
@@ -617,7 +636,19 @@ export function createWorkspaceStore(
 
       setEditBackground(on) {
         if (get().editBackground === on) return;
+        if (on && get().teacherLock) return announce(TEACHERS_SAYS);
         set({ editBackground: on, selection: [] });
+      },
+
+      setTeacherLock(on) {
+        if (on === Boolean(get().teacherLock)) return;
+        undoManager.clear();
+        set({
+          teacherLock: on ? teacherLockOf(get().doc) : null,
+          editBackground: false,
+          selection: [],
+          ...history(),
+        });
       },
 
       load(doc) {

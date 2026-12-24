@@ -1,3 +1,4 @@
+import { questionSlot } from "../../doc/questionSlot";
 import type { DocObject } from "../../doc/types";
 import type { ButtonSize, SettingsValues } from "../../settings/settings";
 
@@ -22,6 +23,7 @@ export type BarAction =
   | "boxHint"
   | "factoredForm"
   | "editTable"
+  | "openQuestion"
   | "editGridMath"
   | "moveGridTerm"
   | "putInBoxes"
@@ -139,6 +141,8 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("boxHint", only?.type === "xbox" && can.command);
   add("factoredForm", only?.type === "xbox" && can.command);
   add("editTable", only?.type === "table");
+  // What fills a question box opens from its own button: here too, for switch scanning and dwell.
+  add("openQuestion", only?.type === "question" && Boolean(questionSlot()));
   add("editGridMath", only?.type === "gridMath" && !only.locked);
   add(
     "moveGridTerm",

@@ -41,6 +41,8 @@ export function typeName(
       return "Picture";
     case "frame":
       return "Frame";
+    case "question":
+      return "Question";
     case "table":
       return "Table";
     case "tiles":

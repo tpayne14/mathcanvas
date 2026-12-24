@@ -1,4 +1,5 @@
 import { newId } from "./factories";
+import { questionSlot } from "./questionSlot";
 import { isLineKind, objectOf, type DocObject, type ObjectId, type WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
 
@@ -59,6 +60,20 @@ export function readClipboard(text: string): DocObject[] {
 }
 
 /**
+ * A question box's copy gets content of its own, from whoever fills the boxes. With nobody to ask (the free app) the
+ * box is copied as it is; a source that says no (a student's copy, a question it doesn't have) leaves the box out.
+ */
+function withOwnQuestions(objects: readonly DocObject[]): DocObject[] {
+  const slot = questionSlot();
+  if (!slot) return [...objects];
+  return objects.flatMap<DocObject>((o) => {
+    if (o.type !== "question") return [o];
+    const questionId = slot.copy(o.questionId);
+    return questionId === null ? [] : [{ ...o, questionId, label: "" }];
+  });
+}
+
+/**
  * Copies of `objects` to paste: each with a new id, moved by `offset`, still in the frames and joined to the
  * objects pasted with it (a frame or join to something not pasted is dropped).
  */
@@ -67,8 +82,9 @@ export function pasteCopies(
   offset: number = PASTE_OFFSET,
   makeId: () => ObjectId = newId,
 ): DocObject[] {
-  const ids = new Map(objects.map((o) => [o.id, makeId()]));
-  return objects.map((o) => {
+  const kept = withOwnQuestions(objects);
+  const ids = new Map(kept.map((o) => [o.id, makeId()]));
+  return kept.map((o) => {
     const copy: Record<string, unknown> = {
       ...o,
       id: ids.get(o.id)!,

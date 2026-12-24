@@ -225,6 +225,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   setBackground(ids: readonly ObjectId[], on: boolean): boolean;
   /** Unlocks (true) or locks (false) the background for editing: view state, not a document change. */
   editBackground(on: boolean): void;
+  /** The student's state of an assignment's board: what the teacher placed can't be changed (teacherLock.ts). */
+  lockTeachersWork(on: boolean): void;
   /**
    * Adds a template (templates.ts) to the locked background of the page being looked at, with its top-left corner
    * at `at`, or, with `newPage`, to a new page after this one that is then gone to. One undo step. Null if the
@@ -526,6 +528,10 @@ export function createActions(
     rename(id, label) {
       const obj = get(id);
       if (!obj) return false;
+      if (obj.type === "question") {
+        announce("A question's name is its number, and can't be changed.");
+        return false;
+      }
       const clean = label.trim();
       const said = clean ? `Renamed to ${clean}` : `Removed the name of ${displayName(obj)}`;
       return execute({ type: "update", id, patch: { label: clean } }, said);
@@ -588,8 +594,8 @@ export function createActions(
 
     rotate(id, degrees) {
       const obj = get(id);
-      // Frames can't be turned, on the canvas or here.
-      if (!obj || obj.type === "frame") return false;
+      // Frames and question boxes can't be turned, on the canvas or here.
+      if (!obj || obj.type === "frame" || obj.type === "question") return false;
       const rotation = ((degrees % 360) + 360) % 360;
       return execute(
         { type: "update", id, patch: { rotation } },
@@ -599,7 +605,7 @@ export function createActions(
 
     setStyle(id, style) {
       const obj = get(id);
-      if (!obj || obj.type === "frame") return false;
+      if (!obj || obj.type === "frame" || obj.type === "question") return false;
       return execute(
         { type: "update", id, patch: { style: { ...obj.style, ...style } } },
         `Restyled ${displayName(obj)}`,
@@ -765,10 +771,13 @@ export function createActions(
     clear() {
       const current = doc();
       if (current.order.length === 0) return false;
-      // The locked background stays, with the pages it is on, unless a teacher has unlocked it.
-      const kept = store.getState().editBackground
-        ? []
-        : current.order.filter((id) => current.objects[id]?.onBackground);
+      // The locked background stays, with the pages it is on, unless a teacher has unlocked it. So does everything
+      // the teacher placed on a board a student has.
+      const { editBackground, teacherLock } = store.getState();
+      const kept = current.order.filter((id) => {
+        const obj = current.objects[id]!;
+        return (!editBackground && obj.onBackground) || (teacherLock && !obj.byStudent);
+      });
       if (kept.length) {
         if (kept.length === current.order.length) return false;
         const objects = Object.fromEntries(kept.map((id) => [id, current.objects[id]!]));
@@ -862,6 +871,10 @@ export function createActions(
       if (!ok) return null;
       store.getState().setPage(made[0]!.page.id);
       return made.map(({ picture }) => picture);
+    },
+
+    lockTeachersWork(on) {
+      store.getState().setTeacherLock(on);
     },
 
     editBackground(on) {
