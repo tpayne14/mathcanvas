@@ -6,22 +6,22 @@
 
 Keep this section true: it is changed in the same push as the work it describes.
 
-| Step                                        | State       | Notes                                                                                                                                                          |
-| ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.                                                                   |
-| F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.                                                               |
-| Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md).                                                              |
-| F2. Joining                                 | Done        | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed.                                                 |
-| Q2a. The question box                       | Done        | On the device only; no screen of the app reaches it yet (Q2b). Try it with `npm run dev:class`, then `/e2e-class/page/questions.html?view=board&state=answer`. |
-| P1. On the preview, and a card correction   | In progress | Own-device cards ask "Is this your own device?"; a CI job that deploys the API for the preview.                                                                |
-| F3. Boards online                           | In progress | Being built since 24 December.                                                                                                                                 |
-| Everything after them                       | Not started | Section 4, in order: Q2b.                                                                                                                                      |
+| Step                                        | State                      | Notes                                                                                                                                                          |
+| ------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server: sign-in, classes, joining, boards   | Done                       | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.                                                                   |
+| F1. Full-stack test bench, sign-in, classes | Done                       | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.                                                               |
+| Q1. Questions, checking and their server    | Done                       | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md).                                                              |
+| F2. Joining                                 | Done                       | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed.                                                 |
+| Q2a. The question box                       | Done                       | On the device only; no screen of the app reaches it yet (Q2b). Try it with `npm run dev:class`, then `/e2e-class/page/questions.html?view=board&state=answer`. |
+| P1. On the preview, and a card correction   | Built; waits for the owner | Nothing is deployed until the owner does the steps in [`hosting.md`](../hosting.md), "Classes on the preview".                                                 |
+| F3. Boards online                           | In progress                | Being built since 24 December.                                                                                                                                 |
+| Everything after them                       | Not started                | Section 4, in order: Q2b.                                                                                                                                      |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
 - **F3:** built and pushed: the queue of changes (`src/class/logic/sync/`) with unit tests and the property test (stand-in server and real Worker), `?as=` on the server, `/class/boards` and `/class/board/:id` (`src/class/logic/boards/`, `screens/boards/`, the `keeper` prop of `App`), the device's old board (read only), and a warning on signing out. **Next:** tests in two browsers (`e2e-class/boards.spec.ts`: offline and back, closing mid-send, signing out with something waiting, full, deleted elsewhere, layout and axe), the local board never uploading by itself, the autosave of the free app left as it is, breaking each protection once, pictures (proposal), docs.
 
-**Waiting on the owner:** nothing that holds up work. See the [board](board.md).
+**Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
 
 ## 2. What the owner decided on 24 December 2026
 
@@ -156,7 +156,9 @@ The warnings of 1 and 24 August, deletion on 31 August, downloads, the access lo
 
 ### P1. On the preview (B9)
 
-`docs/hosting.md`: the owner's Google and Cloudflare setup, step by step, for someone who has never done it. Then the Worker deployed by CI, and a run through everything there with made-up students. **Do this as soon as F2 is done,** so the owner can start trying it, and again after each later step.
+**Built (24 December 2026); nothing has run against Google or Cloudflare.** CI's `api-preview` job ([`scripts/deploy-api.mjs`](../../scripts/deploy-api.mjs)) makes the storage, deploys the Worker and binds it to the Pages preview, only with the repository variable `CLASSES_PREVIEW` set to `on`. The owner's steps are in [`hosting.md`](../hosting.md).
+
+**Once the owner has switched it on:** read the run's `api-preview` job and the "Check the preview's server" step, fix what they find, then try everything there with made-up students, and again after each later step. Unproven until then: the token's four permissions are enough for wrangler; the free plan accepts the rate-limit bindings; visitors' addresses arrive through the binding (the check tests it); the CPU limit in real use.
 
 ### S1. Papers and safety (G1 to G3)
 

@@ -9,3 +9,4 @@ SPEC.md
 docs/geometry-spec.md
 public/sre-mathmaps
 .wrangler/
+server/.preview-deploy.json
