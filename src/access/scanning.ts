@@ -76,7 +76,15 @@ export function visible(el: Element): boolean {
 }
 
 const nameOf = (el: Element) =>
-  (el.getAttribute("aria-label") || el.textContent || el.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+  (
+    el.getAttribute("aria-label") ||
+    // A box to type in is named by its label.
+    (el.matches("[data-text-entry]") ? (el as HTMLInputElement).labels?.[0]?.textContent : el.textContent) ||
+    el.getAttribute("title") ||
+    ""
+  )
+    .replace(/\s+/g, " ")
+    .trim();
 
 function boxOf(el: Element): Box | null {
   const r = el.getBoundingClientRect();
