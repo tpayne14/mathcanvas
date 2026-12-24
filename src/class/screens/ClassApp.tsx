@@ -16,6 +16,7 @@ import { Failed, SignIn, Unavailable } from "./Entry";
 import { StudentPages } from "./student/StudentPages";
 import { useAccess } from "./access";
 import { namesFor } from "../logic/boards/device";
+import { sendAll } from "../logic/boards/library";
 import { waitingBoards } from "../logic/boards/outbox";
 import { BoardScreen } from "./boards/BoardScreen";
 import { MyBoards } from "./boards/MyBoards";
@@ -54,6 +55,7 @@ function Pages() {
     clearSearch();
     void loadSession();
   }, [joining]);
+  useSendWaiting(session.status === "signed-in" && !joining ? session.me.user.id : null);
   return (
     <div
       data-class-area
@@ -69,6 +71,17 @@ function Pages() {
       <LiveRegions />
     </div>
   );
+}
+
+/** Changes waiting on any of this teacher's boards are sent from whichever screen of the class area they're on. */
+function useSendWaiting(userId: string | null) {
+  useEffect(() => {
+    if (!userId) return;
+    const send = () => void sendAll(userId).catch(console.warn);
+    send();
+    window.addEventListener("online", send);
+    return () => window.removeEventListener("online", send);
+  }, [userId]);
 }
 
 function Content({

@@ -88,9 +88,19 @@ export async function loadLibrary(userId: string): Promise<Library> {
   }
 }
 
-/** Sends what waits for any of this teacher's boards. */
-export const sendAll = (userId: string) =>
-  sendWaiting(namesFor(userId), (board) => boardTransport(userId, board), browserParts());
+const sending = new Map<string, Promise<void>>();
+
+/** Sends what waits for any of this teacher's boards. Asked for again while it runs, it is the same run. */
+export function sendAll(userId: string): Promise<void> {
+  let run = sending.get(userId);
+  if (!run) {
+    run = sendWaiting(namesFor(userId), (board) => boardTransport(userId, board), browserParts()).finally(() =>
+      sending.delete(userId),
+    );
+    sending.set(userId, run);
+  }
+  return run;
+}
 
 async function remember(userId: string, board: BoardBody) {
   const { queue, cache } = await open(userId);

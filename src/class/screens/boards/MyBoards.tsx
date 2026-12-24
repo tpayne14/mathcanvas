@@ -256,8 +256,10 @@ export function MyBoards({ me }: { me: MeBody }) {
         />
       ) : null}
       {open?.what === "menu" && current ? (
-        <Dialog open title={current.name} onClose={close}>
+        <Dialog open title="Board options" onClose={close}>
           <div className="flex flex-col items-start gap-(--mc-size-gap)">
+            {/* A name can be long: it is in the part that scrolls, not in the title. */}
+            <p className={`m-0 font-bold ${WRAP}`}>{current.name}</p>
             <Button onClick={() => setOpen({ what: "rename", board: current })}>Rename</Button>
             <Button
               aria-disabled={action.busy}
@@ -279,7 +281,7 @@ export function MyBoards({ me }: { me: MeBody }) {
       ) : null}
       {open?.what === "rename" && current ? (
         <Naming
-          heading={`Rename ${current.name}`}
+          heading="Rename board"
           confirm="Rename"
           start={current.name}
           // The newest version of it, so that trying again after "someone else changed this first" can work.
@@ -296,29 +298,31 @@ export function MyBoards({ me }: { me: MeBody }) {
       ) : null}
       {open?.what === "delete" && current ? (
         <Confirm
-          heading={`Delete ${current.name}?`}
+          heading="Delete this board?"
           confirm="Delete board"
           onConfirm={() => act(() => deleteBoard(userId, current.id), `Deleted ${current.name}`)}
           onClose={close}
           busy={action.busy}
           failure={action.failure}
         >
-          <p>
-            It is deleted online and from this device, and can't be brought back.
+          <p className={WRAP}>
+            <b>{current.name}</b> is deleted online and from this device, and can't be brought back.
             {current.waiting ? " It has changes on this device that were never sent: they go too." : ""}
           </p>
         </Confirm>
       ) : null}
       {open?.what === "remove" && current ? (
         <Confirm
-          heading={`Remove ${current.name} from this device?`}
+          heading="Remove from this device?"
           confirm="Remove it"
           onConfirm={() => act(() => removeFromDevice(userId, current.id), `Removed ${current.name}`)}
           onClose={close}
           busy={action.busy}
           failure={action.failure}
         >
-          <p>It isn't online any more, so this is the last of it. Save a copy first if you want it.</p>
+          <p className={WRAP}>
+            <b>{current.name}</b> isn't online any more, so this is the last of it. Save a copy first if you want it.
+          </p>
         </Confirm>
       ) : null}
     </Screen>
