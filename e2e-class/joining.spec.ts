@@ -69,8 +69,8 @@ test("make, show, print and cancel one student's cards and code", async ({ page,
   await expect(dialog.getByRole("status")).toContainText("That card no longer works.");
   await press(page, button(page, "Cancel the personal code"));
   await expect(dialog.getByRole("status")).toContainText("That code no longer works.");
-  await student.goto(`/join#${secrets[0]}`);
-  await press(student, button(student, "Sign in with this card"));
+  await student.goto(`/join#o.${secrets[0]}`);
+  await press(student, button(student, "Yes, it's my own"));
   await expect(student.getByRole("alert")).toContainText("That card doesn't work.");
   await context.close();
 });

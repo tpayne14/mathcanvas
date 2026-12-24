@@ -2,7 +2,7 @@
  * The camera, for reading a card. Asked for only when the student says so; its picture stays in this page's memory,
  * is never kept or sent, and every track is stopped as soon as it isn't needed.
  */
-import { secretFromScan } from "./cardLink";
+import { cardFromScan, type Card } from "./cardLink";
 import { qrReader, type ReadFrame } from "./qr";
 
 export type CameraProblem = "refused" | "missing" | "busy" | "failed";
@@ -28,7 +28,7 @@ export interface Scan {
 
 export interface ScanEvents {
   /** A card of this site was read. The camera is already stopped. */
-  found(secret: string): void;
+  found(card: Card): void;
   /** A code that isn't one of our cards was seen. */
   notOurs(): void;
   /** The camera was stopped because the page was put away. */
@@ -110,10 +110,10 @@ export async function startScan(video: HTMLVideoElement, events: ScanEvents, sto
       context.drawImage(video, 0, 0);
       const said = read(context.getImageData(0, 0, width, height));
       if (said !== null) {
-        const secret = secretFromScan(said);
-        if (secret) {
+        const card = cardFromScan(said);
+        if (card) {
           stop();
-          events.found(secret);
+          events.found(card);
           return;
         }
         if (!toldNotOurs) events.notOurs();

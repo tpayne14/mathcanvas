@@ -130,7 +130,7 @@ test("a second student signing in over the first clears the first", async ({ pag
   await signInAndDarken(student, codes[0]!);
   await leave(student, first.id, FIRST);
   const secret = await newCard(page, made.id, second.id, "shared");
-  await student.goto(`/join#${secret}`);
+  await student.goto(`/join#s.${secret}`);
   await expect(heading(student, "Use this card?")).toBeFocused();
   await expect(student.getByText(`${FIRST} is signed in here.`)).toBeVisible();
   await press(student, button(student, "Sign in with this card"));

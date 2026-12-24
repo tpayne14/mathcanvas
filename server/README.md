@@ -71,7 +71,7 @@ Changing requests send JSON and the site's `Origin`. A request that names a pers
 
 ## Joining, and what guessing it takes
 
-Students have no password. A **card** carries 32 random bytes after the `#` of its address, so it reaches no log, and can't be guessed. A **personal code** is 8 of 31 symbols (no 0, O, 1, I or L): 852,891,037,441 codes. A **class code** is 6 of them: 887,503,681.
+Students have no password. A **card** carries 32 random bytes after the `#` of its address, so it reaches no log, and can't be guessed. A mark before them (`o.` own, `s.` shared) lets the page ask "Is this your own device?" before using an own-device card. The server goes by its own record: a sign-in is a shared one (8 hours) if the card is a shared card, or unless the device is said to be the student's own. A **personal code** is 8 of 31 symbols (no 0, O, 1, I or L): 852,891,037,441 codes. A **class code** is 6 of them: 887,503,681.
 
 One address may try 120 cards or codes a minute (a school shares one, and a class joins at once). The limit is Cloudflare's: approximate, and counted in each of its locations separately.
 

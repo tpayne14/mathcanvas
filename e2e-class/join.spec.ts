@@ -91,28 +91,76 @@ test("a card opened with the camera app: read, taken out of the address, and use
   const { student, context } = await studentBrowser(browser, page, people);
   const addresses: string[] = [];
   student.on("request", (request) => addresses.push(request.url()));
-  await student.goto(`/join#${secret}`);
+  await student.goto(`/join#o.${secret}`);
   await expect(heading(student, "Join your class")).toBeFocused();
   await expect(student).toHaveURL(/\/join$/);
   // The secret reached no address the server or its logs see.
   expect(addresses.filter((url) => url.includes(secret))).toEqual([]);
+  // Asked first, with both answers alike.
+  const card = student.getByRole("region", { name: "Your card" });
+  await expect(card.getByText("Is this your own device?")).toBeVisible();
+  const looks = await Promise.all(
+    ["Yes, it's my own", "No, it's shared"].map((name) =>
+      button(student, name).evaluate((el) => [el.className, el.tagName]),
+    ),
+  );
+  expect(looks[0]).toEqual(looks[1]);
   await checkScreen(student, testInfo, "card-opened");
-  await press(student, button(student, "Sign in with this card"));
+  await press(student, button(student, "Yes, it's my own"));
   await confirmNotice(student);
   await expect(heading(student, `Hello, ${LONGER_NAME}`)).toBeFocused();
+  expect(await api(student, "GET", "student/me")).toMatchObject({ sharedDevice: false });
   const kept = await student.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]));
   expect(kept).not.toContain(secret);
   await context.close();
 
   // Used up: a second device gets nowhere with it.
   const second = await studentBrowser(browser, page, people);
-  await second.student.goto(`/join#${secret}`);
-  await press(second.student, button(second.student, "Sign in with this card"));
+  await second.student.goto(`/join#o.${secret}`);
+  await press(second.student, button(second.student, "No, it's shared"));
   await expect(second.student.getByRole("alert")).toContainText("That card doesn't work.");
   await checkScreen(second.student, testInfo, "used-card");
   await second.student.goto("/join#nonsense");
   await expect(second.student.getByRole("note")).toContainText("That card link isn't right.");
   await second.context.close();
+});
+
+test("an own-device card on a shared computer signs in for 8 hours and is wiped", async ({ page, people, browser }) => {
+  const { made, sam } = await setUp(page, people);
+  const { student, context } = await studentBrowser(browser, page, people);
+  await student.goto(`/join#o.${await newCard(page, made.id, sam.id, "own")}`);
+  await press(student, button(student, "No, it's shared"));
+  await confirmNotice(student);
+  expect(await api(student, "GET", "student/me")).toMatchObject({ sharedDevice: true });
+  const cookie = (await context.cookies()).find((c) => c.name === "__Host-mathcanvas-session");
+  // Forgotten when the browser closes.
+  expect(cookie?.expires).toBe(-1);
+  const record = await student.evaluate(() => JSON.parse(localStorage.getItem("mathcanvas-student-on-device")!));
+  expect(record).toMatchObject({ shared: true });
+  expect(record.until).toBeLessThan(Date.now() + 8 * 60 * 60 * 1000 + 60_000);
+  await press(student, button(student, "Sign out"));
+  await expect(heading(student, "Join your class")).toBeFocused();
+  expect(await student.evaluate(() => localStorage.getItem("mathcanvas-student-on-device"))).toBeNull();
+  await context.close();
+});
+
+test("a mark that lies about a card changes nothing the server decides", async ({ page, people, browser }) => {
+  const { made, sam } = await setUp(page, people);
+  const { student, context } = await studentBrowser(browser, page, people);
+  // A shared card marked as one's own: asked, answered "my own", and still a shared sign-in.
+  await student.goto(`/join#o.${await newCard(page, made.id, sam.id, "shared")}`);
+  await press(student, button(student, "Yes, it's my own"));
+  await confirmNotice(student);
+  expect(await api(student, "GET", "student/me")).toMatchObject({ sharedDevice: true });
+  await press(student, button(student, "Sign out"));
+  await expect(heading(student, "Join your class")).toBeFocused();
+  // An own card marked as shared: not asked, and taken as shared.
+  await student.goto(`/join#s.${await newCard(page, made.id, sam.id, "own")}`);
+  await expect(button(student, "Yes, it's my own")).toHaveCount(0);
+  await press(student, button(student, "Sign in with this card"));
+  await expect(heading(student, /^Hello, /)).toBeVisible();
+  expect(await api(student, "GET", "student/me")).toMatchObject({ sharedDevice: true });
+  await context.close();
 });
 
 test("cancelled cards and codes, and replaced ones, don't work", async ({ page, people, browser }) => {
@@ -122,13 +170,13 @@ test("cancelled cards and codes, and replaced ones, don't work", async ({ page, 
   const code = await newCode(page, made.id, sam.id);
   await api(page, "DELETE", `classes/${made.id}/students/${sam.id}/code`);
   const { student, context } = await studentBrowser(browser, page, people);
-  await student.goto(`/join#${oldCard}`);
+  await student.goto(`/join#s.${oldCard}`);
   await press(student, button(student, "Sign in with this card"));
   await expect(student.getByRole("alert").filter({ hasText: "That card doesn't work." })).toBeVisible();
   await joinByCode(student, code);
   await expect(student.getByRole("alert")).toContainText("That code didn't work.");
   await api(page, "DELETE", `classes/${made.id}/students/${sam.id}/card/shared`);
-  await student.goto(`/join#${newer}`);
+  await student.goto(`/join#s.${newer}`);
   await press(student, button(student, "Sign in with this card"));
   await expect(student.getByRole("alert").filter({ hasText: "That card doesn't work." })).toBeVisible();
   await context.close();

@@ -3,6 +3,7 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { browserWithCamera, writeVideo } from "./camera";
 import {
+  api,
   button,
   checkScreen,
   confirmNotice,
@@ -39,10 +40,16 @@ const camera = (page: Page) =>
     return { asked: w.__asked.count, tracks: w.__streams.flatMap((s) => s.getTracks().map((t) => t.readyState)) };
   });
 
-async function student(page: Page, people: BenchSet, testInfo: TestInfo, shows: (secret: string) => string | null) {
+async function student(
+  page: Page,
+  people: BenchSet,
+  testInfo: TestInfo,
+  shows: (secret: string) => string | null,
+  kind: "own" | "shared" = "shared",
+) {
   await signedIn(page, people, "staff");
   const made = await schoolClass(page, people, "Algebra 1", [LONGER_NAME]);
-  const secret = await newCard(page, made.id, made.students[0]!.id, "shared");
+  const secret = await newCard(page, made.id, made.students[0]!.id, kind);
   const file = testInfo.outputPath("camera.y4m");
   await writeVideo(file, shows(secret));
   const origin = new URL(page.url()).origin;
@@ -58,7 +65,7 @@ async function student(page: Page, people: BenchSet, testInfo: TestInfo, shows: 
 
 test("a card is read by the camera, which is then off", async ({ page, people }, testInfo) => {
   const origin = new URL((await page.goto("/class"), page.url())).origin;
-  const phone = await student(page, people, testInfo, (secret) => `${origin}/join#${secret}`);
+  const phone = await student(page, people, testInfo, (secret) => `${origin}/join#s.${secret}`);
   // Not asked for until the student says so.
   await phone.page.waitForLoadState("networkidle");
   expect(await camera(phone.page)).toEqual({ asked: 0, tracks: [] });
@@ -80,7 +87,7 @@ test("another code is not followed, and cancel, leaving and hiding stop the came
   people,
 }, testInfo) => {
   // A code that points elsewhere, shaped like a card.
-  const phone = await student(page, people, testInfo, (secret) => `https://example.test/join#${secret}`);
+  const phone = await student(page, people, testInfo, (secret) => `https://example.test/join#s.${secret}`);
   const scan = () => press(phone.page, button(phone.page, "Scan my card"));
   const video = phone.page.getByLabel("What the camera sees");
   await scan();
@@ -120,12 +127,32 @@ test("signing in another way while the camera is on stops it", async ({ page, pe
   await press(phone.page, button(phone.page, "Scan my card"));
   await expect.poll(async () => (await camera(phone.page)).tracks).toEqual(["live"]);
   // The card's link opened in the same tab, and used.
-  await phone.page.evaluate((hash) => (window.location.hash = hash), secret);
+  await phone.page.evaluate((hash) => (window.location.hash = hash), `s.${secret}`);
   await press(phone.page, button(phone.page, "Sign in with this card"));
   await expect(heading(phone.page, "Before you start")).toBeFocused();
   expect((await camera(phone.page)).tracks).toEqual(["ended"]);
   await phone.close();
 });
+
+for (const [answer, shared] of [
+  ["Yes, it's my own", false],
+  ["No, it's shared", true],
+] as const) {
+  test(`a scanned own-device card asks first: ${answer}`, async ({ page, people }, testInfo) => {
+    const origin = new URL((await page.goto("/class"), page.url())).origin;
+    const phone = await student(page, people, testInfo, (secret) => `${origin}/join#o.${secret}`, "own");
+    await press(phone.page, button(phone.page, "Scan my card"));
+    await expect(phone.page.getByText("Is this your own device?")).toBeFocused();
+    // Nothing is sent until the answer, and the camera is already off.
+    expect(await camera(phone.page)).toEqual({ asked: 1, tracks: ["ended"] });
+    expect((await phone.page.request.get("/api/student/me")).status()).toBe(401);
+    await checkScreen(phone.page, testInfo, "whose-device");
+    await press(phone.page, button(phone.page, answer));
+    await confirmNotice(phone.page);
+    expect(await api(phone.page, "GET", "student/me")).toMatchObject({ sharedDevice: shared });
+    await phone.close();
+  });
+}
 
 const PROBLEMS = [
   { error: "NotAllowedError", says: "The camera isn't allowed." },

@@ -96,12 +96,37 @@ describe("QR cards", () => {
       createHash("sha256").update(secret).digest("hex"),
     );
     const phone = device();
-    const reply = await phone.post("/api/join/card", { secret });
+    const reply = await phone.post("/api/join/card", { secret, shared: false });
     expect(reply.status).toBe(200);
     expect(reply.headers.get("Set-Cookie")).toMatch(/SameSite=Strict; Max-Age=\d+$/);
     expect(await studentName(phone)).toBe("Zebedee Q.");
     expect(await value("SELECT expires_at AS n FROM sessions WHERE kind = 'student'")).toBe(endOfDay("2090-06-10"));
     expect(code(await device().post("/api/join/card", { secret }))).toEqual(NOT_FOUND);
+  });
+
+  it("gives a shared device 8 hours for an own card, unless it is said to be one's own", async () => {
+    await run("UPDATE classes SET ends_on = '2090-06-10'");
+    const lasts = () =>
+      value("SELECT expires_at - created_at AS n FROM sessions WHERE kind = 'student' ORDER BY created_at DESC");
+    for (const body of [{}, { shared: true }]) {
+      const phone = device();
+      const reply = await phone.post("/api/join/card", { secret: await card("own"), ...body });
+      expect(reply.headers.get("Set-Cookie")).toMatch(/SameSite=Strict$/);
+      expect((await me(phone)).json).toMatchObject({ sharedDevice: true });
+      expect(await lasts()).toBe(8 * HOUR);
+      await run("DELETE FROM sessions WHERE kind = 'student'");
+    }
+  });
+
+  it("never lengthens a shared card's sign-in, whatever the device says it is", async () => {
+    await run("UPDATE classes SET ends_on = '2090-06-10'");
+    const phone = device();
+    const reply = await phone.post("/api/join/card", { secret: await card("shared"), shared: false });
+    expect(reply.headers.get("Set-Cookie")).toMatch(/SameSite=Strict$/);
+    expect((await me(phone)).json).toMatchObject({ sharedDevice: true });
+    expect(await value("SELECT expires_at - created_at AS n FROM sessions WHERE kind = 'student'")).toBe(8 * HOUR);
+    // Nor for a marker put before the secret: that isn't part of it.
+    expect(code(await device().post("/api/join/card", { secret: `o.${await card("shared")}` }))).toEqual(NOT_FOUND);
   });
 
   it("lets only one of two arriving together use an own card", async () => {
@@ -359,7 +384,7 @@ describe("who may, and for how long", () => {
     await run("UPDATE classes SET ends_on = '2090-05-01' WHERE id = ?1", second.id);
     await run("UPDATE classes SET delete_on = '2090-08-31'");
     const phone = device();
-    await phone.post("/api/join/card", { secret: await card("own") });
+    await phone.post("/api/join/card", { secret: await card("own"), shared: false });
     expect(await value("SELECT expires_at AS n FROM sessions WHERE kind = 'student'")).toBe(endOfDay("2090-05-01"));
     await confirm(phone);
     await run("UPDATE classes SET status = 'ended' WHERE id = ?1", second.id);

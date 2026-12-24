@@ -11,6 +11,8 @@ export const PERSONAL_CODE_LENGTH = 8;
 export const CLASS_CODE_LENGTH = 6;
 
 export type CardKind = "own" | "shared";
+/** How a card's link marks its kind, before the secret. Not secret, and the server goes by its own record. */
+export const CARD_MARKS: Record<CardKind, string> = { own: "o.", shared: "s." };
 export type JoinWay = "card" | "shared-card" | "code" | "class-code";
 
 /** As typed: any case, with or without spaces. Null if it couldn't be a code of that length. */
@@ -30,9 +32,13 @@ function flag(value: unknown, otherwise: boolean): boolean {
   return value;
 }
 
-/** A card's secret, from the part of its address after the `#`. */
-export function parseCardSecret(value: unknown): { secret: string } {
-  return { secret: shortText(record(value).secret, "secret") };
+/**
+ * A card's secret, from the part of its address after the `#`, and whether the device is shared. Unsaid, it is. The
+ * answer counts for a card for one's own device only: a shared card's sign-in is always a shared one.
+ */
+export function parseCardSecret(value: unknown): { secret: string; shared: boolean } {
+  const body = record(value);
+  return { secret: shortText(body.secret, "secret"), shared: flag(body.shared, true) };
 }
 
 /** Unsaid, a device is taken to be shared. */

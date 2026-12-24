@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../ui/base";
 import { announce } from "../../../a11y/announcer";
 import { arrivedWithCamera, CameraError, startScan, type CameraProblem } from "../../logic/camera";
+import type { Card } from "../../logic/cardLink";
 import { CAMERA_PROBLEMS } from "./words";
 
-export function Scanner({ onFound, onClose }: { onFound(secret: string): void; onClose(): void }) {
+export function Scanner({ onFound, onClose }: { onFound(card: Card): void; onClose(): void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [problem, setProblem] = useState<CameraProblem | null>(null);
   const [said, setSaid] = useState("Hold your card up to the camera.");
@@ -26,7 +27,7 @@ export function Scanner({ onFound, onClose }: { onFound(secret: string): void; o
     startScan(
       video.current!,
       {
-        found: (secret) => found.current(secret),
+        found: (card) => found.current(card),
         notOurs: () => setSaid("That isn't a MathCanvas card. Hold up the card your teacher gave you."),
         hidden: () => setPaused(true),
       },
