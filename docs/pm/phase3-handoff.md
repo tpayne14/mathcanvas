@@ -19,7 +19,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
-- **F3:** built and pushed: the queue of changes (`src/class/logic/sync/`, with unit tests and the property test on a stand-in server) and `?as=` on the server, which refuses a request under another person's sign-in. Nothing in the app uses them yet. **Next:** the property test against the real Worker (`server/test/sync.test.ts`), then opening a board at `/class/board/:id`, My boards, the device's old board, and tests in two browsers.
+- **F3:** built and pushed: the queue of changes (`src/class/logic/sync/`) with unit tests and the property test (stand-in server and real Worker), `?as=` on the server, `/class/boards` and `/class/board/:id` (`src/class/logic/boards/`, `screens/boards/`, the `keeper` prop of `App`), the device's old board (read only), and a warning on signing out. **Next:** tests in two browsers (`e2e-class/boards.spec.ts`: offline and back, closing mid-send, signing out with something waiting, full, deleted elsewhere, layout and axe), the local board never uploading by itself, the autosave of the free app left as it is, breaking each protection once, pictures (proposal), docs.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 

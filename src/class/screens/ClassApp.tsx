@@ -15,11 +15,32 @@ import { Display } from "./Display";
 import { Failed, SignIn, Unavailable } from "./Entry";
 import { StudentPages } from "./student/StudentPages";
 import { useAccess } from "./access";
+import { namesFor } from "../logic/boards/device";
+import { waitingBoards } from "../logic/boards/outbox";
+import { BoardScreen } from "./boards/BoardScreen";
+import { MyBoards } from "./boards/MyBoards";
 import { useAction } from "./hooks";
 import { Invitations, School } from "./School";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
 
 export function ClassApp() {
+  const path = useSyncExternalStore(subscribe, currentPath);
+  const route = parsePath(path);
+  // A board is the whole page, with the board's own settings, access and announcements.
+  return route.name === "board" ? <Board boardId={route.boardId} key={route.boardId} /> : <Pages />;
+}
+
+/** Who opens it is settled once: the board isn't taken away if the sign-in ends while it is open. */
+function Board({ boardId }: { boardId: string }) {
+  const session = useSession((s) => s.session);
+  const [userId, setUserId] = useState<string | null>(null);
+  useEffect(() => void loadSession(), []);
+  if (!userId && session.status === "signed-in") setUserId(session.me.user.id);
+  if (userId) return <BoardScreen userId={userId} boardId={boardId} />;
+  return session.status === "loading" || session.status === "signed-in" ? null : <Pages />;
+}
+
+function Pages() {
   const session = useSession((s) => s.session);
   const path = useSyncExternalStore(subscribe, currentPath);
   const route = parsePath(path);
@@ -67,6 +88,8 @@ function Content({
   switch (route.name) {
     case "classes":
       return <Classes me={me} />;
+    case "boards":
+      return <MyBoards me={me} />;
     case "new-class":
       return <NewClass me={me} />;
     case "approval":
@@ -110,6 +133,11 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
             Classes
           </Go>
         ) : null}
+        {me ? (
+          <Go to={{ name: "boards" }} current={route.name === "boards"}>
+            My boards
+          </Go>
+        ) : null}
         {me?.organizations
           .filter((o) => o.admin && o.kind === "school")
           .map((o) => (
@@ -133,7 +161,14 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
 
 function Account({ me }: { me: MeBody }) {
   const [open, setOpen] = useState(false);
+  const [unsent, setUnsent] = useState(0);
   const { busy, failure, run } = useAction();
+  useEffect(() => {
+    if (!open) return;
+    void waitingBoards(namesFor(me.user.id)).then((boards) => {
+      setUnsent([...boards.values()].reduce((sum, n) => sum + n, 0));
+    }, console.warn);
+  }, [open, me.user.id]);
   return (
     <>
       <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>
@@ -160,6 +195,13 @@ function Account({ me }: { me: MeBody }) {
           {me.user.email}
         </p>
         <p>Sign out everywhere also ends this account's sign-in on every other computer.</p>
+        {unsent ? (
+          <p role="alert" className="rounded-(--mc-radius) bg-warn-bg p-3">
+            {unsent === 1 ? "1 change to your boards hasn't" : `${unsent} changes to your boards haven't`} been sent
+            yet. If you sign out now, {unsent === 1 ? "it stays" : "they stay"} on this device and{" "}
+            {unsent === 1 ? "is" : "are"} sent when you sign in here again.
+          </p>
+        ) : null}
         <Problem failure={failure} />
       </Dialog>
     </>

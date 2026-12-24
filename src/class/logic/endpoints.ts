@@ -4,6 +4,8 @@ import type { ClassDetails } from "../../../shared/classes";
 import { NOTICE_VERSION, type CardKind } from "../../../shared/join";
 import {
   parseAsked,
+  parseBoard,
+  parseBoards,
   parseCard,
   parseCards,
   parseCaseManagers,
@@ -101,6 +103,14 @@ export const api = {
       ...(studentId && { studentId }),
     }),
   joins: (classId: string) => call("GET", `classes/${id(classId)}/joins`, parseJoins),
+
+  // A teacher's own boards. Each request says whose it is (`as`), so another sign-in in this browser gets nothing.
+  boards: (as: string) => call("GET", `boards?as=${id(as)}`, parseBoards),
+  createBoard: (as: string, organizationId: string, name: string) =>
+    call("POST", `boards?as=${id(as)}`, parseBoard, { organizationId, name }),
+  renameBoard: (as: string, boardId: string, name: string, version: number) =>
+    call("PATCH", `boards/${id(boardId)}?as=${id(as)}`, parseBoard, { name, version }),
+  deleteBoard: (as: string, boardId: string) => call("DELETE", `boards/${id(boardId)}?as=${id(as)}`, parseStatus),
 
   // A student.
   joinWithCard: (secret: string, shared: boolean) => call("POST", "join/card", parseStatus, { secret, shared }),

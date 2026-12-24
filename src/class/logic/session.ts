@@ -2,6 +2,8 @@
 import { create } from "zustand";
 import type { MeBody, ProvidersBody } from "../../../shared/auth";
 import { ApiFailure, failureOf, onSignedOut, type Failure } from "./api";
+import { forgetMe, rememberedMe, rememberMe } from "./boards/identity";
+import { clearCopies } from "./boards/library";
 import { api } from "./endpoints";
 
 export type Session =
@@ -10,7 +12,8 @@ export type Session =
   | { status: "unavailable" }
   /** `ended`: they were signed in a moment ago (the session ran out, or they were signed out elsewhere). */
   | { status: "signed-out"; providers: ProvidersBody["providers"]; ended: boolean }
-  | { status: "signed-in"; me: MeBody }
+  /** `offline`: the server couldn't be asked, and this is who was last signed in here. */
+  | { status: "signed-in"; me: MeBody; offline?: true }
   | { status: "failed"; failure: Failure };
 
 export const useSession = create<{ session: Session }>(() => ({ session: { status: "loading" } }));
@@ -24,28 +27,38 @@ export function startFailure(failure: Failure): Session {
     : { status: "failed", failure };
 }
 
+/** Without internet, whoever was last signed in here still has their boards on this device. */
+function withoutServer(failure: Failure): Session {
+  const me = failure === "offline" ? rememberedMe() : null;
+  return me ? { status: "signed-in", me, offline: true } : startFailure(failure);
+}
+
 export async function loadSession(): Promise<void> {
   set({ status: "loading" });
   let providers: ProvidersBody["providers"];
   try {
     providers = (await api.providers()).providers;
   } catch (caught) {
-    set(startFailure(failureOf(caught)));
+    set(withoutServer(failureOf(caught)));
     return;
   }
   try {
-    set({ status: "signed-in", me: await api.me() });
+    const me = await api.me();
+    rememberMe(me);
+    set({ status: "signed-in", me });
   } catch (caught) {
     const failure = failureOf(caught);
     // A student's session is answered here as "no such thing": to the teachers' pages they are not signed in.
     if (failure === "signed_out" || (caught instanceof ApiFailure && failure === "not_found")) {
+      forgetMe();
       set({ status: "signed-out", providers, ended: false });
-    } else set({ status: "failed", failure });
+    } else set(withoutServer(failure));
   }
 }
 
 async function sessionEnded() {
   if (useSession.getState().session.status !== "signed-in") return;
+  forgetMe();
   try {
     set({ status: "signed-out", providers: (await api.providers()).providers, ended: true });
   } catch (caught) {
@@ -56,7 +69,11 @@ onSignedOut(() => void sessionEnded());
 
 /** Signs out, here or everywhere. */
 export async function signOut(everywhere: boolean): Promise<void> {
+  const { session } = useSession.getState();
   await (everywhere ? api.signOutEverywhere() : api.signOut());
+  forgetMe();
+  // Copies of boards that are all online go with the sign-in; anything not sent yet stays.
+  if (session.status === "signed-in") await clearCopies(session.me.user.id).catch((e: unknown) => console.warn(e));
   const { providers } = await api.providers();
   set({ status: "signed-out", providers, ended: false });
 }

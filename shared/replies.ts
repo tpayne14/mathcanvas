@@ -3,6 +3,7 @@
  * shared/. The types are those the server's routes use.
  */
 import { ApiFormatError, record } from "./api";
+import type { BoardBody, BoardList } from "./boards";
 import type { InvitationBody, InvitationsBody, MeBody, ProvidersBody } from "./auth";
 import type { ClassBody, StaffBody, StudentBody } from "./classes";
 
@@ -199,3 +200,26 @@ export function parseStudentMe(value: unknown) {
   };
 }
 export type StudentMe = ReturnType<typeof parseStudentMe>;
+
+export function parseBoard(value: unknown): BoardBody {
+  const o = record(value);
+  return {
+    id: text(o.id),
+    organizationId: text(o.organizationId),
+    name: text(o.name),
+    version: number(o.version),
+    used: number(o.used),
+    createdAt: number(o.createdAt),
+    updatedAt: number(o.updatedAt),
+  };
+}
+
+export function parseBoards(value: unknown): BoardList {
+  const o = record(value);
+  return {
+    boards: list(o.boards, parseBoard),
+    used: number(o.used),
+    limit: number(o.limit),
+    boardLimit: number(o.boardLimit),
+  };
+}

@@ -71,8 +71,8 @@ export interface SyncOptions {
 }
 
 export interface Sync {
-  /** The device's copy is in the doc. */
-  readonly ready: Promise<void>;
+  /** The device's copy is in the doc. False: there was none, so the board isn't here until it is fetched. */
+  readonly ready: Promise<boolean>;
   status(): Status;
   subscribe(listener: () => void): () => void;
   /** Waits for every change so far to be written here. False if one couldn't be. */
@@ -246,16 +246,21 @@ export function createSync(options: SyncOptions): Sync {
   }
 
   const ready = (async () => {
+    let here = false;
     try {
       if (backup) await takeBackups(queue, names, board, backup);
       await readRows();
       for (const change of await changesOf(queue, board)) applySaved(doc, change.bytes, FROM_DEVICE);
       await recount();
+      here = Boolean(
+        unsent || (await cache.boards.get(board)) || (await cache.rows.where("board").equals(board).count()),
+      );
     } catch (error) {
       console.warn("The board on this device could not be read.", error);
       failedToWrite = true;
     }
     emit();
+    return here;
   })();
 
   async function sent(change: Change, outcome: Sent) {
@@ -356,6 +361,8 @@ export function createSync(options: SyncOptions): Sync {
           if (problem === "offline" || problem === "server" || problem === "signed_out" || problem === "gone")
             problem = null;
           const { updates, latest } = answer.updates;
+          // Heard from, so the board is here from now on, even one with nothing on it yet.
+          await cache.boards.put({ board, after });
           for (const update of updates) {
             // Written here before the cursor moves past it.
             if (applySaved(doc, update.data, FROM_SERVER)) await addRow(cache, board, update.data);

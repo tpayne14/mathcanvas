@@ -14,6 +14,8 @@ export type Route =
   | { name: "school"; organizationId: string }
   | { name: "invitations" }
   | { name: "join" }
+  | { name: "boards" }
+  | { name: "board"; boardId: string }
   | { name: "not-found" };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -33,10 +35,13 @@ export function parsePath(pathname: string): Route {
   if (!first) return { name: "classes" };
   if (first === "new" && !second) return { name: "new-class" };
   if (first === "invite" && !second) return { name: "invitations" };
+  if (first === "boards" && !second) return { name: "boards" };
+  if (first === "board" && second && ID.test(second)) return { name: "board", boardId: second };
   if (first === "approval" && second === "document") return { name: "approval-document" };
   if (first === "approval" && second && ID.test(second)) return { name: "approval", organizationId: second };
   if (first === "school" && second && ID.test(second)) return { name: "school", organizationId: second };
-  if (["new", "invite", "approval", "school"].includes(first) || !ID.test(first)) return { name: "not-found" };
+  if (["new", "invite", "approval", "school", "boards", "board"].includes(first) || !ID.test(first))
+    return { name: "not-found" };
   const page = second ?? "";
   return Object.hasOwn(CLASS_PAGES, page)
     ? { name: CLASS_PAGES[page as keyof typeof CLASS_PAGES], classId: first }
@@ -69,6 +74,10 @@ export function pathOf(route: Route): string {
       return "/class/invite";
     case "join":
       return "/join";
+    case "boards":
+      return "/class/boards";
+    case "board":
+      return `/class/board/${route.boardId}`;
     case "not-found":
       return "/class";
   }

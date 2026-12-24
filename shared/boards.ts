@@ -18,6 +18,14 @@ export interface Usage {
   boardLimit: number;
 }
 
+export interface BoardList {
+  boards: BoardBody[];
+  /** All of this teacher's boards, the most they may take, and the most one may. */
+  used: number;
+  limit: number;
+  boardLimit: number;
+}
+
 export interface BoardBody {
   id: string;
   organizationId: string;

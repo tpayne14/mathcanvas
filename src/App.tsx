@@ -14,7 +14,16 @@ import {
   Settings,
   ShieldCheck,
 } from "lucide-react";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
 import { LiveRegions } from "./a11y/LiveRegions";
@@ -208,9 +217,23 @@ export interface AppProps {
   workspace?: Workspace;
   /** Local storage for autosave. Null when the browser has none (e.g. some private modes). */
   db?: MathCanvasDB | null;
+  /**
+   * Whoever opened this board keeps it somewhere else (a teacher's board saved online, from the class area): nothing is
+   * loaded or saved here, and what is said about the work is theirs.
+   */
+  keeper?: BoardKeeper;
 }
 
-export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
+export interface BoardKeeper {
+  /** Where the work is, in words, in place of "Saved only on this device". */
+  note: ReactNode;
+  /** Said on the board too, not only in the menu: something needs saying. */
+  warn: boolean;
+  /** This board's own menu items, in place of New board and Classes. */
+  menuItems: MenuItem[];
+}
+
+export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProps) {
   useKeyboardGuard();
   const { store, actions } = workspace;
   const doc = useWorkspace(liveDoc, workspace);
@@ -452,7 +475,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // Restore saved work into the store's Y.Doc, then keep saving and take in
   // other tabs' changes. Loading saves anything made before it finished, so
   // autosave starts after it, reading other tabs' rows from where it left off.
+  const kept = Boolean(keeper);
   useEffect(() => {
+    if (kept) return;
     if (!db) {
       useSaveStatus.setState({ status: "unavailable" });
       return;
@@ -472,7 +497,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       cancelled = true;
       stop?.();
     };
-  }, [db, store]);
+  }, [db, store, kept]);
 
   // Speak every change, undo and redo.
   useEffect(
@@ -1543,26 +1568,33 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       );
   };
 
-  const saveNote =
-    saveStatus === "unavailable" ? (
-      <>
-        <CloudOff size={16} aria-hidden="true" className="shrink-0" />
-        Can't save in this browser. Use Save file to keep your work.
-      </>
-    ) : (
-      <>
-        <ShieldCheck size={16} aria-hidden="true" className="shrink-0" />
-        {saveStatus === "saving" ? "Saving on this device…" : "Saved only on this device. No account, no tracking."}
-      </>
-    );
+  const warnAboutSaving = keeper ? keeper.warn : saveStatus === "unavailable";
+  const saveNote = keeper ? (
+    keeper.note
+  ) : saveStatus === "unavailable" ? (
+    <>
+      <CloudOff size={16} aria-hidden="true" className="shrink-0" />
+      Can't save in this browser. Use Save file to keep your work.
+    </>
+  ) : (
+    <>
+      <ShieldCheck size={16} aria-hidden="true" className="shrink-0" />
+      {saveStatus === "saving" ? "Saving on this device…" : "Saved only on this device. No account, no tracking."}
+    </>
+  );
 
   const menuItems: MenuItem[] = [
-    {
-      label: "New board",
-      icon: <FilePlus size={20} />,
-      onSelect: () => actions.clear(),
-      disabled: doc.order.length === 0,
-    },
+    // A board kept elsewhere has its own way out and nothing to start over: "New board" would empty this one.
+    ...(keeper
+      ? keeper.menuItems
+      : [
+          {
+            label: "New board",
+            icon: <FilePlus size={20} />,
+            onSelect: () => actions.clear(),
+            disabled: doc.order.length === 0,
+          },
+        ]),
     { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
     { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
     { label: "Print or save as PDF", icon: <Printer size={20} />, onSelect: () => setPrintOpen("board"), dialog: true },
@@ -1591,14 +1623,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     },
     // Its own area, loaded only there (src/main.tsx): choosing it leaves the board, which is saved on the device.
     // Off (the public test link) until classes are switched on: VITE_CLASSES=on in the build.
-    ...(import.meta.env.VITE_CLASSES === "on"
+    ...(import.meta.env.VITE_CLASSES === "on" && !keeper
       ? [{ label: "Classes", icon: <GraduationCap size={20} />, onSelect: () => window.location.assign("/class") }]
       : []),
   ];
   const menuFooter = (
-    <p className="flex items-start gap-1" data-testid="save-status" data-status={saveStatus}>
+    <div className="flex items-start gap-1" data-testid="save-status" data-status={saveStatus}>
       {saveNote}
-    </p>
+    </div>
   );
   /** Carries out the row chosen in the command box, once the box has closed. */
   const runFromCommandBox = (run: Run, text: string) => {
@@ -1848,10 +1880,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     />
                     <RenamePageHost pages={pages} current={page} actions={actions} />
                     {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
-                    {saveStatus === "unavailable" ? (
-                      <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
+                    {warnAboutSaving ? (
+                      <div className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
                         {saveNote}
-                      </p>
+                      </div>
                     ) : null}
                   </div>
                   <div className="flex items-end gap-2">
