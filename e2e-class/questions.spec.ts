@@ -381,6 +381,19 @@ test.describe("making", () => {
   });
 });
 
+test.describe("the list", () => {
+  test("shows a question's new words straight after an edit", async ({ page }) => {
+    await open(page, "make");
+    await openList(page);
+    await expect(outlineItems(page).filter({ hasText: "Question 1" })).toContainText("Solve 3x");
+    await pressButton(page, card(page, 1).getByRole("button", { name: "Edit Question 1" }));
+    const dialog = page.getByRole("dialog", { name: "Question 1" });
+    await dialog.getByRole("textbox", { name: "Question", exact: true }).fill("What is one more?");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(outlineItems(page).filter({ hasText: "Question 1" })).toContainText("What is one more?");
+  });
+});
+
 test.describe("looking at", () => {
   test("verdicts and parts are said in words", async ({ page }) => {
     await open(page, "look");
@@ -402,6 +415,9 @@ test.describe("printing", () => {
     const svg = decodeURIComponent((await picture.getAttribute("src"))!.split(",")[1]!);
     for (const words of ["Solve 3x", "Which is the slope", "Fill in the table", "Corner A"])
       expect(svg).toContain(words);
+    // A formula prints typeset, as a picture of itself, not as what was typed.
+    expect(svg).toContain("<image");
+    expect(svg).not.toContain("2x + 5 = 19");
     for (const secret of ["x = 7", "2x = 14", "about five", "both sides were equal", "Right answer"])
       expect(svg).not.toContain(secret);
   });

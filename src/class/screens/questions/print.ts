@@ -20,7 +20,8 @@ export function printLines(question: Question): PrintLine[] {
       else add(`Measure: ${BLANK}`);
       break;
     case "steps":
-      add(`Start: ${question.given}`);
+      // Math as it is kept: typeset like any formula in the words.
+      add(`Start: \\(${question.given}\\)`);
       for (let i = 1; i <= 4; i++) add(`${i}.  ${BLANK}${BLANK}`);
       break;
     case "graph":

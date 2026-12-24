@@ -1,15 +1,23 @@
 /** Connects a set of questions to the board's question boxes (src/doc/questionSlot.ts). */
-import type { QuestionSlot } from "../../../doc/questionSlot";
+import { questionWordsChanged, type QuestionSlot } from "../../../doc/questionSlot";
+import { splitInlineMath } from "../../../doc/inlineMath";
+import { speakLatex } from "../../../math/speech";
 import type { QuestionSetStore } from "../../logic/questions/set";
 import { printLines } from "./print";
 import { QuestionCard } from "./QuestionCard";
 
 export function createQuestionSlot(set: QuestionSetStore): QuestionSlot {
+  set.subscribe((now, before) => now.questions !== before.questions && questionWordsChanged());
   return {
     Card: function Card(props) {
       return <QuestionCard set={set} {...props} />;
     },
-    words: (id) => set.getState().questions[id]?.prompt.trim() || null,
+    // Formulas in the words are said, not spelled.
+    words: (id) =>
+      splitInlineMath(set.getState().questions[id]?.prompt ?? "")
+        .map((piece) => (piece.kind === "text" ? piece.value : speakLatex(piece.latex)))
+        .join("")
+        .trim() || null,
     printLines: (id) => {
       const question = set.getState().questions[id];
       return question ? printLines(question) : null;

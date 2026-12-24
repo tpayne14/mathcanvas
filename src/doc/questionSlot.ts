@@ -46,4 +46,16 @@ function subscribe(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
+let words = 0;
+const wordsNow = () => words;
+
+/** Said by a source when a question's words change: nothing on the board did, so those who show them must be told. */
+export function questionWordsChanged(): void {
+  words++;
+  listeners.forEach((listener) => listener());
+}
+
+/** Renders again when a question's words change. */
+export const useQuestionWords = (): number => useSyncExternalStore(subscribe, wordsNow);
+
 export const useQuestionSlot = (): QuestionSlot | null => useSyncExternalStore(subscribe, questionSlot);
