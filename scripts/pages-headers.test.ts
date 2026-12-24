@@ -46,6 +46,13 @@ describe("headersFor", () => {
     expect(headersFor(rules, "/boards/42/43/print").get("x-robots-tag")).toBe("noindex");
   });
 
+  it("takes off a header an earlier rule set, then sets its own", () => {
+    const both = parseHeaders("/*\n  X-Policy: a\n  X-Other: o\n/join*\n  ! X-Policy\n  X-Policy: b");
+    expect(headersFor(both, "/join").get("x-policy")).toBe("b");
+    expect(headersFor(both, "/join").get("x-other")).toBe("o");
+    expect(headersFor(both, "/class").get("x-policy")).toBe("a");
+  });
+
   it("treats dots in paths literally", () => {
     const [rule] = parseHeaders("/favicon.svg\n  X-Test: yes");
     expect(rule!.pattern.test("/favicon.svg")).toBe(true);
@@ -56,6 +63,19 @@ describe("headersFor", () => {
 describe("public/_headers", () => {
   const rules = parseHeaders(readFileSync("public/_headers", "utf8"));
   const page = headersFor(rules, "/");
+
+  it("allows the camera on the joining page and nowhere else", () => {
+    for (const path of ["/join", "/join/"]) {
+      expect(headersFor(rules, path).get("permissions-policy")).toBe(
+        "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
+      );
+    }
+    for (const path of ["/", "/class", "/class/join", "/assets/x.js", "/index.html"]) {
+      expect(headersFor(rules, path).get("permissions-policy"), path).toContain("camera=()");
+    }
+    // The rest of the policy still holds there.
+    expect(headersFor(rules, "/join").get("content-security-policy")).toBe(page.get("content-security-policy"));
+  });
 
   it("keeps the browser from contacting any other server", () => {
     const csp = page.get("content-security-policy") ?? "";

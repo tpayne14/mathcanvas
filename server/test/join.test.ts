@@ -454,3 +454,48 @@ describe("guessing", () => {
     }
   });
 });
+
+describe("waiting on a shared device", () => {
+  const asked = async (who: Browser, name: string) => {
+    const open = await classCode();
+    expect((await who.post("/api/join/class", { code: open, name })).status).toBe(201);
+    return (await waiting()).find((w) => w.name === name)!.id;
+  };
+
+  it("is dropped by whoever stops waiting, signs in another way or signs out", async () => {
+    const ways: [string, (who: Browser) => Promise<unknown>][] = [
+      ["stop", (who) => who.post("/api/join/cancel")],
+      ["sign out", (who) => who.post("/api/auth/sign-out")],
+      ["card", async (who) => who.post("/api/join/card", { secret: await card("own") })],
+      ["code", async (who) => who.post("/api/join/code", { code: await personalCode() })],
+    ];
+    for (const [name, leave] of ways) {
+      const shared = device();
+      const request = await asked(shared, `Walked ${name}`);
+      await leave(shared);
+      expect(shared.cookies.has(WAITING), name).toBe(false);
+      expect(
+        (await waiting()).map((w) => w.id),
+        name,
+      ).not.toContain(request);
+      // The teacher's late yes finds nothing, and the next person is not signed in as them.
+      expect(code(await answer(request, { admit: true })), name).toEqual(NOT_FOUND);
+    }
+  });
+
+  it("can be stopped with nothing waiting", async () => {
+    expect((await device().post("/api/join/cancel")).status).toBe(200);
+  });
+});
+
+describe("a student's own classes", () => {
+  it("are named once they have confirmed what teachers can see, and only theirs", async () => {
+    await makeClass(tess.browser, org, "Somebody else's");
+    const phone = device();
+    await phone.post("/api/join/card", { secret: await card("own") });
+    expect((await me(phone)).json).toMatchObject({ classes: [] });
+    await confirm(phone);
+    expect((await me(phone)).json).toMatchObject({ classes: [{ id: made.id, name: "Unmistakable Algebra" }] });
+    expect(JSON.stringify((await me(phone)).json)).not.toContain("Somebody");
+  });
+});

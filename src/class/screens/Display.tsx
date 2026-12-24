@@ -7,6 +7,7 @@ import { useState } from "react";
 import { announce } from "../../a11y/announcer";
 import { useSettings, type ButtonSize, type FontSetting, type ThemeSetting } from "../../settings/settings";
 import { Button, Dialog, SegmentedControl } from "../../ui/base";
+import { ProfileSelect } from "../../ui/shell/ProfileSelect";
 import { stepScale } from "../../ui/shell/textScale";
 
 // `seg`: a segmented control's parts touch, one control to the layout check (scripts/check-overlap.mjs).
@@ -33,6 +34,8 @@ export function Display() {
         onClose={() => setOpen(false)}
       >
         <div className="flex flex-col gap-4">
+          {/* A profile turns on switch scanning, dwell and the rest of what goes with them, as on the board. */}
+          <ProfileSelect className="flex-wrap justify-between" />
           <SegmentedControl<ThemeSetting>
             label="Theme"
             className={CHOICES}

@@ -1,0 +1,257 @@
+/** The student's side of /join: who is here, the ways of joining, waiting to be let in, and signing out. */
+import { create } from "zustand";
+import { CLASS_CODE_LENGTH, normalizeCode, PERSONAL_CODE_LENGTH } from "../../../shared/join";
+import type { StudentMe } from "../../../shared/replies";
+import { checkName, type NameProblem } from "../../../shared/roster";
+import { noteStudent, settingsNow, studentRecord, wipeStudent } from "../../persistence/studentDevice";
+import { failureOf, type Failure } from "./api";
+import { takeCardFromAddress } from "./cardLink";
+import { api } from "./endpoints";
+import { poll } from "./poll";
+import { startFailure } from "./session";
+
+export type StudentState =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "failed"; failure: Failure }
+  /** `teacher`: a teacher signed in on this browser, whom joining would sign out. */
+  | { status: "out"; teacher: string | null; ended: boolean }
+  /** Asked to join by class code, and not answered yet. `me`: already signed in, asking to join another class. */
+  | { status: "waiting"; me: StudentMe | null }
+  | { status: "in"; me: StudentMe };
+
+export interface Joining {
+  state: StudentState;
+  /** A card's secret from the address, waiting for the student to say go. In memory only. */
+  card: string | null;
+  /** What to say after something happened ("refused", "expired", "signed-out"). */
+  said: "refused" | "expired" | "signed-out" | "unreadable-card" | null;
+}
+
+export const useStudent = create<Joining>(() => ({ state: { status: "loading" }, card: null, said: null }));
+const set = (part: Partial<Joining>) => useStudent.setState(part);
+
+/** The settings as they were before this student changed any. */
+let settingsBefore: string | null = null;
+/** Set on leaving a page: "signed out" is said once by the page that follows. */
+const SAID = "mathcanvas-join-said";
+
+/** Reads the card out of the address. Called first, and whenever the part after `#` changes. */
+export function takeCard(): void {
+  const found = takeCardFromAddress();
+  if (found.kind === "card") set({ card: found.secret, said: null });
+  else if (found.kind === "unreadable") set({ said: "unreadable-card" });
+}
+
+async function signedIn(me: StudentMe) {
+  await noteStudent(me.student.id, me.sharedDevice, settingsBefore);
+}
+
+/** Nobody is signed in: what a student left here goes, if their time is over. */
+async function signedOut(): Promise<boolean> {
+  const record = studentRecord();
+  if (!record) return false;
+  await wipeStudent(record);
+  return true;
+}
+
+/** Who is here now. */
+async function who(): Promise<{ me: StudentMe } | { teacher: string | null }> {
+  try {
+    return { me: await api.studentMe() };
+  } catch (caught) {
+    const failure = failureOf(caught);
+    if (failure === "signed_out") return { teacher: null };
+    // Signed in, but not a student: a teacher.
+    if (failure === "not_found") {
+      try {
+        return { teacher: (await api.me()).user.name };
+      } catch {
+        return { teacher: null };
+      }
+    }
+    throw caught;
+  }
+}
+
+/** A request this browser made that is still waiting, or has just been answered. */
+async function askedBefore(): Promise<"waiting" | "admitted" | "refused" | null> {
+  try {
+    return (await api.waitingAnswer()).status;
+  } catch (caught) {
+    if (failureOf(caught) === "not_found") return null;
+    throw caught;
+  }
+}
+
+export async function loadStudent(): Promise<void> {
+  takeCard();
+  if (!studentRecord()) settingsBefore = settingsNow();
+  try {
+    const said = sessionStorage.getItem(SAID);
+    sessionStorage.removeItem(SAID);
+    if (said === "signed-out") set({ said: "signed-out" });
+  } catch {
+    // Without storage nothing is said.
+  }
+  try {
+    await api.providers();
+  } catch (caught) {
+    const session = startFailure(failureOf(caught));
+    set({
+      state: session.status === "unavailable" ? session : { status: "failed", failure: failureOf(caught) },
+    });
+    return;
+  }
+  await refresh();
+}
+
+/** Looks again at who is here and whether anything is waiting. */
+export async function refresh(): Promise<void> {
+  try {
+    let found = await who();
+    const answer = await askedBefore();
+    if (answer === "admitted") found = await who();
+    if (answer === "refused") set({ said: "refused" });
+    if ("me" in found) {
+      await signedIn(found.me);
+      set({
+        state: answer === "waiting" ? { status: "waiting", me: found.me } : { status: "in", me: found.me },
+      });
+      return;
+    }
+    const ended = await signedOut();
+    set({
+      state: answer === "waiting" ? { status: "waiting", me: null } : { status: "out", teacher: found.teacher, ended },
+    });
+  } catch (caught) {
+    set({ state: { status: "failed", failure: failureOf(caught) } });
+  }
+}
+
+/** Why a try didn't work. */
+export type JoinProblem = "wrong-card" | "wrong-code" | "no-such-class" | "not-a-code" | NameProblem | Failure;
+
+const problem = (caught: unknown, notFound: JoinProblem): JoinProblem => {
+  const failure = failureOf(caught);
+  return failure === "not_found" ? notFound : failure;
+};
+
+export async function joinWithCard(secret: string): Promise<JoinProblem | null> {
+  try {
+    await api.joinWithCard(secret);
+  } catch (caught) {
+    return problem(caught, "wrong-card");
+  }
+  set({ card: null, said: null });
+  await refresh();
+  return null;
+}
+
+export async function joinWithCode(typed: string, shared: boolean): Promise<JoinProblem | null> {
+  const code = normalizeCode(typed, PERSONAL_CODE_LENGTH);
+  if (!code) return "not-a-code";
+  try {
+    await api.joinWithCode(code, shared);
+  } catch (caught) {
+    return problem(caught, "wrong-code");
+  }
+  set({ said: null });
+  await refresh();
+  return null;
+}
+
+/** `name` null: a signed-in student asking to join another class as themselves. */
+export async function joinWithClassCode(
+  typed: string,
+  name: string | null,
+  shared: boolean,
+): Promise<JoinProblem | null> {
+  const code = normalizeCode(typed, CLASS_CODE_LENGTH);
+  if (!code) return "not-a-code";
+  let checked: string | undefined;
+  if (name !== null) {
+    const result = checkName(name);
+    if ("problem" in result) return result.problem;
+    checked = result.name;
+  }
+  try {
+    await api.askToJoin(code, shared, checked);
+  } catch (caught) {
+    return problem(caught, "no-such-class");
+  }
+  const { state } = useStudent.getState();
+  set({ said: null, state: { status: "waiting", me: state.status === "in" ? state.me : null } });
+  return null;
+}
+
+/** While waiting: asks for the teacher's answer every few seconds the page is on screen. */
+export function watchWaiting(): () => void {
+  return poll(
+    async () => {
+      const answer = await askedBefore();
+      if (answer === "waiting") return;
+      if (answer === null) set({ said: "expired" });
+      if (answer === "refused") set({ said: "refused" });
+      await refresh();
+    },
+    { every: 3000 },
+  );
+}
+
+export async function stopWaiting(): Promise<void> {
+  await api.stopWaiting();
+  await refresh();
+}
+
+/** While signed in: notices a sign-in that has run out or been ended by a teacher. */
+export function watchSignedIn(): () => void {
+  return poll(
+    async () => {
+      try {
+        await api.studentMe();
+      } catch (caught) {
+        const failure = failureOf(caught);
+        if (failure !== "signed_out" && failure !== "not_found") throw caught;
+        await refresh();
+      }
+    },
+    { every: 30_000 },
+  );
+}
+
+export async function confirmNotice(): Promise<Failure | null> {
+  try {
+    await api.confirmNotice();
+  } catch (caught) {
+    return failureOf(caught);
+  }
+  await refresh();
+  return null;
+}
+
+/** Ends the sign-in, clears this student's things, and starts the page afresh so nothing stays in memory. */
+export async function signOutStudent(): Promise<Failure | null> {
+  try {
+    await api.signOut();
+  } catch (caught) {
+    // Still signed in: saying otherwise would leave the next person signed in as them.
+    return failureOf(caught);
+  }
+  const record = studentRecord();
+  if (record) await wipeStudent(record);
+  try {
+    sessionStorage.setItem(SAID, "signed-out");
+  } catch {
+    // Without storage nothing is said.
+  }
+  window.location.replace("/join");
+  return null;
+}
+
+/** Another tab cleared this device: if it was this tab's student, this page is stale. */
+export function staleHere(): boolean {
+  const { state } = useStudent.getState();
+  const me = state.status === "in" || state.status === "waiting" ? state.me : null;
+  return me !== null && studentRecord()?.id !== me.student.id;
+}

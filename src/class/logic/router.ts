@@ -9,6 +9,7 @@ export type Route =
   | { name: "students"; classId: string }
   | { name: "add-students"; classId: string }
   | { name: "people"; classId: string }
+  | { name: "joining"; classId: string }
   | { name: "class-settings"; classId: string }
   | { name: "school"; organizationId: string }
   | { name: "invitations" }
@@ -16,7 +17,13 @@ export type Route =
   | { name: "not-found" };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const CLASS_PAGES = { "": "students", add: "add-students", people: "people", settings: "class-settings" } as const;
+const CLASS_PAGES = {
+  "": "students",
+  add: "add-students",
+  people: "people",
+  joining: "joining",
+  settings: "class-settings",
+} as const;
 
 export function parsePath(pathname: string): Route {
   const [area, first, second, extra] = pathname.split("/").slice(1);
@@ -52,6 +59,8 @@ export function pathOf(route: Route): string {
       return `/class/${route.classId}/add`;
     case "people":
       return `/class/${route.classId}/people`;
+    case "joining":
+      return `/class/${route.classId}/joining`;
     case "class-settings":
       return `/class/${route.classId}/settings`;
     case "school":

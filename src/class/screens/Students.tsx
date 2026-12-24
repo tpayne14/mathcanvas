@@ -7,13 +7,16 @@ import { Button, Dialog } from "../../ui/base";
 import { ApiFailure } from "../logic/api";
 import { save } from "../logic/changes";
 import { api } from "../logic/endpoints";
+import type { PrintedCard } from "../logic/joining";
 import { may } from "../logic/permissions";
+import { CardSheet } from "./CardSheet";
+import { JoinWays } from "./JoinWays";
 import { useAction, useLoad } from "./hooks";
 import { Confirm, Go, LIST, NameField, PRIMARY_LINK, Problem, ROW, STACK, WRAP } from "./ui";
 import { focusHeading } from "./focus";
 import { NAME_PROBLEMS } from "./words";
 
-type Asking = { what: "actions" | "rename" | "helpers" | "take-out" | "delete"; student: StudentBody };
+type Asking = { what: "actions" | "join" | "rename" | "helpers" | "take-out" | "delete"; student: StudentBody };
 
 export function Students({ c }: { c: ClassBody }) {
   const { data, failure, reload } = useLoad(c.id, () => api.students(c.id));
@@ -23,6 +26,8 @@ export function Students({ c }: { c: ClassBody }) {
   const allowed = may(c);
   // The row's button, where focus goes back when a dialog about that student closes.
   const opener = useRef<HTMLElement | null>(null);
+
+  const [sheet, setSheet] = useState<PrintedCard[] | null>(null);
 
   const close = () => {
     setAsking(null);
@@ -36,6 +41,18 @@ export function Students({ c }: { c: ClassBody }) {
     focusHeading();
   };
 
+  if (sheet) {
+    return (
+      <CardSheet
+        cards={sheet}
+        className={c.name}
+        onDone={() => {
+          setSheet(null);
+          focusHeading();
+        }}
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       {allowed.change ? (
@@ -75,6 +92,7 @@ export function Students({ c }: { c: ClassBody }) {
           <div className={`${STACK} items-stretch`}>
             {(
               [
+                ["join", "Cards and code"],
                 ["rename", "Rename"],
                 ["helpers", "Case managers"],
                 ["take-out", "Take out of this class"],
@@ -91,6 +109,18 @@ export function Students({ c }: { c: ClassBody }) {
             ))}
           </div>
         </Dialog>
+      ) : null}
+      {asking?.what === "join" ? (
+        <JoinWays
+          classId={c.id}
+          student={asking.student}
+          returnFocus={opener}
+          onClose={close}
+          onCard={(card) => {
+            close();
+            setSheet([card]);
+          }}
+        />
       ) : null}
       {asking?.what === "rename" ? (
         <Rename

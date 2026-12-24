@@ -1,7 +1,7 @@
 /**
  * Reads a Cloudflare Pages `_headers` file (public/_headers), so `vite preview` and the e2e suite serve the same
  * headers as the hosted app. Supports what MathCanvas uses: `#` comments, a path line (starting with `/`), `Name: value`
- * lines under it, `*` splats and `:name` placeholders. When several rules match, Cloudflare joins repeated headers
+ * lines under it, `! Name` to take off a header an earlier rule set, `*` splats and `:name` placeholders. When several rules match, Cloudflare joins repeated headers
  * with a comma, and so does `headersFor`.
  * https://developers.cloudflare.com/pages/configuration/headers/
  */
@@ -10,6 +10,8 @@ export interface HeaderRule {
   path: string;
   pattern: RegExp;
   headers: [name: string, value: string][];
+  /** `! Name` lines: the header an earlier rule set is taken off for this path (lower case). */
+  removed: string[];
 }
 
 export function parseHeaders(text: string): HeaderRule[] {
@@ -19,8 +21,12 @@ export function parseHeaders(text: string): HeaderRule[] {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) return;
     if (trimmed.startsWith("/")) {
-      current = { path: trimmed, pattern: pathPattern(trimmed), headers: [] };
+      current = { path: trimmed, pattern: pathPattern(trimmed), headers: [], removed: [] };
       rules.push(current);
+      return;
+    }
+    if (current && /^!\s*[A-Za-z0-9-]+$/.test(trimmed)) {
+      current.removed.push(trimmed.slice(1).trim().toLowerCase());
       return;
     }
     const colon = trimmed.indexOf(":");
@@ -37,6 +43,7 @@ export function headersFor(rules: HeaderRule[], pathname: string): Map<string, s
   const result = new Map<string, string>();
   for (const rule of rules) {
     if (!rule.pattern.test(pathname)) continue;
+    for (const name of rule.removed) result.delete(name);
     for (const [name, value] of rule.headers) {
       const key = name.toLowerCase();
       const previous = result.get(key);

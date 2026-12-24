@@ -14,6 +14,8 @@ const port = Number(process.env.PW_CLASS_PORT || process.env.PW_PORT) || 4475;
 let dist = process.env.BENCH_DIST;
 if (!dist) {
   dist = "dist-class";
+  // The board's "Classes" item (off in any build that doesn't ask for it).
+  process.env.VITE_CLASSES = "on";
   // As the e2e build: a production build with a read-only test hook.
   await build({ mode: "e2e", logLevel: "warn", build: { outDir: dist } });
 }

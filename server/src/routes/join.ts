@@ -43,7 +43,27 @@ async function limit({ env, request }: RouteContext): Promise<void> {
   if (!success) throw new ApiError("rate_limited");
 }
 
-const signedIn = (cookie: string) => json({ status: "ok" }, 200, { "Set-Cookie": cookie });
+/**
+ * Forgets the class code this browser asked with, if it is still waiting for an answer, and says what clears its
+ * cookie. Without this, on a shared device a yes could later sign the next person in as whoever walked away.
+ */
+export async function dropWaiting(db: D1Database, request: Request): Promise<string | null> {
+  const token = waitingToken(request);
+  if (!token) return null;
+  await db
+    .prepare("DELETE FROM join_requests WHERE token_hash = ?1")
+    .bind(await hashToken(token))
+    .run();
+  return waitingCookie("", 0);
+}
+
+/** Signed in by card or personal code: whatever this browser was waiting for is over. */
+async function signedIn(db: D1Database, request: Request, cookie: string): Promise<Response> {
+  const response = json({ status: "ok" }, 200, { "Set-Cookie": cookie });
+  const cleared = await dropWaiting(db, request);
+  if (cleared) response.headers.append("Set-Cookie", cleared);
+  return response;
+}
 
 export const joinRoutes: readonly Route[] = [
   {
@@ -65,7 +85,7 @@ export const joinRoutes: readonly Route[] = [
       const shared = card.kind === "shared";
       const way = shared ? "shared-card" : "card";
       const cookie = await signInStudent(env.DB, request, card.student_id, shared, way, now);
-      return cookie ? signedIn(cookie) : errorResponse("not_found");
+      return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
   },
   {
@@ -80,7 +100,7 @@ export const joinRoutes: readonly Route[] = [
         .bind(await hashToken(normalizeCode(code, PERSONAL_CODE_LENGTH) ?? ""))
         .first<string>("student_id");
       const cookie = studentId && (await signInStudent(env.DB, request, studentId, shared, "code", now));
-      return cookie ? signedIn(cookie) : errorResponse("not_found");
+      return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
   },
   {
@@ -184,6 +204,15 @@ export const joinRoutes: readonly Route[] = [
     },
   },
   {
+    // "Stop waiting": takes this browser's own name off the waiting list.
+    method: "POST",
+    path: "/api/join/cancel",
+    async handler({ env, request }) {
+      const cleared = await dropWaiting(env.DB, request);
+      return json({ status: "ok" }, 200, cleared ? { "Set-Cookie": cleared } : {});
+    },
+  },
+  {
     method: "GET",
     path: "/api/student/me",
     async handler(context) {
@@ -191,8 +220,21 @@ export const joinRoutes: readonly Route[] = [
       const name = await context.env.DB.prepare("SELECT display_name FROM students WHERE id = ?1")
         .bind(student.studentId)
         .first<string>("display_name");
+      // Their classes' names, once they have confirmed what teachers can see.
+      const classes = student.noticeConfirmed
+        ? (
+            await context.env.DB.prepare(
+              `SELECT c.id, c.name FROM enrollments e JOIN classes c ON c.id = e.class_id
+               WHERE e.student_id = ?1 AND e.removed_at IS NULL AND c.status = 'active' AND c.delete_on >= ?2
+                 AND (c.ends_on IS NULL OR c.ends_on >= ?2) ORDER BY c.name, c.id LIMIT 50`,
+            )
+              .bind(student.studentId, todayFor(context.now))
+              .all<{ id: string; name: string }>()
+          ).results
+        : [];
       return json({
         student: { id: student.studentId, name },
+        classes,
         sharedDevice: student.sharedDevice,
         notice: { needed: !student.noticeConfirmed, version: NOTICE_VERSION },
       });

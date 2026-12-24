@@ -139,3 +139,63 @@ export function parseInvitation(value: unknown): InvitationBody {
 export const parseInvitations = (value: unknown): InvitationsBody => ({
   invitations: list(record(value).invitations, parseInvitation),
 });
+
+// Joining (shared/join.ts).
+
+export const parseCard = (value: unknown) => ({ secret: text(record(value).secret) });
+
+export const parseCards = (value: unknown) => ({
+  cards: list(record(value).cards, (entry) => {
+    const item = record(entry);
+    return { studentId: text(item.studentId), name: text(item.name), secret: text(item.secret) };
+  }),
+});
+
+export const parsePersonalCodeMade = (value: unknown) => ({ code: text(record(value).code) });
+
+const openCode = (value: unknown) => ({ code: text(record(value).code), closesAt: number(record(value).closesAt) });
+export const parseClassCodeMade = openCode;
+export const parseClassCodeOpen = (value: unknown) => ({ open: maybe(record(value).open, openCode) });
+
+export const parseWaiting = (value: unknown) => ({
+  waiting: list(record(value).waiting, (entry) => {
+    const item = record(entry);
+    return {
+      id: text(item.id),
+      name: text(item.name),
+      studentId: maybe(item.studentId, text),
+      askedAt: number(item.askedAt),
+    };
+  }),
+});
+
+export const parseJoins = (value: unknown) => ({
+  joins: list(record(value).joins, (entry) => {
+    const item = record(entry);
+    return {
+      studentId: text(item.studentId),
+      name: text(item.name),
+      joinedAt: maybe(item.joinedAt, number),
+      way: maybe(item.way, (way) => among(way, ["card", "shared-card", "code", "class-code"] as const)),
+    };
+  }),
+});
+
+export const parseAsked = (value: unknown) => ({ status: among(record(value).status, ["waiting"] as const) });
+
+export const parseWaitingAnswer = (value: unknown) => ({
+  status: among(record(value).status, ["waiting", "refused", "admitted"] as const),
+});
+
+export function parseStudentMe(value: unknown) {
+  const body = record(value);
+  const student = record(body.student);
+  const notice = record(body.notice);
+  return {
+    student: { id: text(student.id), name: text(student.name) },
+    classes: list(body.classes, (entry) => ({ id: text(record(entry).id), name: text(record(entry).name) })),
+    sharedDevice: flag(body.sharedDevice),
+    notice: { needed: flag(notice.needed), version: text(notice.version) },
+  };
+}
+export type StudentMe = ReturnType<typeof parseStudentMe>;

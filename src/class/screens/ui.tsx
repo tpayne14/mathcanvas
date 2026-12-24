@@ -224,6 +224,7 @@ export function NameField({
       ) : null}
       <textarea
         id={id}
+        data-text-entry=""
         rows={1}
         value={value}
         maxLength={maxLength}
