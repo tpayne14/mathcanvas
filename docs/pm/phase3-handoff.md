@@ -6,17 +6,16 @@
 
 Keep this section true: it is changed in the same push as the work it describes.
 
-| Step                                        | State       | Notes                                                                                        |
-| ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
-| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`. |
-| F1. Full-stack test bench, sign-in, classes | In progress | Being built.                                                                                 |
-| Q1. Questions, checking and their server    | In progress | Being built.                                                                                 |
-| Everything after them                       | Not started | Section 4, in order.                                                                         |
+| Step                                        | State       | Notes                                                                                             |
+| ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.      |
+| F1. Full-stack test bench, sign-in, classes | In progress | Being built.                                                                                      |
+| Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md). |
+| Everything after them                       | Not started | Section 4, in order.                                                                              |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
 - **F1:** built and pushed: the bench (`npm run dev:class`, [`server/test/bench/`](../../server/test/bench/server.ts)), `/class` in `src/class/`, the "Classes" menu item, and its browser tests (`e2e-class/`, `npm run test:e2e-class`, the `e2e-class` CI job). **Next:** see CI green, then the status lines (this file, the board, the plan, the roadmap).
-- **Q1:** pushed and tested: history of student work boards, the shared model, checking and marking, migration `0007`, the endpoints, and their tests (leak search, access sweep, deletion walk, locks, time limits, order). **Next:** the planted breaks, the size measurement, then `server/README.md`, plan sections 3 and 8, roadmap and board.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 
@@ -94,6 +93,8 @@ F3's queue is written so students' work uses it too (Q3).
 5. **Due, late, locked, time limits** by the server's clock. Work finished offline is marked so.
 
 ### Q2. Making an assignment (C1, C3, C4, C12)
+
+From Q1: a question's id is the app's (`isClientId`), kept in `shared/questions.ts`'s `Question`, and the board's object carries it. Never put a key in the board. Text may hold `[[a]]` where a test makes numbers. Reply types are in `shared/work.ts`; there are no reply parsers for these endpoints yet, so write them with the API client.
 
 The question box as an object on the board (`src/doc/`): checked commands, sync, outline, reading order, voice, key hint, print. All eight types, from the + menu's Questions. Locks a student can't undo. The answer key kept apart from the board. The form that makes the same board. Settings and giving it out.
 

@@ -36,7 +36,6 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 ## In progress
 
 - **Phase 3, F1: full-stack test bench, sign-in, classes and people:** claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
-- **Phase 3, Q1: questions, checking and their server:** claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
 
@@ -51,6 +50,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, Q1: questions, checking and their server** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): the question types and checking in `shared/`, assignments, giving, students' work and history, marks and supports on the server, tested; nothing deployed. See [`server/README.md`](../../server/README.md) and the plan's section 8.
 
 - **Phase 3, removing someone from an organization, and B4 (joining) and B5 (boards online), server side, done 22 December 2026:** [`server/`](../../server/README.md). Nothing deployed, no screens. Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 

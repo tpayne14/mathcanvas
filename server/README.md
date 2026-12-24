@@ -10,6 +10,7 @@ The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/pha
 | `src/auth/`                                            | Sign-in: the providers (as data), OpenID Connect through `oauth4webapi`, accounts           |
 | `src/sessions.ts`                                      | Sessions                                                                                    |
 | `src/boardRoom.ts`, `src/boardLog.ts`, `src/boards.ts` | A board's Durable Object, its list of updates, and limits and deleting                      |
+| `src/work.ts`, `src/historyLog.ts`                     | A student's work: loading it, what each side may see, and the history of its board          |
 | `src/deletion.ts`, `src/accessLog.ts`                  | Deleting a student or class, and the record of exports, deletions and (from B5) opened work |
 | `src/access/`                                          | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                      |
 | `migrations/`                                          | The database. Statements end with `;` at a line's end, with none inside one                 |
@@ -60,6 +61,13 @@ Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code
 | `classes/:id/cards`, `…/students/:studentId/card`, `…/code`                                                       | Making and cancelling cards and personal codes                                  |
 | `classes/:id/code`, `…/waiting`, `…/joins`, `students/:id/sign-out`                                               | The class code, letting people in, when each last joined, signing a student out |
 | `boards`, `boards/:id`, `…/updates`, `…/pictures`, `…/pictures/:pictureId`                                        | A teacher's own boards                                                          |
+| `assignments`, `assignments/:id` (GET, POST, PATCH, DELETE), `…/key`, `…/give`                                    | A teacher's own assignments, their keys, and giving one to a class              |
+| `classes/:id/given`, `given/:id` (GET, PATCH, DELETE), `…/key`, `…/correct`, `…/students`                         | What a class was given: where each student is, releasing, corrections           |
+| `student/work`, `student/supports`                                                                                | A student's list of work, and the supports that apply to it                     |
+| `work/:id`, `…/open`, `…/answers`, `…/hand-in`                                                                    | One student's work: seeing it, starting it, answering, handing in               |
+| `work/:id/updates`, `…/history`, `…/pictures`, `…/pictures/:pictureId` (`?layer=work\|marks`)                     | Its board and the teacher's marks on it                                         |
+| `work/:id/marks`, `…/return`, `…/accept-late`                                                                     | Marking, sending back, counting what arrived after a test's time                |
+| `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                  |
 
 ## Joining, and what guessing it takes
 
@@ -84,6 +92,38 @@ A board here is a teacher's own: nobody else can reach it, and students' boards 
 - **Pictures** are in a private R2 bucket and come only through the Worker: PNG, JPEG, GIF or WebP, told from their first bytes, never SVG. A picture is answered as kept only once it is in storage; sent again while the first is still on its way, it is stored by whichever finishes, and a `409` means send it again. Today the app keeps pictures inside the board (as `data:` addresses, SVG among them), so B5's app side has to send them here or leave them in the board.
 - **Room.** 20 MB a board and 1 GB a teacher, pictures included, checked in the statement that takes the room. Past it, saving answers `full`; reading, renaming and deleting still work.
 - **Deleting** removes the board from the database at once, with a note of what is still owed (its room and pictures) that is cleared right after, or by the daily run.
+
+## Assignments and students' work
+
+**An assignment** belongs to the teacher who made it, as a board does: only they see or change it. Its board is one of their boards (`boardId`: saved and read with the boards' endpoints, not listed among "My boards", and deleted only with the assignment). The questions ([`shared/questions.ts`](../shared/questions.ts)) hold only what a student may see, each under an id the app makes and keeps; the board's object for a question carries that id. What is right is in a key kept in a table of its own, read by `GET …/key` alone. **The app must never write a key into the board** (Q2): the server copies the board as it is and can't tell an answer from any other text.
+
+**Giving it** freezes a copy: title, settings, questions, key, board and pictures. Later edits don't change work already given out. Each student gets a work with a random seed. A student with "fewer questions" on their profile leaves out every other one, unless the teacher says which.
+
+**A correction** is sent on purpose: `POST /api/given/:id/correct` with the questions and keys that replace those of the same id (the same kind of question). Answers already in are checked again with it. A mark a teacher typed is kept apart and never overwritten.
+
+**Held back.** A test, and anything checked later, keeps its key on the server until the teacher releases it (`PATCH /api/given/:id {released: true}`, for the whole class at once). Until then a student's view says `key: "held"`: no key, verdicts, points, teacher's comments or pen marks (work sent back shows the comments and pen). Practice checked right away sends the key with the work. The server always checks again itself.
+
+**Answers** are entries with ids the device makes (`{id, questionId, answer, check, deviceAt, n}`), sent with `sentAt`, the device's clock at sending. Sending one again adds nothing, and the result is the same in any order: it is worked out from the set of entries ([`shared/marking.ts`](../shared/marking.ts)). Checked right away: the first `tries` checks count, in the order the student made them; once right, it stays right; handing in checks an unchecked answer while a try is left. Checked later: the latest answer counts.
+
+**What doesn't count** (it is kept, and the teacher sees it):
+
+- After a hand-in that locks the work (every test; practice when the teacher chose): anything the server didn't have then. **A hand-in carries every answer the device hasn't had confirmed**, so nothing made before it is lost. A later hand-in adds nothing.
+- A test's time runs on the server's clock from the first open (`POST …/open`), times the student's extra time, plus 30 seconds. What reaches the server after that doesn't count, whatever the device says, until the teacher accepts it (`…/accept-late`), with the device's times beside it. More extra time given while a test runs counts; less takes nothing away.
+- After a due date that the teacher chose to lock: what was made after it. What was made before (finished offline) is taken and marked.
+
+`offline` marks work sent two minutes or more after it was made; `late` marks a first hand-in after the due date.
+
+**The work's board** is a room of its own, begun from the given board at the first look. Students write in the `work` layer; teachers and aides there or in `marks`, which students read once they may know the answers. Every change keeps who made it. After a lock, the student's changes made before it still arrive (marked late in the history), and nothing else is taken (`409 locked`). The room counts toward the 1 GB of the class's teacher; a full teacher never stops answers or handing in.
+
+**History.** Unlike a teacher's board, a student's is never merged: each change keeps its place, the server's time and the device's. Changes by one person within 5 seconds of each other (by both clocks) are joined, for at most 20 seconds or 64 KB, and every 200 entries a snapshot is kept for opening quickly. Measured with the app's own document code: a 70-minute assignment with 800 pen strokes and 20 typed equations made 1,185 changes, kept as 131 entries of 1.28 MB, the same bytes as merged, so about 15 such assignments fit under one board's 20 MB. The snapshot is a second copy, not counted.
+
+**Opening a student's work** (its view, board or history) by a teacher or aide writes one access log line an hour.
+
+## Checking answers
+
+[`shared/checking.ts`](../shared/checking.ts) is the same on the device and the server. Math is compared by [`shared/mathCompare.ts`](../shared/mathCompare.ts): its own bounded reader of plain text and LaTeX, then the shape of what was written and numbers tried in it. **"Wrong" is said only with a witness**, a value where the two plainly disagree; anything it can't read or settle is "look" (needs a look by the teacher). `form: "exact"` wants the same writing (order of a sum or product aside); `tolerance` allows decimals to be that far off.
+
+There is no computer algebra on the server: the app's Compute Engine is 6.1 MB minified (1.9 MB gzipped) and took about 0.4 s to start in workerd, against the Worker's whole bundle of 0.5 MB (114 KB gzipped) with this comparison. An ordinary check takes a few milliseconds; a comparison and a student's whole work each have a fixed budget (about a second of CPU at the very worst), past which it is "look". The free plan's 10 ms of CPU a request would not be enough for the worst case: the paid plan (plan section 4) is.
 
 ## Run it on your computer
 
