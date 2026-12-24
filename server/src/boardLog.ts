@@ -31,7 +31,7 @@ export interface LogSettings {
 const SETTINGS: LogSettings = { chunk: 1024 * 1024, mergeAt: 200 };
 
 /** Whether this is a Yjs update that can be kept: it applies, and can be merged with others. */
-function decodes(update: Uint8Array): boolean {
+export function decodes(update: Uint8Array): boolean {
   try {
     Y.applyUpdate(new Y.Doc(), update);
     Y.mergeUpdates([update, Y.encodeStateAsUpdate(new Y.Doc())]);

@@ -84,7 +84,7 @@ async function fill(world: World) {
   const pictures = await mf.getR2Bucket("PICTURES");
   for (const board of world.boards ?? []) {
     await db
-      .prepare("INSERT INTO board_pictures VALUES (?1, ?2, 'image/png', ?3, 0)")
+      .prepare("INSERT INTO board_pictures VALUES (?1, ?2, 'image/png', ?3, 0, 1)")
       .bind(board.id, PICTURE, PNG.byteLength)
       .run();
     await pictures.put(`boards/${board.id}/${PICTURE}`, PNG);

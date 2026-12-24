@@ -81,7 +81,7 @@ Someone with many addresses gets proportionally further: from 100 of them for a 
 A board here is a teacher's own: nobody else can reach it, and students' boards stay on their device.
 
 - **Content.** Each board has a Durable Object (`BoardRoom`, in the `us` jurisdiction) holding its Yjs updates in order. The app makes an id for each update, so sending one again adds nothing. `GET …/updates?after=N` answers in pages, as bytes (`shared/boards.ts`). Past 200 updates they are merged into one, which loses nothing. Something that isn't a Yjs update is refused and nothing changes.
-- **Pictures** are in a private R2 bucket and come only through the Worker: PNG, JPEG, GIF or WebP, told from their first bytes, never SVG. Today the app keeps pictures inside the board (as `data:` addresses, SVG among them), so B5's app side has to send them here or leave them in the board.
+- **Pictures** are in a private R2 bucket and come only through the Worker: PNG, JPEG, GIF or WebP, told from their first bytes, never SVG. A picture is answered as kept only once it is in storage; sent again while the first is still on its way, it is stored by whichever finishes, and a `409` means send it again. Today the app keeps pictures inside the board (as `data:` addresses, SVG among them), so B5's app side has to send them here or leave them in the board.
 - **Room.** 20 MB a board and 1 GB a teacher, pictures included, checked in the statement that takes the room. Past it, saving answers `full`; reading, renaming and deleting still work.
 - **Deleting** removes the board from the database at once, with a note of what is still owed (its room and pictures) that is cleared right after, or by the daily run.
 
