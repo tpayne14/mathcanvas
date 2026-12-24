@@ -144,6 +144,8 @@ npx wrangler pages dev dist --service API=mathcanvas-api
 
 Without `--service`, `/api/*` answers 404 and the site works as usual.
 
+**To try classes without any setup,** `npm run dev:class` starts the built app, the Worker and a made-up sign-in provider at one address, with made-up people to sign in as ([`test/bench/`](test/bench/server.ts)). `npm run test:e2e-class` runs the browser tests of the class area against it.
+
 ## Tests
 
 `npm test` runs them with everything else; `npx vitest run --project server` runs only these. They start workerd with a local D1 through miniflare and bundle the Worker with wrangler, offline, in about 20 seconds. (`@cloudflare/vitest-pool-workers` doesn't support this project's version of Vitest yet.)

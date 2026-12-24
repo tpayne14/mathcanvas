@@ -28,7 +28,7 @@ export function People({ c, school }: { c: ClassBody; school: MeBody["organizati
       {school?.kind === "individual" ? (
         <p className="m-0">You work on your own here, so there is nobody else to add yet.</p>
       ) : null}
-      {allowed.change ? (
+      {allowed.change && school?.kind !== "individual" ? (
         <p className="m-0">
           <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
             Add a person

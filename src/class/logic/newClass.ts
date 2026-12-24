@@ -11,7 +11,9 @@ export type Draft = ClassDetails & { organizationId: string };
 
 let kept: Draft | null = null;
 
-export const keptDraft = (organizationId: string) => (kept?.organizationId === organizationId ? kept : null);
+/** What was being made when approval was asked for: for one organization, or whichever it was. */
+export const keptDraft = (organizationId?: string) =>
+  !organizationId || kept?.organizationId === organizationId ? kept : null;
 export const keep = (draft: Draft | null) => void (kept = draft);
 
 /** Where one may make a class: in any school one belongs to, and in one's own space. */

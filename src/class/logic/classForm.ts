@@ -1,5 +1,5 @@
 /** A class's name and dates as typed, checked before sending (shared/classes.ts checks them again on arrival). */
-import type { ClassBody, ClassDetails } from "../../../shared/classes";
+import type { ClassDetails } from "../../../shared/classes";
 
 export interface ClassForm {
   name: string;
@@ -11,7 +11,7 @@ export type FormProblem = "no-name" | "name-too-long" | "dates-backwards";
 
 export const emptyForm: ClassForm = { name: "", startsOn: "", endsOn: "" };
 
-export const formOf = (c: ClassBody): ClassForm => ({
+export const formOf = (c: ClassDetails): ClassForm => ({
   name: c.name,
   startsOn: c.startsOn ?? "",
   endsOn: c.endsOn ?? "",

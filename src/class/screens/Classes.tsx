@@ -99,10 +99,10 @@ export function ClassFields({
 
 export function NewClass({ me }: { me: MeBody }) {
   const places = placesForClasses(me);
-  const [organizationId, setOrganizationId] = useState(places[0]?.id ?? "");
+  const [organizationId, setOrganizationId] = useState(keptDraft()?.organizationId ?? places[0]?.id ?? "");
   const [form, setForm] = useState<ClassForm>(() => {
-    const draft = keptDraft(places[0]?.id ?? "");
-    return draft ? formOf({ ...draft } as unknown as ClassBody) : emptyForm;
+    const draft = keptDraft();
+    return draft ? formOf(draft) : emptyForm;
   });
   const [problem, setProblem] = useState<FormProblem | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
