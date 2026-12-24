@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { changesOf, QueueDb } from "./db";
 import { FakeServer } from "./fake";
+import { timeLimit } from "./transport";
 import { createSync, RETRY_FIRST, type Names, type Sync, type Locks, type SyncOptions } from "./sync";
 
 let n = 0;
@@ -300,5 +301,14 @@ describe("waiting and trying again", () => {
     const offline = tab(server, names);
     await offline.sync.ready;
     expect(offline.map.toJSON()).toEqual({ "from the phone": "1" });
+  });
+});
+
+describe("how long a request is given", () => {
+  it("grows with what is sent, so a board with large pictures gets through a slow connection", () => {
+    expect(timeLimit("POST", 100)).toBeLessThan(61_000);
+    // The most a board may hold, at 25 KB a second.
+    expect(timeLimit("POST", 20 * 1024 * 1024)).toBeGreaterThan(800_000);
+    expect(timeLimit("GET", 0)).toBe(300_000);
   });
 });

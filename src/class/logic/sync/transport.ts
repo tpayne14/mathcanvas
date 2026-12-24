@@ -30,15 +30,19 @@ export interface Transport {
 
 export type Fetcher = (path: string, init: { method: string; body?: Uint8Array }) => Promise<Response>;
 
-/** As long as a request may take before it is taken for lost; sending it again adds nothing. */
-export const TIMEOUT = 60_000;
+/**
+ * How long a request may take before it counts as not arrived (ms). A board can hold pictures, so one change can be
+ * many megabytes: it is given time for a slow connection (25 KB a second), or it would be tried again for ever.
+ * Sending it again adds nothing.
+ */
+export const timeLimit = (method: string, bytes: number) => (method === "GET" ? 5 * 60_000 : 60_000 + bytes / 25);
 
 export const browserFetch: Fetcher = (path, { method, body }) =>
   fetch(path, {
     method,
     credentials: "same-origin",
     cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT),
+    signal: AbortSignal.timeout(Math.round(timeLimit(method, body?.byteLength ?? 0))),
     ...(body && { headers: { "Content-Type": "application/octet-stream" }, body: body.slice() }),
     // The server's tests read this file with the Worker's types, which don't have all of these.
   } as object);

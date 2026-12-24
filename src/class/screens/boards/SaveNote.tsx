@@ -44,7 +44,7 @@ export function SaveNote({ board }: { board: OpenBoard }) {
           Sign in
         </a>
       ) : null}
-      {status.device === "failed" || status.server === "gone" || status.bad ? (
+      {status.device === "failed" || status.server === "gone" || status.server === "full" || status.bad ? (
         <Button onClick={() => downloadDocument(board.workspace.store.getState().doc)}>Save a copy</Button>
       ) : null}
     </div>

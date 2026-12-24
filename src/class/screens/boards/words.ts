@@ -36,7 +36,10 @@ export function where({ device, server, unsent }: Status): Said {
     case "signed_out":
       return { words: `Not signed in. ${here} Sign in again as the same person to send it.`, warn: true };
     case "full":
-      return { words: `No room left online. ${here} Delete a board you don't need, then try again.`, warn: true };
+      return {
+        words: `No room left online. ${here} A board can hold 20 MB, pictures included, and all your boards 1 GB. Delete what you don't need, then try again.`,
+        warn: true,
+      };
     case "gone":
       return { words: "This board isn't online any more. It's kept on this device.", warn: true };
     case "locked":
