@@ -29,6 +29,15 @@ export interface QuestionSetStart {
   tries?: number | null;
   /** Checks already used for each question, from before. */
   used?: Readonly<Record<string, number>>;
+  /** Whether points are shown (an assignment without points shows none). */
+  showPoints?: boolean;
+  /** Told of each question made, changed or deleted here: how it was, and how it is now (null: not there). */
+  onEdit?(id: string, was: Held | null, now: Held | null): void;
+}
+
+export interface Held {
+  question: Question;
+  key?: Key;
 }
 
 export interface QuestionSet {
@@ -43,15 +52,23 @@ export interface QuestionSet {
   readonly partial: boolean;
   readonly tries: number | null;
   readonly used: Readonly<Record<string, number>>;
+  readonly showPoints: boolean;
 
   /** Adds a question; false if it or its key doesn't hold (shared/questions.ts). */
   add(question: Question, key?: Key): boolean;
-  /** Replaces the question with this id, and its key. False if there is none, or they don't hold. */
-  change(question: Question, key?: Key): boolean;
+  /**
+   * Replaces the question with this id, and its key. False if there is none, or they don't hold. `from`: how it was
+   * when the change was begun, if that was a while ago.
+   */
+  change(question: Question, key?: Key, from?: Held): boolean;
   /** A copy with a new id, for a box that is copied; null for one that isn't here, or a student's set. */
   copy(id: string): string | null;
   /** Takes it out of the list. Its content stays until the set goes, for an undone delete. */
   remove(id: string): void;
+  /** Deletes it, for good: it is no part of the assignment any more. */
+  drop(id: string): void;
+  /** What is saved, taken in again (a change made elsewhere). Content of others stays, for an undone delete. */
+  replace(items: readonly Held[], showPoints: boolean): void;
   /** Moves it to this place (from 0) in the list. */
   reorder(id: string, to: number): void;
   answer(id: string, answer: Answer): void;
@@ -85,6 +102,11 @@ export function canCheck(set: QuestionSet, id: string): boolean {
 
 export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
   const questions = start.questions ?? [];
+  const held = (set: QuestionSet, id: string): Held | null => {
+    const question = set.questions[id];
+    const key = set.keys[id];
+    return question ? { question, ...(key && { key }) } : null;
+  };
   return createStore<QuestionSet>((set, get) => ({
     mode: start.mode,
     questions: Object.fromEntries(questions.map((q) => [q.id, q])),
@@ -96,6 +118,7 @@ export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
     partial: start.partial ?? false,
     tries: start.tries ?? null,
     used: start.used ?? {},
+    showPoints: start.showPoints ?? true,
 
     add(question, key) {
       const read = holds(question, key);
@@ -106,10 +129,11 @@ export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
         keys: withKey(state.keys, question.id, read.key),
         order: [...state.order, question.id],
       });
+      start.onEdit?.(question.id, null, held(get(), question.id));
       return true;
     },
 
-    change(question, key) {
+    change(question, key, from) {
       const read = holds(question, key);
       const state = get();
       if (!read || state.mode !== "make" || !Object.hasOwn(state.questions, question.id)) return false;
@@ -117,6 +141,7 @@ export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
         questions: { ...state.questions, [question.id]: read.question },
         keys: withKey(state.keys, question.id, read.key),
       });
+      start.onEdit?.(question.id, from ?? held(state, question.id), held(get(), question.id));
       return true;
     },
 
@@ -132,6 +157,25 @@ export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
 
     remove(id) {
       set((state) => ({ order: state.order.filter((other) => other !== id) }));
+    },
+
+    drop(id) {
+      const was = held(get(), id);
+      if (!was || get().mode !== "make") return;
+      set((state) => {
+        const { [id]: _question, ...questions } = state.questions;
+        return { questions, keys: withKey(state.keys, id, undefined), order: state.order.filter((o) => o !== id) };
+      });
+      start.onEdit?.(id, was, null);
+    },
+
+    replace(items, showPoints) {
+      set((state) => ({
+        questions: { ...state.questions, ...Object.fromEntries(items.map((i) => [i.question.id, i.question])) },
+        keys: items.reduce((keys, i) => withKey(keys, i.question.id, i.key), state.keys as Keys),
+        order: items.map((i) => i.question.id),
+        showPoints,
+      }));
     },
 
     reorder(id, to) {

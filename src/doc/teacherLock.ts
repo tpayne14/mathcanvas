@@ -1,6 +1,7 @@
 /**
  * The student's state of an assignment's board (Phase 3, 3.10 and C1): nothing the teacher placed can be moved,
- * changed, deleted or unlocked. What the teacher placed is every question box, and what carries no `byStudent` mark. Every change goes
+ * changed, deleted or unlocked. What the teacher placed is every question box, and what carries no `byStudent` mark and
+ * wasn't left for students to change (`studentsMayChange`). Every change goes
  * through the store, which refuses one that would touch it, whatever made it (mouse, keys, voice, paste, the outline),
  * and views show those objects as locked. View state only: nothing about it is written in the board.
  */
@@ -20,7 +21,8 @@ export const teacherLockOf = (doc: WorkspaceDocument): TeacherLock => ({
 });
 
 // A question box is always the teacher's: one added while the app was in Student mode carries the student's mark.
-export const isTeachers = (obj: DocObject) => obj.type === "question" || obj.byStudent !== true;
+export const isTeachers = (obj: DocObject) =>
+  obj.type === "question" || (obj.byStudent !== true && obj.studentsMayChange !== true);
 
 /** Whether `after` leaves everything of the teacher's in `before` as it was, and adds nothing as the teacher's. */
 export function keepsTeachersWork(before: WorkspaceDocument, after: WorkspaceDocument, lock: TeacherLock): boolean {

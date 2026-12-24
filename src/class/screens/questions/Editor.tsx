@@ -8,7 +8,7 @@ import { useStore } from "zustand";
 import { announce } from "../../../a11y/announcer";
 import { Button, Dialog, SegmentedControl, Switch, ToggleButton } from "../../../ui/base";
 import { newId } from "../../../doc/factories";
-import { PROMPT_MAX, type Labelled } from "../../../../shared/questions";
+import { PROMPT_MAX, type Key, type Labelled, type Question } from "../../../../shared/questions";
 import {
   build,
   draftOf,
@@ -505,16 +505,25 @@ export function Editor({
   id,
   name,
   onClose,
+  fresh,
+  onSave,
 }: {
   set: QuestionSetStore;
   id: string;
   name: string;
   onClose(): void;
+  /** For a question that doesn't exist yet: what it starts as. */
+  fresh?: Draft;
+  /** What Save does with it, in place of changing it in the set. False: it couldn't be. */
+  onSave?(question: Question, key: Key | undefined): boolean;
 }) {
-  const [draft, setDraft] = useState(() => {
+  // How it was when editing began, so that a change made elsewhere meanwhile isn't written over unseen.
+  const [from] = useState(() => {
     const { questions, keys } = store.getState();
-    return draftOf(questions[id]!, keys[id]);
+    const question = questions[id];
+    return question && { question, ...(keys[id] && { key: keys[id] }) };
   });
+  const [draft, setDraft] = useState(() => fresh ?? draftOf(from!.question, from!.key));
   const [tried, setTried] = useState(false);
   const built = useMemo(() => build(draft), [draft]);
   const change = (part: Partial<Draft>) => setDraft((d) => ({ ...d, ...part }));
@@ -523,7 +532,12 @@ export function Editor({
     return problem && (tried || value.trim()) ? PROBLEMS[problem.code] : undefined;
   };
   const save = () => {
-    if (built.result && store.getState().change(built.result.question, built.result.key)) {
+    const done =
+      built.result &&
+      (onSave
+        ? onSave(built.result.question, built.result.key)
+        : store.getState().change(built.result.question, built.result.key, from));
+    if (done) {
       announce(`${name} saved`);
       onClose();
       return;
