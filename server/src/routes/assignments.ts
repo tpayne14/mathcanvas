@@ -15,6 +15,7 @@ import { deleteBoard, retryCleanups, teacherHasRoom } from "../boards";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
 import { picturePrefix } from "../pictures";
+import type { Read } from "../boardLog";
 import { roomFor } from "../rooms";
 import type { Env } from "../env";
 import { addWorks } from "./given";
@@ -61,25 +62,30 @@ async function own(context: RouteContext, action: "board.see" | "board.change") 
 }
 
 /**
- * What a board holds now, as one update; null for an empty one. Built through a document that throws deleted content
+ * What a list of updates comes to, as one update; null for none. Built through a document that throws deleted content
  * away, so nothing erased or written over goes along: merging the updates would keep it, and an answer a teacher
  * wrote and erased would reach every student's device. Changes still waiting for one they build on are left out too.
  */
-export async function boardContent(env: Env, roomId: string): Promise<Uint8Array | null> {
-  const room = roomFor(env, roomId);
+export async function withoutErased(read: (after: number) => Promise<Read>): Promise<Uint8Array | null> {
   const doc = new Y.Doc({ gc: true });
   let after = 0;
   for (let more = true; more;) {
-    const read = await room.read(after, 4 * 1024 * 1024);
-    for (const update of read.updates) Y.applyUpdate(doc, update.data);
-    after = read.updates.at(-1)?.seq ?? after;
-    more = read.more && read.updates.length > 0;
+    const page = await read(after);
+    for (const update of page.updates) Y.applyUpdate(doc, update.data);
+    after = page.updates.at(-1)?.seq ?? after;
+    more = page.more && page.updates.length > 0;
   }
   if (after === 0) return null;
   // What is waiting for a missing change would be written out as it arrived, deleted content and all.
   doc.store.pendingStructs = null;
   doc.store.pendingDs = null;
   return Y.encodeStateAsUpdate(doc);
+}
+
+/** What a board holds now, as one update; null for an empty one. */
+export async function boardContent(env: Env, roomId: string): Promise<Uint8Array | null> {
+  const room = roomFor(env, roomId);
+  return withoutErased((after) => room.read(after, 4 * 1024 * 1024));
 }
 
 export const assignmentRoutes: readonly Route[] = [
