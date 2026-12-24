@@ -274,4 +274,31 @@ describe("waiting and trying again", () => {
     await again.sync.ready;
     expect(again.map.toJSON()).toEqual({ "from the phone": "1" });
   });
+
+  it("doesn't count one as taken in until this device has written it", async () => {
+    const server = new FakeServer("tess");
+    const phone = tab(server, namesFor("phone"));
+    phone.map.set("from the phone", "1");
+    await phone.sync.kept();
+    await phone.sync.send();
+    const names = namesFor("laptop");
+    const laptop = tab(server, names);
+    await laptop.sync.ready;
+    const full = vi.spyOn(IDBObjectStore.prototype, "add").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await laptop.sync.pull();
+    full.mockRestore();
+    warn.mockRestore();
+    await laptop.sync.close();
+    // Opened again with room: it is fetched again, and then is here without internet.
+    const next = tab(server, names);
+    await next.sync.pull();
+    await next.sync.close();
+    server.offline = true;
+    const offline = tab(server, names);
+    await offline.sync.ready;
+    expect(offline.map.toJSON()).toEqual({ "from the phone": "1" });
+  });
 });
