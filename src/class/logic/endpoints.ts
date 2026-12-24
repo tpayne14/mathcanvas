@@ -4,6 +4,12 @@ import type { ClassDetails } from "../../../shared/classes";
 import { NOTICE_VERSION, type CardKind } from "../../../shared/join";
 import {
   parseAsked,
+  parseAssignment,
+  parseAssignments,
+  parseGivenDetail,
+  parseGivenList,
+  parseGiveResult,
+  parseKeys,
   parseBoard,
   parseBoards,
   parseCard,
@@ -31,9 +37,18 @@ import {
   parseWaiting,
   parseWaitingAnswer,
 } from "../../../shared/replies";
+import type { Keys, Question, Settings } from "../../../shared/questions";
+import { parseProfile, type GivenChange, type LeaveOut, type ProfileBody } from "../../../shared/work";
 import { call, fetchText } from "./api";
 
 const id = encodeURIComponent;
+
+export interface AssignmentWrite {
+  title: string;
+  settings: Settings;
+  questions: Question[];
+  keys: Keys;
+}
 
 export const api = {
   providers: () => call("GET", "auth/providers", parseProviders),
@@ -111,6 +126,38 @@ export const api = {
   renameBoard: (as: string, boardId: string, name: string, version: number) =>
     call("PATCH", `boards/${id(boardId)}?as=${id(as)}`, parseBoard, { name, version }),
   deleteBoard: (as: string, boardId: string) => call("DELETE", `boards/${id(boardId)}?as=${id(as)}`, parseStatus),
+
+  // A teacher's assignments, and what was given. Each request says whose it is, as with boards.
+  assignments: (as: string) => call("GET", `assignments?as=${id(as)}`, parseAssignments),
+  assignment: (as: string, assignmentId: string) =>
+    call("GET", `assignments/${id(assignmentId)}?as=${id(as)}`, parseAssignment),
+  assignmentKeys: (as: string, assignmentId: string, questions: readonly Question[]) =>
+    call("GET", `assignments/${id(assignmentId)}/key?as=${id(as)}`, (v) => parseKeys(questions, v)),
+  createAssignment: (as: string, body: AssignmentWrite & { organizationId: string }) =>
+    call("POST", `assignments?as=${id(as)}`, parseAssignment, body),
+  saveAssignment: (as: string, assignmentId: string, body: AssignmentWrite & { version: number }) =>
+    call("PATCH", `assignments/${id(assignmentId)}?as=${id(as)}`, parseAssignment, body),
+  deleteAssignment: (as: string, assignmentId: string, withGiven: boolean) =>
+    call("DELETE", `assignments/${id(assignmentId)}?as=${id(as)}`, parseStatus, { withGiven }),
+  give: (
+    as: string,
+    assignmentId: string,
+    body: { classId: string; studentIds?: string[]; leaveOut: LeaveOut; due: number | null },
+  ) => call("POST", `assignments/${id(assignmentId)}/give?as=${id(as)}`, parseGiveResult, body),
+  given: (classId: string) => call("GET", `classes/${id(classId)}/given`, parseGivenList),
+  givenDetail: (givenId: string) => call("GET", `given/${id(givenId)}`, parseGivenDetail),
+  givenKeys: (givenId: string, questions: readonly Question[]) =>
+    call("GET", `given/${id(givenId)}/key`, (v) => parseKeys(questions, v)),
+  changeGiven: (as: string, givenId: string, change: GivenChange) =>
+    call("PATCH", `given/${id(givenId)}?as=${id(as)}`, parseStatus, change),
+  correctGiven: (as: string, givenId: string, questions: Question[], keys: Keys) =>
+    call("POST", `given/${id(givenId)}/correct?as=${id(as)}`, parseStatus, { questions, keys }),
+  addToGiven: (as: string, givenId: string, studentIds: string[], leaveOut: LeaveOut) =>
+    call("POST", `given/${id(givenId)}/students?as=${id(as)}`, parseStatus, { studentIds, leaveOut }),
+  takeBack: (as: string, givenId: string) => call("DELETE", `given/${id(givenId)}?as=${id(as)}`, parseStatus),
+  profile: (studentId: string) => call("GET", `students/${id(studentId)}/profile`, parseProfile),
+  saveProfile: (as: string, studentId: string, profile: ProfileBody) =>
+    call("PUT", `students/${id(studentId)}/profile?as=${id(as)}`, parseProfile, profile),
 
   // A student.
   joinWithCard: (secret: string, shared: boolean) => call("POST", "join/card", parseStatus, { secret, shared }),

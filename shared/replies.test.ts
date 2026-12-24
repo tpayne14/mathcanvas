@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseAssignment,
+  parseAssignments,
+  parseGivenList,
+  parseKeys,
   parseCaseManagers,
   parseClassCodeOpen,
   parseJoins,
@@ -78,5 +82,35 @@ describe("what the server answers about joining", () => {
     expect(() => parseStudentMe({ ...me, classes: undefined })).toThrow();
     expect(() => parseWaitingAnswer({ status: "maybe" })).toThrow();
     expect(() => parseJoins({ joins: [{ studentId: "s", name: "M", joinedAt: 1, way: "magic" }] })).toThrow();
+  });
+});
+
+describe("assignments and what was given", () => {
+  const settings = { check: "later" };
+  const question = { id: "question-one-1234", type: "number", prompt: "2 + 2", points: null };
+  const body = {
+    id: "a1",
+    organizationId: "o1",
+    boardId: "b1",
+    title: "Lines",
+    settings,
+    questions: [question],
+    version: 2,
+    createdAt: 1,
+    updatedAt: 2,
+  };
+
+  it("reads an assignment, its questions checked as the server checks them", () => {
+    expect(parseAssignment(body)).toMatchObject({ settings: { check: "later", tries: null }, given: [] });
+    expect(() => parseAssignment({ ...body, questions: [{ ...question, type: "riddle" }] })).toThrow();
+    expect(() => parseKeys(parseAssignment(body).questions, { keys: {} })).toThrow();
+    expect(parseKeys(parseAssignment(body).questions, { keys: { [question.id]: { answer: "4" } } })).toHaveProperty(
+      question.id,
+    );
+  });
+
+  it("refuses a list or a given work that isn't what was asked for", () => {
+    expect(() => parseGivenList({ given: [{ id: "g1" }] })).toThrow();
+    expect(() => parseAssignments({ assignments: {} })).toThrow();
   });
 });
