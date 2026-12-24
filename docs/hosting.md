@@ -175,7 +175,7 @@ After switching off (both steps), and in this order. This destroys what was stor
 
 ### For whoever maintains this
 
-[`scripts/deploy-api.mjs`](../scripts/deploy-api.mjs) is what CI runs. It can write only the preview's database (its one invitation statement), bucket, Worker and the Preview half of the Pages settings; it stops if Production has an `API` binding, or storage isn't in the `us` jurisdiction. It gives wrangler a temporary configuration that contains the preview alone. Its check after the deploy also asks the server, through the preview's address, whether it sees visitors' own addresses (`/api/health/ready`): the joining limits depend on that, and Cloudflare doesn't document it for service bindings.
+The preview is marked as a test site by `TEST_SITE` in `server/wrangler.jsonc` (the preview's part only): it decides which approval statement the server accepts, and the check after a deploy stops if the preview doesn't say it. [`scripts/deploy-api.mjs`](../scripts/deploy-api.mjs) is what CI runs. It can write only the preview's database (its one invitation statement), bucket, Worker and the Preview half of the Pages settings; it stops if Production has an `API` binding, or storage isn't in the `us` jurisdiction. It gives wrangler a temporary configuration that contains the preview alone. Its check after the deploy also asks the server, through the preview's address, whether it sees visitors' own addresses (`/api/health/ready`): the joining limits depend on that, and Cloudflare doesn't document it for service bindings.
 
 ## Try it
 
@@ -184,7 +184,7 @@ After switching off (both steps), and in this order. This destroys what was stor
 **As the teacher**
 
 1. Open https://redesign.mathcanvas-ano.pages.dev/class → **Sign in with Google**, with the address in `OWNER_EMAILS`. You see **Your classes**.
-2. **New class**, type a name, **Make the class**. The first time, it asks you to confirm your school or district has approved MathCanvas. That is recorded with the date, and it is meant for real use: here, you are only testing with made-up students. Real students need your school's real, written approval first.
+2. **New class**, type a name, **Make the class**. The first time, the preview says it is a test site for made-up students only and asks you to tick **I will use only made-up students here**. What you confirmed is recorded with the date, under a name of its own: it never counts as your school's approval. (The real site asks about the school's approval instead.) The class pages say **Test site: made-up students only** at the top.
 3. **Add students**: type a few made-up names, one on each line.
 4. Open the **Joining** tab. **Start a class code**, or **Make cards for the class** and print them. For one student: **Students** tab → the **⋯** button → **Cards and code**.
 

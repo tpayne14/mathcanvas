@@ -41,6 +41,8 @@ export async function loadFacts(
   request: AccessRequest,
   now: number,
   owners: readonly string[] = [],
+  /** The approval statement in force on this site (shared/classes.ts). */
+  wording: string = APPROVAL_VERSION,
 ): Promise<Facts | null> {
   const userId = actor.kind === "user" ? actor.userId : null;
   const studentId = "studentId" in request ? request.studentId : null;
@@ -76,7 +78,7 @@ export async function loadFacts(
         `SELECT id, kind, EXISTS (SELECT 1 FROM approvals WHERE organization_id = o.id AND user_id = ?2
            AND version = ?3) AS approved FROM organizations o WHERE id = ?1`,
       )
-      .bind(request.organizationId, userId, APPROVAL_VERSION)
+      .bind(request.organizationId, userId, wording)
       .first<{ id: string; kind: "school" | "individual"; approved: number }>();
     if (!row) return null;
     organizationId = row.id;

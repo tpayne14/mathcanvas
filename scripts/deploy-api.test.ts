@@ -166,7 +166,7 @@ describe("deploying the preview's server", () => {
       expect(config).toMatchObject({
         name: "mathcanvas-api-preview",
         workers_dev: false,
-        vars: { GOOGLE_CLIENT_ID: ENV.GOOGLE_CLIENT_ID },
+        vars: { GOOGLE_CLIENT_ID: ENV.GOOGLE_CLIENT_ID, TEST_SITE: "on" },
         d1_databases: [{ database_name: "mathcanvas-preview", database_id: "db-uuid" }],
         r2_buckets: [{ bucket_name: "mathcanvas-pictures-preview", jurisdiction: "us" }],
       });
@@ -329,6 +329,15 @@ describe("what the script may write", () => {
     expect(wranglerEnv({ ...ENV, CLOUDFLARE_ENV: "production" })).not.toHaveProperty("CLOUDFLARE_ENV");
   });
 
+  it("marks the preview, and only the preview, as a test site", () => {
+    const source = parseJsonc(WRANGLER_JSONC) as { vars?: object; env: { preview: { vars?: object } } };
+    expect(source.vars).toBeUndefined();
+    expect(previewConfig(source, "id", "client").vars).toEqual({ TEST_SITE: "on", GOOGLE_CLIENT_ID: "client" });
+    const unmarked = structuredClone(source);
+    delete unmarked.env.preview.vars;
+    expect(() => previewConfig(unmarked, "id", "client")).toThrow(/Stopping/);
+  });
+
   it("reads the configuration's comments and trailing commas without eating strings", () => {
     expect(parseJsonc('{ // a\n "u": "https://x/*y*/,]", /* b */ "l": [1, 2,], }')).toEqual({
       u: "https://x/*y*/,]",
@@ -341,7 +350,13 @@ describe("the check after the deploy", () => {
   const ADDRESS = "203.0.113.9";
   const site = "https://redesign.mathcanvas-ano.pages.dev";
 
-  function preview({ seesAddress = true, google = true, productionServer = false, classes = 401 } = {}) {
+  function preview({
+    seesAddress = true,
+    google = true,
+    productionServer = false,
+    classes = 401,
+    testSite = true,
+  } = {}) {
     const made = cloud();
     const json = (status: number, body: unknown) => Response.json(body, { status });
     return {
@@ -355,7 +370,8 @@ describe("the check after the deploy", () => {
             : new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } });
         }
         if (pathname === "/api/health") return json(200, { status: "ok" });
-        if (pathname === "/api/auth/providers") return json(200, { providers: google ? [{ id: "google" }] : [] });
+        if (pathname === "/api/auth/providers")
+          return json(200, { providers: google ? [{ id: "google" }] : [], ...(testSite && { testSite }) });
         if (pathname === "/api/auth/start") {
           const to = new URL("https://accounts.google.com/o/oauth2/v2/auth");
           to.searchParams.set("client_id", ENV.GOOGLE_CLIENT_ID!);
@@ -390,6 +406,7 @@ describe("the check after the deploy", () => {
 
   it.each([
     [{ google: false }, /Google is offered/],
+    [{ testSite: false }, /test site/],
     [{ classes: 200 }, /not signed in is refused/],
     [{ seesAddress: false }, /share one limit/],
     [{ productionServer: true }, /public link answers/],

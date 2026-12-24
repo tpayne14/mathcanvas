@@ -43,6 +43,7 @@ function Board({ boardId }: { boardId: string }) {
 
 function Pages() {
   const session = useSession((s) => s.session);
+  const testSite = useSession((s) => s.testSite);
   const path = useSyncExternalStore(subscribe, currentPath);
   const route = parsePath(path);
   useApplySettings(useResolvedSettings());
@@ -62,6 +63,11 @@ function Pages() {
       className="flex min-h-dvh flex-col bg-bg font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg"
     >
       <Header session={joining ? null : session} route={route} />
+      {testSite ? (
+        <p data-print="hide" className="m-0 px-2 pt-2 text-(length:--mc-text-sm) text-muted">
+          Test site: made-up students only
+        </p>
+      ) : null}
       <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path} data-scan-region="page" aria-label="Page">
         {joining ? <StudentPages /> : <Content session={session} route={route} refusal={refusal} />}
       </main>

@@ -40,11 +40,13 @@ export const parseStatus = (value: unknown): { status: "ok" } => ({
 });
 
 export function parseProviders(value: unknown): ProvidersBody {
+  const body = record(value);
   return {
-    providers: list(record(value).providers, (entry) => {
+    providers: list(body.providers, (entry) => {
       const item = record(entry);
       return { id: text(item.id), name: text(item.name) };
     }),
+    ...(body.testSite === true && { testSite: true as const }),
   };
 }
 

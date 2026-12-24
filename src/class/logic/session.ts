@@ -16,7 +16,13 @@ export type Session =
   | { status: "signed-in"; me: MeBody; offline?: true }
   | { status: "failed"; failure: Failure };
 
-export const useSession = create<{ session: Session }>(() => ({ session: { status: "loading" } }));
+/** `testSite`: this is the preview, for made-up students only, and says so. */
+export const useSession = create<{ session: Session; testSite: boolean }>(() => ({
+  session: { status: "loading" },
+  testSite: false,
+}));
+
+export const noteSite = (site: ProvidersBody) => useSession.setState({ testSite: !!site.testSite });
 
 const set = (session: Session) => useSession.setState({ session });
 
@@ -37,7 +43,9 @@ export async function loadSession(): Promise<void> {
   set({ status: "loading" });
   let providers: ProvidersBody["providers"];
   try {
-    providers = (await api.providers()).providers;
+    const site = await api.providers();
+    noteSite(site);
+    providers = site.providers;
   } catch (caught) {
     set(withoutServer(failureOf(caught)));
     return;

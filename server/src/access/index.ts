@@ -11,7 +11,8 @@ export async function authorize(
   request: AccessRequest,
   now = Date.now(),
   owners: readonly string[] = [],
+  wording?: string,
 ): Promise<Decision> {
   if (!actor) return { allowed: false };
-  return decide(actor, request, await loadFacts(db, actor, request, now, owners));
+  return decide(actor, request, await loadFacts(db, actor, request, now, owners, wording));
 }

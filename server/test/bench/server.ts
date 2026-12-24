@@ -190,6 +190,7 @@ export async function startBench({ port, dist }: { port: number; dist: string })
       if (value === undefined || name === "host" || name === "connection" || name.startsWith("x-bench-")) continue;
       headers.set(name, Array.isArray(value) ? value.join(", ") : value);
     }
+    if (req.headers["x-bench-test-site"]) headers.set("x-bench-test-site", "on");
     headers.set("CF-Connecting-IP", String(req.headers["x-bench-address"] ?? "127.0.0.1"));
     const method = req.method ?? "GET";
     const body = method === "GET" || method === "HEAD" ? undefined : await bodyOf(req);

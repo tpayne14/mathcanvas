@@ -8,7 +8,7 @@ import { failureOf, type Failure } from "./api";
 import { takeCardFromAddress, type Card } from "./cardLink";
 import { api } from "./endpoints";
 import { poll } from "./poll";
-import { startFailure } from "./session";
+import { noteSite, startFailure } from "./session";
 
 export type StudentState =
   | { status: "loading" }
@@ -97,7 +97,7 @@ export async function loadStudent(): Promise<void> {
     // Without storage nothing is said.
   }
   try {
-    await api.providers();
+    noteSite(await api.providers());
   } catch (caught) {
     const session = startFailure(failureOf(caught));
     set({

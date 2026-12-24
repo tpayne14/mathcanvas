@@ -4,11 +4,13 @@ import type { MeBody } from "../../../shared/auth";
 import { Button } from "../../ui/base";
 import { confirmApproval, keptDraft, makeClass } from "../logic/newClass";
 import { navigate } from "../logic/router";
+import { useSession } from "../logic/session";
 import { useAction } from "./hooks";
 import { setNotice } from "./notice";
 import { CHECK, CHECKBOX, Go, Problem, Screen, STACK } from "./ui";
 
 export function Approval({ me, organizationId }: { me: MeBody; organizationId: string }) {
+  const testSite = useSession((s) => s.testSite);
   const [approved, setApproved] = useState(false);
   const [needsTick, setNeedsTick] = useState(false);
   const { busy, failure, run } = useAction();
@@ -17,7 +19,7 @@ export function Approval({ me, organizationId }: { me: MeBody; organizationId: s
     event.preventDefault();
     if (!approved) return setNeedsTick(true);
     await run(async () => {
-      await confirmApproval(organizationId);
+      await confirmApproval(organizationId, testSite);
       const draft = keptDraft(organizationId);
       const made = draft && (await makeClass(draft));
       if (made?.kind === "made") {
@@ -39,7 +41,14 @@ export function Approval({ me, organizationId }: { me: MeBody; organizationId: s
   }
   return (
     <Screen heading="Before students use a class">
-      <p>Your school or district has to approve MathCanvas first. Getting that approval is your responsibility.</p>
+      {testSite ? (
+        <p>
+          This is a test site, for made-up students only. Don't add a real student. Before real students, your school or
+          district has to approve MathCanvas.
+        </p>
+      ) : (
+        <p>Your school or district has to approve MathCanvas first. Getting that approval is your responsibility.</p>
+      )}
       <p>
         <Go to={{ name: "approval-document" }}>Show a document to give your administrator</Go>
       </p>
@@ -52,7 +61,9 @@ export function Approval({ me, organizationId }: { me: MeBody; organizationId: s
             aria-describedby={needsTick && !approved ? "tick-first" : undefined}
             onChange={(e) => setApproved(e.target.checked)}
           />
-          <span>My school or district has approved MathCanvas</span>
+          <span>
+            {testSite ? "I will use only made-up students here" : "My school or district has approved MathCanvas"}
+          </span>
         </label>
         {needsTick && !approved ? (
           <p id="tick-first" role="alert" className="m-0 text-danger">

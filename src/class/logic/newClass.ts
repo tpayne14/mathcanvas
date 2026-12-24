@@ -2,7 +2,7 @@
  * Making a class. A teacher with a space of their own confirms their school's approval first: what they typed is kept
  * while they do.
  */
-import { APPROVAL_VERSION, type ClassBody, type ClassDetails } from "../../../shared/classes";
+import { approvalVersion, type ClassBody, type ClassDetails } from "../../../shared/classes";
 import type { MeBody } from "../../../shared/auth";
 import { ApiFailure, failureOf, type Failure } from "./api";
 import { api } from "./endpoints";
@@ -36,5 +36,6 @@ export async function makeClass(draft: Draft): Promise<Made> {
   }
 }
 
-/** Records that their school or district approved MathCanvas, with the words they were shown. */
-export const confirmApproval = (organizationId: string) => api.approve(organizationId, APPROVAL_VERSION);
+/** Records what they confirmed, by the words they were shown: their school's approval, or a test site's statement. */
+export const confirmApproval = (organizationId: string, testSite: boolean) =>
+  api.approve(organizationId, approvalVersion(testSite));

@@ -12,6 +12,8 @@ export const INVITATION_DAYS = 14;
 
 export interface ProvidersBody {
   providers: { id: string; name: string }[];
+  /** Present on a test site (the preview): for made-up students only. */
+  testSite?: true;
 }
 
 export interface MeBody {

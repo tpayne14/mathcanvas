@@ -5,6 +5,15 @@ import { checkName, ROSTER_MAX } from "./roster";
 /** The wording an individual teacher confirms about their school's approval. Change it when the words change. */
 export const APPROVAL_VERSION = "2026-12-draft-1";
 
+/**
+ * The statement a test site asks for instead: "I will use only made-up students here". Recorded under a name of its
+ * own, so it can never count as a school's approval.
+ */
+export const TEST_SITE_APPROVAL_VERSION = "test-site-made-up-1";
+
+/** The statement in force: a test site asks for its own, everywhere else asks about the school's approval. */
+export const approvalVersion = (testSite: boolean) => (testSite ? TEST_SITE_APPROVAL_VERSION : APPROVAL_VERSION);
+
 export interface ClassBody {
   id: string;
   organizationId: string;
