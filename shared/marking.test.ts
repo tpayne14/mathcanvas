@@ -251,7 +251,18 @@ describe("a set of answers", () => {
         (list, settings, handed, deadline, seed) => {
           const entries = asStored(list);
           const handIn: HandIn | null = handed && { madeAt: 900, receivedAt: 900, entries: handed };
-          const facts: Facts = { settings, questions, keys, entries, handIn, deadline, acceptLate: false };
+          const facts: Facts = {
+            settings,
+            questions,
+            keys,
+            entries,
+            handIn,
+            deadline,
+            acceptLate: false,
+            releasedAt: seed % 3 ? null : seed % 1000,
+            firstHandedAt: handIn && handIn.receivedAt,
+            returnedAt: null,
+          };
           const want = mark(facts);
           const mixed = [...entries].sort(
             (a, b) => ((a.n * 7 + a.deviceAt + seed) % 13) - ((b.n * 7 + b.deviceAt + seed) % 13),
@@ -283,6 +294,9 @@ describe("a set of answers", () => {
     handIn: null,
     deadline: null,
     acceptLate: false,
+    releasedAt: null,
+    firstHandedAt: null,
+    returnedAt: null,
     ...extra,
   });
   const of = (result: ReturnType<typeof mark>) => result.questions[qid("number")]!;
@@ -347,6 +361,48 @@ describe("a set of answers", () => {
     expect(of(mark(facts(list, {}, { due: 1_000, lockAfterDue: true }))).verdict).toBe("none");
     const done = mark(facts(list, { handIn }, { due: 1_000 }));
     expect([done.late, done.offline]).toEqual([true, true]);
+  });
+
+  it("does not count, while a key is held, what arrived after the student could see it", () => {
+    const list = [
+      entry("e-1", "4", { check: false, receivedAt: 100 }),
+      // With the hand-in that was first.
+      entry("e-2", "4", { check: false, deviceAt: 2, receivedAt: 200 }),
+      entry("e-3", "5", { check: false, deviceAt: 3, receivedAt: 400 }),
+    ];
+    const later = { check: "later" };
+    const at = (extra: Partial<Facts>, settings: object = later) => of(mark(facts(list, extra, settings)));
+    const released = { releasedAt: 300, firstHandedAt: 200 };
+    expect([at(released).verdict, at(released).notCounted]).toEqual(["wrong", { "e-3": "after_release" }]);
+    // Released before the hand-in: from the hand-in, its own answers included.
+    expect(at({ releasedAt: 50, firstHandedAt: 200 }).notCounted).toEqual({ "e-3": "after_release" });
+    // Not handed in: nothing can have been seen. Sent back since, or late answers counted: they count.
+    expect(at({ releasedAt: 300 }).verdict).toBe("right");
+    expect(at({ ...released, returnedAt: 350 }).verdict).toBe("right");
+    expect(at({ ...released, returnedAt: 250 }).verdict).toBe("wrong");
+    expect(at({ ...released, acceptLate: true }).verdict).toBe("right");
+    // A test's time running out settles it as handing in does.
+    expect(at({ releasedAt: 300, deadline: 350 }, { test: {} }).verdict).toBe("wrong");
+    // Practice checked right away sent its key with the work.
+    expect(at(released, {}).notCounted).toEqual({});
+  });
+
+  it("keeps an answer it couldn't read for the teacher, unless a try is right", () => {
+    const table = (id: string, cells: Record<string, string>, deviceAt: number): Entry => ({
+      ...entry(id, "", { deviceAt }),
+      questionId: qid("table"),
+      answer: { cells },
+    });
+    const partly = table("e-1", { "0,1": "3", "1,1": "5", "2,1": "8" }, 1);
+    const unread = table("e-2", { "0,1": "seven" }, 2);
+    const run = (list: Entry[]) => {
+      const result = mark(facts(list, {}, { partial: true }));
+      return [result.questions[qid("table")]!.verdict, result.questions[qid("table")]!.share, result.needsLook];
+    };
+    expect(run([partly, unread])).toEqual(["look", 2 / 3, true]);
+    expect(run([{ ...unread, deviceAt: 0 }, partly])).toEqual(["look", 2 / 3, true]);
+    const right = table("e-3", { "0,1": "3", "1,1": "5", "2,1": "7" }, 3);
+    expect(run([unread, right])).toEqual(["right", 1, false]);
   });
 
   it("lets the teacher's mark win, and keeps the computer's beside it", () => {

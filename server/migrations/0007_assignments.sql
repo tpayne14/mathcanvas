@@ -1,6 +1,6 @@
 -- Assignments, what was given out, each student's work, and students' supports (docs/phase3-plan.md, steps C1 to C5
--- and the server part of B7). The rules of 0001_base.sql hold here too: everything goes with its class, student or
--- assignment (ON DELETE CASCADE), and the triggers at the end note the rooms and pictures still to be cleared.
+-- and the server part of B7). The rules of 0001_base.sql hold here too: everything goes with its class or student
+-- (ON DELETE CASCADE), and the triggers at the end note the rooms and pictures still to be cleared.
 
 -- A teacher's own assignment. Its board is one of their boards (board_id), so saving, limits and deleting are the
 -- boards' own. The questions hold only what a student may see; what is right is in assignment_keys.
@@ -25,10 +25,11 @@ CREATE TABLE assignment_keys (
   keys TEXT NOT NULL
 ) STRICT;
 
--- An assignment given to a class: a frozen copy. Its board is in the room named by its id.
+-- An assignment given to a class: a frozen copy. Its board is in the room named by its id. It is the class's, and
+-- stays when the original is deleted (assignment_id becomes NULL).
 CREATE TABLE givens (
   id TEXT PRIMARY KEY CHECK (length(id) = 22 AND id NOT GLOB '*[^A-Za-z0-9_-]*'),
-  assignment_id TEXT NOT NULL REFERENCES assignments (id) ON DELETE CASCADE,
+  assignment_id TEXT REFERENCES assignments (id) ON DELETE SET NULL,
   class_id TEXT NOT NULL,
   organization_id TEXT NOT NULL,
   title TEXT NOT NULL,

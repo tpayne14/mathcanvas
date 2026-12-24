@@ -5,10 +5,12 @@
  */
 import { API_HEADERS, record } from "../../../shared/api";
 import { BOARD_BYTES_MAX, encodeUpdates, isClientId } from "../../../shared/boards";
-import { changesLocked, withTeacherMarks } from "../../../shared/marking";
+import { changesLocked, copyableSince, withTeacherMarks } from "../../../shared/marking";
 import {
   ENTRIES_PER_QUESTION,
   ENTRIES_PER_WORK,
+  HAND_INS_PER_WORK,
+  isTime,
   parseEntries,
   parseHandIn,
   parseMarks,
@@ -24,6 +26,7 @@ import { newId, toBase64Url } from "../ids";
 import { keepPicture, picturePrefix, pictureResponse, pictureType } from "../pictures";
 import { roomFor } from "../rooms";
 import {
+  factsOf,
   findWork,
   loadWorks,
   lockedSince,
@@ -216,7 +219,7 @@ export const workRoutes: readonly Route[] = [
         .bind(student.studentId, todayFor(now))
         .all<WorkRow>();
       const items: StudentWorkItem[] = [];
-      for (const work of await loadWorks(env.DB, results)) {
+      for (const work of await loadWorks(env.DB, results, { answers: "stale" })) {
         const { row, settings } = work;
         const minutes = settings.test?.minutes ?? null;
         items.push({
@@ -225,7 +228,7 @@ export const workRoutes: readonly Route[] = [
           due: settings.due,
           test: settings.test ? { minutes: minutes && minutes * Math.max(row.time_factor, row.extra_time) } : null,
           status: statusOf(work),
-          mark: mayKnow(work) ? withTeacherMarks(await resultOf(env.DB, work), work.questions, work.marks) : null,
+          mark: mayKnow(work, now) ? withTeacherMarks(await resultOf(env.DB, work), work.questions, work.marks) : null,
         });
       }
       return json({ work: items });
@@ -295,17 +298,39 @@ export const workRoutes: readonly Route[] = [
       const { unknown } = await keep(env.DB, work, handIn.answers, handIn.sentAt, by, now);
       // One made before the teacher sent the work back says nothing about this round.
       if (handIn.round === row.round) {
+        // What was handed in matters only where handing in locks it: nothing else is stored with it.
         const locks = changesLocked(work.settings);
-        await env.DB.batch([
+        const [added] = await env.DB.batch([
           env.DB.prepare(
             `INSERT OR IGNORE INTO work_handins (work_id, id, round, made_at, received_at, entries, by_user)
-             SELECT ?1, ?2, ?3, ?4, ?5, (SELECT json_group_array(id) FROM work_answers WHERE work_id = ?1), ?6
-             WHERE ?7 = 0 OR NOT EXISTS (SELECT 1 FROM work_handins WHERE work_id = ?1 AND round = ?3)`,
-          ).bind(row.id, handIn.id, row.round, madeAt(now, handIn.sentAt, handIn.deviceAt), now, by, Number(locks)),
+             SELECT ?1, ?2, ?3, ?4, ?5,
+               CASE WHEN ?7 THEN (SELECT json_group_array(id) FROM work_answers WHERE work_id = ?1) ELSE '[]' END, ?6
+             WHERE (?7 = 0 OR NOT EXISTS (SELECT 1 FROM work_handins WHERE work_id = ?1 AND round = ?3))
+               AND (SELECT COUNT(*) FROM work_handins WHERE work_id = ?1) < ?8`,
+          ).bind(
+            row.id,
+            handIn.id,
+            row.round,
+            madeAt(now, handIn.sentAt, handIn.deviceAt),
+            now,
+            by,
+            Number(locks),
+            HAND_INS_PER_WORK,
+          ),
           env.DB.prepare(
-            "UPDATE works SET first_handed_at = COALESCE(first_handed_at, ?2), rev = rev + 1 WHERE id = ?1",
-          ).bind(row.id, now),
+            `UPDATE works SET first_handed_at = COALESCE(first_handed_at, ?2), rev = rev + 1
+             WHERE id = ?1 AND EXISTS (SELECT 1 FROM work_handins WHERE work_id = ?1 AND round = ?3)`,
+          ).bind(row.id, now, row.round),
         ]);
+        // Not added: sent again, or (locked) after the first; else there are as many as a work may have.
+        if (added!.meta.changes === 0) {
+          const known = await env.DB.prepare(
+            `SELECT 1 AS there FROM work_handins WHERE work_id = ?1 AND (id = ?2 OR (?4 AND round = ?3))`,
+          )
+            .bind(row.id, handIn.id, row.round, Number(locks))
+            .first();
+          if (!known) throw new ApiError("limit");
+        }
       }
       work = await reload(env.DB, row.id);
       if (actor.kind !== "student") return json({ status: "ok", unknown });
@@ -322,7 +347,7 @@ export const workRoutes: readonly Route[] = [
       const from = after(context);
       let read = { latest: 0, more: false, updates: [] as { seq: number; data: Uint8Array }[] };
       // The teacher's pen says what is right, so it waits with the answers.
-      if (layer === "work" || actor.kind === "user" || maySeeMarks(await load(context.env.DB, row))) {
+      if (layer === "work" || actor.kind === "user" || maySeeMarks(await load(context.env.DB, row), context.now)) {
         if (layer === "work") await startBoard(context, row);
         read = await layerRoom(context, row, layer).readKept(from, PAGE_BYTES);
       }
@@ -343,11 +368,17 @@ export const workRoutes: readonly Route[] = [
       const { env, now } = context;
       const layer = layerOf(context);
       const id = context.url.searchParams.get("id");
-      const deviceAt = Number(context.url.searchParams.get("deviceAt"));
-      const sentAt = Number(context.url.searchParams.get("sentAt"));
+      // Digits only, and there: a missing one, or "Infinity", would slip past the lock's comparison.
+      const timeOf = (name: string) => {
+        const text = context.url.searchParams.get(name) ?? "";
+        const value = /^\d{1,16}$/.test(text) ? Number(text) : Number.NaN;
+        if (!isTime(value)) throw new ApiError("bad_request");
+        return value;
+      };
+      const deviceAt = timeOf("deviceAt");
+      const sentAt = timeOf("sentAt");
       const update = context.body as Uint8Array;
-      if (!isClientId(id) || update.byteLength === 0 || !(deviceAt >= 0) || !(sentAt >= 0))
-        throw new ApiError("bad_request");
+      if (!isClientId(id) || update.byteLength === 0) throw new ApiError("bad_request");
       if (layer === "marks" && actor.kind !== "user") throw new ApiError("not_found");
       const room = layerRoom(context, row, layer);
       const done = (seq: number) => json({ seq });
@@ -357,12 +388,16 @@ export const workRoutes: readonly Route[] = [
 
       let late = false;
       if (layer === "work") {
-        const lockedAt = lockedSince(await load(env.DB, row), now);
+        const work = await load(env.DB, row);
+        const lockedAt = lockedSince(work, now);
         if (lockedAt !== null) {
           // What the student made before it locked still arrives; nothing made after, and no one else's hand.
           if (actor.kind !== "student" || madeAt(now, sentAt, deviceAt) > lockedAt) throw new ApiError("locked");
           late = true;
         }
+        // Held back and since seen: the student's changes are kept, and marked as made afterwards.
+        const copyable = copyableSince(factsOf(work));
+        if (actor.kind === "student" && copyable !== null && now > copyable) late = true;
         await startBoard(context, row);
       }
       // The room is taken before the update is kept, so saves at once can't pass the limit between them.

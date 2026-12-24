@@ -35,7 +35,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3, Q1 corrections** (eight from the planner's review, on `shared/` and `server/`): claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
+Nothing.
 
 ---
 
@@ -50,6 +50,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, Q1 corrections** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): the planner's eight, each with a test; see the plan's section 8.
 
 - **Phase 3, F1: full-stack test bench, sign-in, classes and people** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): `/class` with sign-in, the school-approval step, classes, students, people, schools and invitations; `npm run dev:class` to try it; browser tests in `e2e-class/`, also in CI. Nothing deployed.
 

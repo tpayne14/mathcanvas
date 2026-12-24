@@ -98,7 +98,7 @@ async function setUp() {
   await kid.send("POST", `/api/work/${workId}/pictures?id=picture-0000001`, png);
   await tess.browser.send("PUT", `/api/work/${workId}/marks`, { marks: [{ questionId: null, comment: "Zebedee" }] });
   await tess.browser.get(`/api/work/${workId}`);
-  return { org, tess, made, sam: sam!, lee: lee!, workId, given: given.id };
+  return { org, tess, made, sam: sam!, lee: lee!, workId, given: given.id, assignment: assignment.id };
 }
 
 const count = async (table: string) => school.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<number>("n");
@@ -164,6 +164,27 @@ describe("deleting", () => {
     expect(log.results).toMatchObject([
       { actor_id: tess.id, action: "delete", target_kind: "class", target_id: null, class_id: null },
     ]);
+  });
+
+  it("leaves nothing about a class whose assignment's original is already gone", async () => {
+    const { tess, made, sam, workId, given, assignment } = await setUp();
+    expect((await tess.browser.send("DELETE", `/api/assignments/${assignment}`)).status).toBe(200);
+    expect(await count("givens")).toBe(1);
+    expect(await mentions(assignment)).toEqual([]);
+    expect((await tess.browser.send("DELETE", `/api/classes/${made.id}`)).status).toBe(200);
+    expect(await mentions(made.id, sam.id, "Zebedee")).toEqual([]);
+    for (const table of [
+      "givens",
+      "given_keys",
+      "works",
+      "work_answers",
+      "work_handins",
+      "work_marks",
+      "work_pictures",
+    ])
+      expect(await count(table), table).toBe(0);
+    await cleared(workId);
+    await cleared(given);
   });
 
   it("does it all or not at all", async () => {

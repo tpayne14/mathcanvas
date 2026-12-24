@@ -20,6 +20,7 @@ import { ROSTER_MAX } from "./roster";
 export const ENTRIES_PER_REQUEST = 500;
 export const ENTRIES_PER_QUESTION = 500;
 export const ENTRIES_PER_WORK = 5000;
+export const HAND_INS_PER_WORK = 200;
 export const COMMENT_MAX = 2000;
 export const EXTRA_TIME_MAX = 4;
 /** Added to a test's time for the network. */
@@ -89,10 +90,11 @@ const bad = (what: string): never => {
   throw new ApiFormatError(what);
 };
 
-const time = (value: unknown, what: string) =>
-  Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 4102444800000
-    ? (value as number)
-    : bad(`${what} is not a time.`);
+/** A time in milliseconds: a whole number up to the year 2100. */
+export const isTime = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 4102444800000;
+
+const time = (value: unknown, what: string) => (isTime(value) ? value : bad(`${what} is not a time.`));
 
 const flag = (value: unknown, what: string) => (typeof value === "boolean" ? value : bad(`${what}.`));
 

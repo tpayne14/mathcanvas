@@ -13,7 +13,8 @@ import { loadWorks, resultOf, statusOf, WORK_SELECT, type WorkRow } from "../wor
 
 interface GivenRow {
   id: string;
-  assignment_id: string;
+  /** Null once the original has been deleted. */
+  assignment_id: string | null;
   class_id: string;
   organization_id: string;
   title: string;
@@ -105,7 +106,7 @@ export const givenRoutes: readonly Route[] = [
       const roster = await visibleRoster(env.DB, userId, row.class_id, now);
       const { results } = await env.DB.prepare(`${WORK_SELECT} WHERE w.given_id = ?1`).bind(row.id).all<WorkRow>();
       const seen = results.filter((w) => roster.some((s) => s.id === w.student_id));
-      const works = await loadWorks(env.DB, seen);
+      const works = await loadWorks(env.DB, seen, { answers: "stale" });
       const students = [];
       for (const work of works) {
         const result = await resultOf(env.DB, work);

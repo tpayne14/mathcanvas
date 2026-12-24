@@ -6,6 +6,8 @@
  * is the only place a student's view is made.
  */
 import {
+  changesLocked,
+  knownSince,
   mark,
   withTeacherMarks,
   type Entry,
@@ -14,7 +16,6 @@ import {
   type Result,
   type TeacherMark,
 } from "../../shared/marking";
-import { changesLocked } from "../../shared/marking";
 import { heldBack, type Answer, type Keys, type Question, type Settings } from "../../shared/questions";
 import { variation } from "../../shared/variation";
 import { TIME_GRACE, type StudentWorkBody, type WorkStatus } from "../../shared/work";
@@ -78,17 +79,28 @@ interface AnswerRow {
   by_user: string | null;
 }
 
-/** Several students' work at once, in three queries. */
-export async function loadWorks(db: D1Database, rows: WorkRow[]): Promise<Loaded[]> {
+/** Whether the result kept with the work is still what its answers come to. */
+const fresh = (row: WorkRow) => row.result !== null && row.result_rev === row.rev;
+
+/**
+ * Several students' work at once, in three queries. `answers: "stale"` reads the answers only of work whose kept result
+ * is out of date (for lists, which need nothing else from them): the others have no `entries`.
+ */
+export async function loadWorks(
+  db: D1Database,
+  rows: WorkRow[],
+  { answers: which = "all" }: { answers?: "all" | "stale" } = {},
+): Promise<Loaded[]> {
   if (rows.length === 0) return [];
   const wanted = JSON.stringify(rows.map((r) => r.id));
   const givens = JSON.stringify([...new Set(rows.map((r) => r.given_id))]);
   const among = "work_id IN (SELECT value FROM json_each(?1))";
+  const read = which === "all" ? wanted : JSON.stringify(rows.filter((r) => !fresh(r)).map((r) => r.id));
   const [keys, answers, handIns, marks] = await db.batch([
     db
       .prepare("SELECT given_id, keys FROM given_keys WHERE given_id IN (SELECT value FROM json_each(?1))")
       .bind(givens),
-    db.prepare(`SELECT * FROM work_answers WHERE ${among} ORDER BY work_id, id`).bind(wanted),
+    db.prepare(`SELECT * FROM work_answers WHERE ${among} ORDER BY work_id, id`).bind(read),
     db
       .prepare(`SELECT h.* FROM work_handins h JOIN works w ON w.id = h.work_id AND w.round = h.round WHERE h.${among}`)
       .bind(wanted),
@@ -171,6 +183,9 @@ export function factsOf(work: Loaded): Facts {
     handIn: work.handIn,
     deadline: deadlineOf(work.row, work.settings),
     acceptLate: work.row.accept_late === 1,
+    releasedAt: work.row.released_at,
+    firstHandedAt: work.row.first_handed_at,
+    returnedAt: work.row.returned_at,
   };
 }
 
@@ -180,7 +195,7 @@ export function factsOf(work: Loaded): Facts {
  */
 export async function resultOf(db: D1Database, work: Loaded): Promise<Result> {
   const { row } = work;
-  if (row.result !== null && row.result_rev === row.rev) return JSON.parse(row.result) as Result;
+  if (fresh(row)) return JSON.parse(row.result!) as Result;
   const result = mark(factsOf(work));
   // Late is by the first time it was handed in, even after being sent back.
   result.late = row.first_handed_at !== null && work.settings.due !== null && row.first_handed_at > work.settings.due;
@@ -208,18 +223,25 @@ export function lockedSince(work: Loaded, now: number): number | null {
   return times.length ? Math.min(...times) : null;
 }
 
-/** The student may see what is right: practice checked right away, or once the teacher has released it. */
-export const mayKnow = (work: Loaded): boolean => !heldBack(work.settings) || work.row.released_at !== null;
+/**
+ * The student may see what is right: practice checked right away; held-back work once the teacher has released the key
+ * and this student has handed in or their test's time has run out. Everything that says what is right asks this.
+ */
+export function mayKnow(work: Loaded, now: number): boolean {
+  if (!heldBack(work.settings)) return true;
+  const since = knownSince(factsOf(work));
+  return since !== null && since <= now;
+}
 
 /** The teacher's marks and pen: with the answers, or on work sent back. */
-export const maySeeMarks = (work: Loaded): boolean => mayKnow(work) || work.row.returned_at !== null;
+export const maySeeMarks = (work: Loaded, now: number): boolean => mayKnow(work, now) || work.row.returned_at !== null;
 
 export async function studentView(db: D1Database, work: Loaded, now: number): Promise<StudentWorkBody> {
   const { row, settings, questions, entries } = work;
   const result = await resultOf(db, work);
   const latest = [...entries].sort((a, b) => a.deviceAt - b.deviceAt || a.n - b.n || (a.id < b.id ? -1 : 1));
   const deadline = deadlineOf(row, settings);
-  const known = mayKnow(work);
+  const known = mayKnow(work, now);
   return {
     id: row.id,
     title: row.title,
@@ -235,6 +257,6 @@ export async function studentView(db: D1Database, work: Loaded, now: number): Pr
     timeLeft: deadline === null ? null : Math.max(0, deadline - TIME_GRACE - now),
     key: known ? { keys: work.keys, results: result.questions } : "held",
     mark: known ? withTeacherMarks(result, questions, work.marks) : null,
-    teacher: maySeeMarks(work) ? work.marks : {},
+    teacher: maySeeMarks(work, now) ? work.marks : {},
   };
 }

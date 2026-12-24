@@ -60,18 +60,26 @@ async function own(context: RouteContext, action: "board.see" | "board.change") 
   return { userId, row };
 }
 
-/** Everything on a board, as one update; null for an empty one. */
+/**
+ * What a board holds now, as one update; null for an empty one. Built through a document that throws deleted content
+ * away, so nothing erased or written over goes along: merging the updates would keep it, and an answer a teacher
+ * wrote and erased would reach every student's device. Changes still waiting for one they build on are left out too.
+ */
 export async function boardContent(env: Env, roomId: string): Promise<Uint8Array | null> {
   const room = roomFor(env, roomId);
-  const updates: Uint8Array[] = [];
+  const doc = new Y.Doc({ gc: true });
   let after = 0;
   for (let more = true; more;) {
     const read = await room.read(after, 4 * 1024 * 1024);
-    updates.push(...read.updates.map((u) => u.data));
+    for (const update of read.updates) Y.applyUpdate(doc, update.data);
     after = read.updates.at(-1)?.seq ?? after;
     more = read.more && read.updates.length > 0;
   }
-  return updates.length ? Y.mergeUpdates(updates) : null;
+  if (after === 0) return null;
+  // What is waiting for a missing change would be written out as it arrived, deleted content and all.
+  doc.store.pendingStructs = null;
+  doc.store.pendingDs = null;
+  return Y.encodeStateAsUpdate(doc);
 }
 
 export const assignmentRoutes: readonly Route[] = [
@@ -189,17 +197,20 @@ export const assignmentRoutes: readonly Route[] = [
     method: "DELETE",
     path: "/api/assignments/:assignmentId",
     async handler(context) {
+      // By default only the original goes: what was given stays with its classes. `withGiven` takes that too.
       const withGiven = record(context.body ?? {}).withGiven === true;
       const { userId, row } = await own(context, "board.change");
       const { env, now } = context;
-      const { results } = await env.DB.prepare("SELECT class_id FROM givens WHERE assignment_id = ?1")
-        .bind(row.id)
-        .all<{ class_id: string }>();
-      // Students' work goes with it, so it takes saying so.
-      if (results.length && !withGiven) throw new ApiError("conflict");
-      if (results.length) {
-        await env.DB.batch(
-          [...new Set(results.map((g) => g.class_id))].map((classId) =>
+      if (withGiven) {
+        const { results } = await env.DB.prepare("SELECT DISTINCT class_id FROM givens WHERE assignment_id = ?1")
+          .bind(row.id)
+          .all<{ class_id: string }>();
+        const classes = results.map((g) => g.class_id);
+        // Students' work goes with it, so it takes the right to delete class work in every one of those classes.
+        // Asked of all of them before anything changes.
+        for (const classId of classes) await requireAccess(context, { action: "class.delete", classId });
+        await env.DB.batch([
+          ...classes.map((classId) =>
             logStatement(
               env.DB,
               {
@@ -213,9 +224,13 @@ export const assignmentRoutes: readonly Route[] = [
               now,
             ),
           ),
-        );
+          // Only of the classes just asked about; the students' work goes with each (ON DELETE CASCADE).
+          env.DB.prepare(
+            "DELETE FROM givens WHERE assignment_id = ?1 AND class_id IN (SELECT value FROM json_each(?2))",
+          ).bind(row.id, JSON.stringify(classes)),
+        ]);
       }
-      // The assignment, what was given out and the students' work go with the board (ON DELETE CASCADE).
+      // The assignment goes with its board; what was given and is left no longer points to it (ON DELETE SET NULL).
       await deleteBoard(env, row.board_id, now);
       await retryCleanups(env, 40);
       return json({ status: "ok" });

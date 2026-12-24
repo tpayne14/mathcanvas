@@ -334,6 +334,204 @@ describe("a key that is held back", () => {
   });
 });
 
+describe("what is frozen when it is given", () => {
+  it("carries nothing the teacher erased or wrote over, and opens the same", async () => {
+    const made = ok<AssignmentBody>(
+      await tess.browser.post("/api/assignments", {
+        organizationId: org,
+        title: "Lines",
+        questions: QUESTIONS,
+        keys: KEYS,
+      }),
+    );
+    const doc = new Y.Doc();
+    const sent: Uint8Array[] = [];
+    doc.on("update", (update: Uint8Array) => sent.push(update));
+    const map = doc.getMap<unknown>("m");
+    map.set("kept", "what students see");
+    map.set("answer", "erasedsecret-one");
+    map.delete("answer");
+    map.set("value", "overwrittensecret-two");
+    map.set("value", "new words");
+    const note = new Y.Map<string>();
+    map.set("note", note);
+    note.set("text", "nestedsecret-three");
+    map.delete("note");
+    const text = doc.getText("t");
+    text.insert(0, "Solve: typedsecret-four");
+    text.delete(7, 16);
+    // A change that waits for one the server never got.
+    const other = new Y.Doc();
+    other.getMap("m").set("first", 1);
+    const before = Y.encodeStateVector(other);
+    other.getMap("m").set("waiting", "pendingsecret-five");
+    sent.push(Y.encodeStateAsUpdate(other, before));
+    let n = 0;
+    for (const update of sent) {
+      ok(await tess.browser.send("POST", `/api/boards/${made.boardId}/updates?id=erased-board-${++n}`, update));
+    }
+    const given = ok<{ id: string }>(await tess.browser.post(`/api/assignments/${made.id}/give`, { classId: klass }));
+    const grid = ok<{ students: { workId: string; studentId: string }[] }>(
+      await tess.browser.get(`/api/given/${given.id}`),
+    );
+    const work = grid.students.find((x) => x.studentId === sam.id)!.workId;
+    await open(sam.browser, work);
+    const reply = await sam.browser.get(`/api/work/${work}/updates`);
+    const secrets = [
+      "erasedsecret-one",
+      "overwrittensecret-two",
+      "nestedsecret-three",
+      "typedsecret-four",
+      "pendingsecret-five",
+    ];
+    expect(secrets.filter((secret) => reply.text.includes(secret))).toEqual([]);
+    const copy = new Y.Doc();
+    for (const u of decodeUpdates(reply.raw).updates) Y.applyUpdate(copy, u.data);
+    expect(copy.getMap("m").toJSON()).toEqual(map.toJSON());
+    expect(copy.getText("t").toString()).toBe(text.toString());
+    // The teacher's own board still has them: the check can see such text.
+    const own = await tess.browser.get(`/api/boards/${made.boardId}/updates`);
+    for (const secret of secrets) expect(own.text, secret).toContain(secret);
+  });
+});
+
+describe("a released key", () => {
+  const right = () => entry("number", { text: SECRET.number });
+  const held = async (who: Browser, work: string) => {
+    const view = await see(who, work);
+    const list = ok<{ work: { id: string; mark: unknown }[] }>(await who.get("/api/student/work"));
+    expect([view.key, view.mark, view.teacher]).toEqual(["held", null, {}]);
+    expect(list.work.find((w) => w.id === work)!.mark).toBeNull();
+    expect(await boardText(who, work, "marks")).toEqual([]);
+    expect(JSON.stringify(view)).not.toContain(SECRET.number);
+  };
+
+  it("is not sent to a student who hasn't done the work: handed in, or out of time", async () => {
+    const { given, samWork, leeWork } = await setUp({ settings: { test: { minutes: 30 } } });
+    for (const work of [samWork, leeWork]) {
+      ok(await push(tess.browser, work, SECRET.pen, "&layer=marks"));
+      ok(await tess.browser.send("PUT", `/api/work/${work}/marks`, { marks: [{ questionId: null, comment: "c" }] }));
+    }
+    await open(sam.browser, samWork);
+    await handIn(sam.browser, samWork, [right()]);
+    ok(await tess.browser.send("PATCH", `/api/given/${given}`, { released: true }));
+    expect((await see(sam.browser, samWork)).key).not.toBe("held");
+    // Lee was away, and opens it now.
+    await open(lee.browser, leeWork);
+    await held(lee.browser, leeWork);
+    // Once the time is up it can't be answered any more, and the key shows.
+    await openedAgo(leeWork, 31 * 60_000);
+    const view = await see(lee.browser, leeWork);
+    expect(view.key).toMatchObject({ keys: { [qid("number")]: { answer: SECRET.number } } });
+    expect(view.teacher[""]!.comment).toBe("c");
+    expect(await boardText(lee.browser, leeWork, "marks")).toEqual([SECRET.pen]);
+  });
+
+  it("is not sent before a hand-in, and answers and drawing made after it don't count", async () => {
+    const { given, samWork, leeWork } = await setUp({ settings: { check: "later" } });
+    await open(sam.browser, samWork);
+    await open(lee.browser, leeWork);
+    await handIn(sam.browser, samWork, [entry("number", { text: "1" })]);
+    ok(await tess.browser.send("PATCH", `/api/given/${given}`, { released: true }));
+    await held(lee.browser, leeWork);
+    // Lee's first hand-in, after the release: what it carries counts.
+    await handIn(lee.browser, leeWork, [right()]);
+    expect((await review(leeWork)).mark.points).toBe(2);
+    // Sam reads the key and types it in.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const copied = right();
+    const view = ok<StudentWorkBody>(await send(sam.browser, samWork, copied));
+    expect(view.notCounted[copied.id]).toBe("after_release");
+    await handIn(sam.browser, samWork, [right()]);
+    expect((await review(samWork)).mark.points).toBe(0);
+    ok(await push(sam.browser, samWork, "copied working"));
+    const history = ok<{ entries: { by: string; late: boolean }[] }>(
+      await tess.browser.get(`/api/work/${samWork}/history`),
+    );
+    expect(history.entries.filter((e) => e.by === sam.id).map((e) => e.late)).toEqual([true]);
+    // Sent back to fix, what is made now counts again.
+    ok(await tess.browser.post(`/api/work/${samWork}/return`));
+    await send(sam.browser, samWork, right());
+    expect((await review(samWork)).mark.points).toBe(2);
+  });
+});
+
+describe("hand-ins", () => {
+  const stored = async (work: string) =>
+    (
+      await school.db
+        .prepare("SELECT id, entries FROM work_handins WHERE work_id = ?1 ORDER BY id")
+        .bind(work)
+        .all<{ id: string; entries: string }>()
+    ).results;
+
+  it("keep the list of what was handed in only where that locks it, and stop at 200", async () => {
+    const free = await setUp();
+    await open(sam.browser, free.samWork);
+    ok(await handIn(sam.browser, free.samWork, [entry("number", { text: "1" })], { id: "handin-first-one" }));
+    expect((await stored(free.samWork)).map((h) => h.entries)).toEqual(["[]"]);
+    await school.db.batch(
+      Array.from({ length: 199 }, (_, i) =>
+        school.db
+          .prepare("INSERT INTO work_handins VALUES (?1, ?2, 1, 1, 1, '[]', NULL)")
+          .bind(free.samWork, `handin-filler-${i}`),
+      ),
+    );
+    const more = await handIn(sam.browser, free.samWork);
+    expect([more.status, more.text]).toEqual([409, '{"error":{"code":"limit"}}']);
+    // One already in, sent again, is answered as before.
+    ok(await handIn(sam.browser, free.samWork, [], { id: "handin-first-one" }));
+
+    const locked = await setUp({ settings: { changeAfterHandIn: false } });
+    await open(sam.browser, locked.samWork);
+    ok(await handIn(sam.browser, locked.samWork, [entry("number", { text: "1" })]));
+    ok(await handIn(sam.browser, locked.samWork));
+    const rows = await stored(locked.samWork);
+    expect(rows.map((h) => (JSON.parse(h.entries) as string[]).length)).toEqual([1]);
+  });
+});
+
+describe("a work board's times", () => {
+  it("are whole numbers that are there, so a lock can't be slipped past", async () => {
+    const { samWork } = await setUp({ settings: { changeAfterHandIn: false } });
+    await open(sam.browser, samWork);
+    await handIn(sam.browser, samWork);
+    const now = Date.now();
+    const wrong = ["Infinity", "-Infinity", "NaN", "1.5", "-1", "1e300", "0x10", "", null, "9999999999999999"];
+    for (const value of wrong) {
+      for (const name of ["deviceAt", "sentAt"]) {
+        const times = new URLSearchParams({ deviceAt: String(now), sentAt: String(now) });
+        if (value === null) times.delete(name);
+        else times.set(name, value);
+        const reply = await sam.browser.send(
+          "POST",
+          `/api/work/${samWork}/updates?id=update-times-1&${times}`,
+          board("slipped in"),
+        );
+        expect([reply.status, reply.text], `${name}=${value}`).toEqual([400, '{"error":{"code":"bad_request"}}']);
+      }
+    }
+    expect(await boardText(tess.browser, samWork)).toEqual(["what students see"]);
+  });
+});
+
+describe("the class grid", () => {
+  it("reads answers only for work whose kept result is out of date", async () => {
+    const { given, samWork } = await setUp();
+    await open(sam.browser, samWork);
+    await handIn(sam.browser, samWork, [entry("number", { text: SECRET.number }, { check: true })]);
+    const before = ok(await tess.browser.get(`/api/given/${given}`));
+    // An answer that would break anything that reads it, added without moving the work on.
+    await school.db
+      .prepare("INSERT INTO work_answers VALUES (?1, 'unreadable-row', 'question-number', '{', 0, 0, 0, 0, 0, NULL)")
+      .bind(samWork)
+      .run();
+    expect(ok(await tess.browser.get(`/api/given/${given}`))).toEqual(before);
+    await school.db.prepare("UPDATE works SET rev = rev + 1 WHERE id = ?1").bind(samWork).run();
+    expect((await tess.browser.get(`/api/given/${given}`)).status).toBe(500);
+  });
+});
+
 describe("another student's work", () => {
   it("answers as if there were no such thing, on every endpoint of a work", async () => {
     const { samWork, leeWork } = await setUp();
@@ -677,6 +875,55 @@ describe("supports", () => {
 });
 
 describe("deleting", () => {
+  it("deletes only the original unless what was given is asked for, and that needs the right in every class", async () => {
+    // A co-teacher makes it and gives it to this class and to one of their own, and is then taken off this class.
+    const cora = await school.teacher(org, "cora");
+    ok(await tess.browser.post(`/api/classes/${klass}/staff`, { email: cora.email, role: "co-teacher" }));
+    const own = (await makeClass(cora.browser, org, "Cora's")).id;
+    await addStudents(cora.browser, own, "Kim K.");
+    const made = ok<AssignmentBody>(
+      await cora.browser.post("/api/assignments", {
+        organizationId: org,
+        title: "Cora's lines",
+        questions: QUESTIONS,
+        keys: KEYS,
+      }),
+    );
+    const at = `/api/boards/${made.boardId}`;
+    ok(await cora.browser.send("POST", `${at}/updates?id=cora-board-1`, board("still here")));
+    ok(await cora.browser.send("POST", `${at}/pictures?id=picture-0000002`, PNG));
+    const given = ok<{ id: string }>(await cora.browser.post(`/api/assignments/${made.id}/give`, { classId: klass }));
+    ok(await cora.browser.post(`/api/assignments/${made.id}/give`, { classId: own }));
+    const grid = ok<{ students: { workId: string; studentId: string }[] }>(
+      await tess.browser.get(`/api/given/${given.id}`),
+    );
+    const work = grid.students.find((x) => x.studentId === sam.id)!.workId;
+    await open(sam.browser, work);
+    ok(await push(sam.browser, work, "sam writes"));
+    ok(await tess.browser.send("DELETE", `/api/classes/${klass}/staff/${cora.id}`));
+
+    const count = () =>
+      school.db
+        .prepare(
+          `SELECT (SELECT COUNT(*) FROM assignments) || ' ' || (SELECT COUNT(*) FROM givens) || ' ' ||
+             (SELECT COUNT(*) FROM works) AS n`,
+        )
+        .first<string>("n");
+    const before = await count();
+    const refused = await cora.browser.send("DELETE", `/api/assignments/${made.id}`, { withGiven: true });
+    expect([refused.status, await count()]).toEqual([404, before]);
+    // The board by itself is never deleted from under its assignment.
+    expect((await cora.browser.send("DELETE", at)).status).toBe(409);
+
+    ok(await cora.browser.send("DELETE", `/api/assignments/${made.id}`));
+    expect(await count()).toBe(before!.replace(/^1/, "0"));
+    expect(await boardText(sam.browser, work)).toEqual(["sam writes", "still here"]);
+    expect((await sam.browser.get(`/api/work/${work}/pictures/picture-0000002`)).raw).toEqual(PNG);
+    ok(await send(sam.browser, work, entry("number", { text: SECRET.number }, { check: true })));
+    expect((await review(work)).keys).not.toBeNull();
+    expect((await school.db.prepare("SELECT * FROM board_cleanups").all()).results).toEqual([]);
+  });
+
   it("takes what was given and the students' work with the assignment, rooms and pictures too", async () => {
     const { assignment, samWork } = await setUp();
     await open(sam.browser, samWork);
@@ -691,7 +938,6 @@ describe("deleting", () => {
     // Its board is not among the teacher's boards, and isn't deleted by itself.
     expect(ok(await tess.browser.get("/api/boards"))).toMatchObject({ boards: [] });
     expect((await tess.browser.send("DELETE", `/api/boards/${assignment.boardId}`)).status).toBe(409);
-    expect((await tess.browser.send("DELETE", `/api/assignments/${assignment.id}`)).status).toBe(409);
     ok(await tess.browser.send("DELETE", `/api/assignments/${assignment.id}`, { withGiven: true }));
     for (const table of ["assignments", "assignment_keys", "givens", "given_keys", "works", "work_answers", "boards"]) {
       const count = await school.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<number>("n");

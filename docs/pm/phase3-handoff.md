@@ -13,9 +13,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md). |
 | Everything after them                       | Not started | Section 4, in order.                                                                              |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
-
-- **Q1 corrections:** eight from review (erased answers in the given board copy; released keys and answers after them; deleting an assignment; hand-in cap; board update times; an unreadable try; class grid cost). In `shared/marking.ts`, `server/src/`. Not yet started when claimed.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 

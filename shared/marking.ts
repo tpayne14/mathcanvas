@@ -4,7 +4,8 @@
  *
  * What doesn't count (but is kept and shown to the teacher): an answer not in the hand-in, when the work can't be
  * changed after it; an answer that reached the server after a test's time ran out, unless the teacher accepts it; an
- * answer made after a due date that locks; and, checked right away, checks past the number of tries.
+ * answer made after a due date that locks; while a key is held back, an answer that reached the server after the
+ * student could see the key; and, checked right away, checks past the number of tries.
  */
 import { checkAnswer, type Checked } from "./checking";
 import { COMPARE_BUDGET, type Budget } from "./mathCompare";
@@ -45,9 +46,13 @@ export interface Facts {
   deadline: number | null;
   /** The teacher counts what arrived after the time ran out. */
   acceptLate: boolean;
+  /** When the teacher released the key, the work was first handed in, and it was last sent back; or null. */
+  releasedAt: number | null;
+  firstHandedAt: number | null;
+  returnedAt: number | null;
 }
 
-export type NotCounted = "after_hand_in" | "after_time" | "after_due" | "no_tries";
+export type NotCounted = "after_hand_in" | "after_time" | "after_due" | "after_release" | "no_tries";
 
 export interface QuestionResult extends Checked {
   /** The answer the verdict is about, or else the latest one that counts. */
@@ -75,11 +80,36 @@ export const changesLocked = (settings: Settings) => settings.test !== null || !
 
 const order = (a: Entry, b: Entry) => a.deviceAt - b.deviceAt || a.n - b.n || (a.id < b.id ? -1 : 1);
 
+/**
+ * For held-back work, the moment from which the student can see the key: once it is released and they have handed in
+ * or their test's time has run out, whichever of the two releases and endings is later. Null while that hasn't been
+ * settled. A moment still to come (a test running) is given as it is.
+ */
+export function knownSince(
+  facts: Pick<Facts, "settings" | "releasedAt" | "firstHandedAt" | "deadline">,
+): number | null {
+  if (!heldBack(facts.settings) || facts.releasedAt === null) return null;
+  const ends = [facts.firstHandedAt, facts.deadline].filter((at): at is number => at !== null);
+  return ends.length ? Math.max(facts.releasedAt, Math.min(...ends)) : null;
+}
+
+/**
+ * The moment after which what arrives was perhaps copied from the key: none if the teacher has since sent the work back
+ * or counts what arrived late.
+ */
+export function copyableSince(facts: Facts): number | null {
+  const known = knownSince(facts);
+  if (known === null || facts.acceptLate) return null;
+  return facts.returnedAt !== null && facts.returnedAt >= known ? null : known;
+}
+
 function excluded(entry: Entry, facts: Facts): NotCounted | null {
   const { settings, handIn, deadline } = facts;
   if (handIn && changesLocked(settings) && !handIn.entries.includes(entry.id)) return "after_hand_in";
   if (deadline !== null && entry.receivedAt > deadline && !facts.acceptLate) return "after_time";
   if (settings.lockAfterDue && settings.due !== null && entry.madeAt > settings.due) return "after_due";
+  const copyable = copyableSince(facts);
+  if (copyable !== null && entry.receivedAt > copyable) return "after_release";
   return null;
 }
 
@@ -138,9 +168,16 @@ export function mark(facts: Facts, budget: Budget = { left: COMPARE_BUDGET * 5 }
     // The best of the tries: once right, it stays right.
     let chosen = candidates.at(-1);
     let checked: Checked = chosen ? check(chosen) : { verdict: "none", share: 0 };
+    let unread = checked.verdict === "look" ? { entry: chosen!, checked } : undefined;
     for (let i = candidates.length - 2; i >= 0 && checked.verdict !== "right"; i--) {
       const earlier = check(candidates[i]!);
+      if (earlier.verdict === "look") unread ??= { entry: candidates[i]!, checked: earlier };
       if (earlier.verdict === "right" || earlier.share > checked.share) [chosen, checked] = [candidates[i], earlier];
+    }
+    // Unless one is right, an answer that couldn't be read still waits for the teacher, with the best share so far.
+    if (unread && checked.verdict !== "right") {
+      chosen = unread.entry;
+      checked = { ...unread.checked, share: Math.max(checked.share, unread.checked.share) };
     }
     const shown = chosen ?? counted.at(-1);
     result.questions[question.id] = {

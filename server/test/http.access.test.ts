@@ -66,6 +66,8 @@ interface Call {
   students?: boolean | "only";
   /** For someone allowed: there may be nothing to do it with, answered "bad request". */
   empty?: boolean;
+  /** Sets apart two calls of one endpoint that need different rights. */
+  variant?: string;
   /** For grouping: the endpoint. */
   endpoint: string;
 }
@@ -334,7 +336,13 @@ function calls(world: World): Call[] {
       needs: change,
       body: { title: "New", settings: {}, questions: QUESTIONS, keys: KEYS, version: 1 },
     });
-    add("DELETE /api/assignments/:assignmentId", at, { needs: change, body: { withGiven: true } });
+    add("DELETE /api/assignments/:assignmentId", at, { needs: change, body: {} });
+    const taken = givens.filter((g) => g.assignmentId === assignment.id).map((g) => g.classId);
+    add("DELETE /api/assignments/:assignmentId", at, {
+      needs: [...change, ...taken.map((classId): AccessRequest => ({ action: "class.delete", classId }))],
+      body: { withGiven: true },
+      variant: "with what was given",
+    });
     for (const classId of classIds) {
       add("POST /api/assignments/:assignmentId/give", at, {
         needs: [...change, { action: "assignments.manage", classId }],
@@ -608,7 +616,7 @@ describe("every endpoint, as everyone", () => {
         const tried = new Set<string>();
         let dirty = false;
         for (const [actor, call] of allowed) {
-          const kind = `${JSON.stringify(actor)} ${call.endpoint} ${!!call.absent} ${!!call.empty}`;
+          const kind = `${JSON.stringify(actor)} ${call.endpoint} ${!!call.absent} ${!!call.empty} ${call.variant ?? ""}`;
           if (tried.has(kind)) continue;
           if (dirty) await fill(world);
           dirty = call.method !== "GET";
