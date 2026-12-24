@@ -37,7 +37,6 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 ## In progress
 
 - **Phase 3, three follow-ups to P1** (CI finishes again with the browser tests in shards; the approval step on the preview; the board at the largest sizes): claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
-- **Phase 3, F3: boards online** ([handoff](phase3-handoff.md), section 4). Claimed 24 December 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
 
@@ -52,6 +51,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, F3: boards online** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): My boards and boards saved online, a queue that keeps changes on the device until the server has them (students' work will use it), and the device's own board left alone unless its teacher asks for a copy. Tested on a computer; nothing deployed. Pictures stay inside the board.
 
 - **Phase 3, P1 built and the own-device card correction** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): an own-device card asks "Is this your own device?"; CI can put the classes server on the `redesign` preview (`scripts/deploy-api.mjs`), off until the owner switches it on; the owner's steps are in [`hosting.md`](../hosting.md). Nothing deployed.
 

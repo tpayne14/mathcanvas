@@ -14,12 +14,12 @@ Keep this section true: it is changed in the same push as the work it describes.
 | F2. Joining                                 | Done                       | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed.                                                 |
 | Q2a. The question box                       | Done                       | On the device only; no screen of the app reaches it yet (Q2b). Try it with `npm run dev:class`, then `/e2e-class/page/questions.html?view=board&state=answer`. |
 | P1. On the preview, and a card correction   | Built; waits for the owner | Nothing is deployed until the owner does the steps in [`hosting.md`](../hosting.md), "Classes on the preview".                                                 |
-| F3. Boards online                           | In progress                | Being built since 24 December.                                                                                                                                 |
+| F3. Boards online                           | Done                       | My boards and boards saved online at `/class/board/:id`. Pictures stay inside the board. Nothing deployed.                                                     |
 | Everything after them                       | Not started                | Section 4, in order: Q2b.                                                                                                                                      |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
-- **F3:** built and pushed: the queue of changes (`src/class/logic/sync/`) with unit tests and the property test (stand-in server and real Worker), `?as=` on the server, `/class/boards` and `/class/board/:id` (`src/class/logic/boards/`, `screens/boards/`, the `keeper` prop of `App`), the device's old board (read only), and a warning on signing out. Browser tests in `e2e-class/boards.spec.ts` pass (two browsers, offline, closed mid-send, signing out with something waiting, full, deleted elsewhere, My boards, the device's board never uploading by itself, layout and axe), the students' unsent work is tested (`sync/student.test.ts`), and each protection has been broken once and seen to fail a test. **Next:** pictures (they stay inside the board; a proposal for keeping them apart), docs, CI.
+- None from F3.
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
 
@@ -99,6 +99,14 @@ Making, printing and cancelling cards; personal codes; the class code and its wa
 4. A picture too large to stay inside the board goes to the pictures endpoint.
 
 F3's queue is written so students' work uses it too (Q3).
+
+**What F3 built, and what it left for the steps after it**
+
+- **The queue** ([`src/class/logic/sync/`](../../src/class/logic/sync/sync.ts)) knows nothing of boards. `createSync({ board, names, doc, transport, ...browserParts() })`. A change is written on the device before it is called kept, and leaves the queue only after the server says it has it. **A change to it must keep its property tests passing** (`sync/property.test.ts`, `server/test/sync.test.ts`).
+- **Q2b:** `openBoard(userId, boardId)` ([`logic/boards/open.ts`](../../src/class/logic/boards/open.ts)) gives the workspace, and `App` takes it with a `keeper` (where the work is, a small warning button, its own menu items). `newBoard(userId, organizationId, name, content)` makes one from content. An assignment's board can't be deleted from My boards (the server answers `conflict`); Q2b has to say that in words, or leave such boards out of the list.
+- **Q3:** `transportTo({ path: "work/<id>", as: studentId, clocks: true })` with `names: studentNames(studentId)`: the queue of unsent changes stays when a shared device is cleared and only that student's code opens it; the copy of the board goes. `sync/student.test.ts` covers it. Q3 still has to call `sendWaiting` when the student is signed in again, `lockTeachersWork(true)` on every opening, and say what `locked` means (handed in). A student's screens must not use the teacher's `rememberMe`.
+- **Every request says whose it is** (`?as=`); the server refuses one that doesn't match the sign-in. Keep that on new update routes.
+- **Not done:** pictures kept apart from the board (they are inside it, so a board holds at most 20 MB of changes, pictures included); changes from elsewhere arrive on opening, on coming back and every 30 seconds, not live (L1); nothing has run against Cloudflare.
 
 ### Q1. Questions, checking and their server (C1 to C5), beside F1
 
