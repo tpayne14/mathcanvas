@@ -178,7 +178,16 @@ test.describe("grid math, step P4: voice", () => {
     await talk(page, "x squared plus one");
     await expect.poll(() => allRows(page)).toEqual([[["x^2", "+", "1"]]]);
     // One Escape leaves the writing with the block still selected: it takes the next sum as a new row.
+    // Slow frames, as on a busy CI machine: leaving the writing takes effect a frame after the key.
+    await page.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => window.setTimeout(() => frame(callback), 400);
+    });
     await page.keyboard.press("Escape");
+    // Speaking while the box is still open would type into it: wait until the writing has closed and the block has
+    // the focus, as a person does who speaks after the key.
+    await expect(page.locator(".mc-grid-editor")).toHaveCount(0);
+    await expect(page.locator(".mc-objects > [data-object-type=gridMath]")).toBeFocused();
     await talk(page, "x equals two");
     await expect.poll(async () => (await allRows(page))[0]!.length).toBe(2);
   });

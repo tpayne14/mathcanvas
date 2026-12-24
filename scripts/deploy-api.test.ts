@@ -404,7 +404,7 @@ describe("CI", () => {
 
   it("deploys the server only from redesign with the switch on, after every test job", () => {
     const api = job("api-preview");
-    expect(api).toContain("needs: [check, e2e, e2e-class]");
+    expect(api).toContain("needs: [check, e2e, e2e-webkit, e2e-class]");
     expect(api).toContain("github.ref == 'refs/heads/redesign'");
     expect(api).toContain("vars.CLASSES_PREVIEW == 'on'");
     expect(api).toContain("github.event_name != 'pull_request'");
@@ -413,15 +413,40 @@ describe("CI", () => {
 
   it("holds the site back when the server's deploy fails, and not when it is switched off", () => {
     const site = job("deploy");
-    expect(site).toContain("needs: [check, e2e, e2e-class, api-preview]");
+    expect(site).toContain("needs: [check, e2e, e2e-webkit, e2e-class, api-preview]");
     for (const part of [
       "!cancelled()",
       "needs.check.result == 'success'",
       "needs.e2e.result == 'success'",
+      "needs.e2e-webkit.result == 'success'",
       "needs.e2e-class.result == 'success'",
       "(needs.api-preview.result == 'success' || needs.api-preview.result == 'skipped')",
     ]) {
       expect(site).toContain(part);
+    }
+  });
+
+  it("passes the Chromium tests only when every part of them passed, under the name main requires", () => {
+    expect(job("e2e-chromium")).toContain("shard: [1, 2, 3, 4]");
+    expect(job("e2e-chromium")).toContain("--shard=${{ matrix.shard }}/${{ strategy.job-total }}");
+    expect(job("e2e-chromium")).toContain("name: playwright-report-chromium-${{ matrix.shard }}");
+    const gate = job("e2e");
+    expect(gate).toContain("name: e2e (chromium)");
+    expect(gate).toContain("needs: e2e-chromium");
+    // Skipped would count as passed.
+    expect(gate).toContain("if: always() &&");
+    expect(gate).toContain('run: test "${{ needs.e2e-chromium.result }}" = success');
+    expect(job("e2e-webkit")).toContain("name: e2e (webkit-board)");
+  });
+
+  it("lets a run of redesign or main finish, and never deploys an older commit over a newer one", () => {
+    expect(ci).toContain(
+      "cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/redesign' }}",
+    );
+    for (const name of ["api-preview", "deploy"]) {
+      expect(job(name)).toContain("if: github.run_attempt > 1");
+      expect(job(name)).toContain('[ "$head" != "$GITHUB_SHA" ]');
+      expect(job(name).indexOf("run_attempt > 1")).toBeLessThan(job(name).indexOf("run: npm ci"));
     }
   });
 });

@@ -13,8 +13,10 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A newer push replaces an older run on the same branch, except on main, where every deploy finishes.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A newer push replaces an older run on the same branch, except on main and redesign, where a run that has started
+  # finishes and deploys: with pushes every few minutes, none ever finished. Only the newest waiting run is kept, and
+  # runs of one branch go one at a time in the order they were pushed, so a deploy never goes back to an older commit.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/redesign' }}
 
 # Actions are pinned by full commit, not by tag, so a moved tag can't change what runs (docs/security-design.md,
 # section 8.3). To update one, look up the new tag's commit (git ls-remote --tags https://github.com/actions/<name>)
@@ -44,19 +46,18 @@ jobs:
       - run: npm test -- --reporter=default --reporter=hanging-process
         timeout-minutes: 6
 
-  e2e:
-    # Side by side: every test on MathCanvas's own board in Chromium, and board.spec.ts in WebKit (webkit-board,
-    # docs/canvas-plan.md, step 17). Excalidraw, and its own project, went in 1.8.
-    # After check, so a lint or format slip stops the run before the slow browser jobs start.
+  e2e-chromium:
+    # Every test on MathCanvas's own board in Chromium, in four parts side by side: in one, it took 26 to 40 minutes,
+    # by the runner. After check, so a lint or format slip stops the run before the slow browser jobs start.
     needs: check
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, webkit-board]
-    name: e2e (${{ matrix.project }})
+        shard: [1, 2, 3, 4]
+    name: e2e chromium, part ${{ matrix.shard }} of 4
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -64,16 +65,50 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.project == 'webkit-board' && 'webkit' || 'chromium' }}
+      - run: npx playwright install --with-deps chromium
       # Includes the axe-core scans (any serious or critical violation fails the build) and runs under the hosted
       # app's Content-Security-Policy from public/_headers.
-      - run: npm run test:e2e -- --project=${{ matrix.project }}
-        env:
-          PW_WEBKIT: ${{ matrix.project == 'webkit-board' && '1' || '' }}
+      - run: npm run test:e2e -- --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: failure()
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-chromium-${{ matrix.shard }}
+          path: playwright-report
+          retention-days: 14
+
+  e2e:
+    # The one result for the Chromium tests, under the name main's ruleset requires: every part must have passed. It
+    # runs even when they didn't, because a required check that is skipped counts as passed.
+    name: e2e (chromium)
+    needs: e2e-chromium
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.e2e-chromium.result }}" = success
+
+  e2e-webkit:
+    # board.spec.ts in Safari's engine (webkit-board, docs/canvas-plan.md, step 17).
+    name: e2e (webkit-board)
+    needs: check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:e2e -- --project=webkit-board
+        env:
+          PW_WEBKIT: "1"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: failure()
+        with:
+          name: playwright-report-webkit-board
           path: playwright-report
           retention-days: 14
 
@@ -104,7 +139,7 @@ jobs:
     # The classes server for the preview (scripts/deploy-api.mjs; docs/hosting.md, "Classes on the preview"). Only for
     # pushes to redesign, only once the owner has set the repository variable CLASSES_PREVIEW to "on", and only after
     # every test job. It never touches production.
-    needs: [check, e2e, e2e-class]
+    needs: [check, e2e, e2e-webkit, e2e-class]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/redesign' && vars.CLASSES_PREVIEW == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -118,6 +153,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Runs go one at a time in push order, so only a re-run of an old one could put an older commit over a newer.
+      - name: Never put an older commit over a newer one
+        if: github.run_attempt > 1
+        run: |
+          head=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_REF_NAME has a newer commit than this run. Use Run workflow on the branch instead."
+            exit 1
+          fi
       - run: npm ci
       - run: node scripts/deploy-api.mjs
         env:
@@ -130,10 +174,10 @@ jobs:
     # (docs/hosting.md).
     # A failed server deploy holds the site back, so screens never go out ahead of the server they expect. With the
     # server's job switched off (skipped), the site goes out as before.
-    needs: [check, e2e, e2e-class, api-preview]
+    needs: [check, e2e, e2e-webkit, e2e-class, api-preview]
     if: >-
       !cancelled() && needs.check.result == 'success' && needs.e2e.result == 'success' &&
-      needs.e2e-class.result == 'success' &&
+      needs.e2e-webkit.result == 'success' && needs.e2e-class.result == 'success' &&
       (needs.api-preview.result == 'success' || needs.api-preview.result == 'skipped') &&
       github.event_name != 'pull_request' && vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
@@ -149,6 +193,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Runs go one at a time in push order, so only a re-run of an old one could put an older commit over a newer.
+      - name: Never put an older commit over a newer one
+        if: github.run_attempt > 1
+        run: |
+          head=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_REF_NAME has a newer commit than this run. Use Run workflow on the branch instead."
+            exit 1
+          fi
       - run: npm ci
       # A production build: unlike the e2e build, it has no test hooks. Only the redesign preview offers classes from
       # the board's menu; the public test link (main) doesn't until they are switched on.

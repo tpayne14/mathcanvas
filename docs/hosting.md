@@ -75,7 +75,7 @@ This is about the public link, and the board anywhere. What classes add on the p
 
 ## Classes on the preview
 
-This puts classes (sign-in, classes, students joining) on **https://redesign.mathcanvas-ano.pages.dev**, so you can try them. The public link is not touched. GitHub does the work; you give it five things and switch it on. Allow about 45 minutes of your own time, and about 45 more of waiting.
+This puts classes (sign-in, classes, students joining) on **https://redesign.mathcanvas-ano.pages.dev**, so you can try them. The public link is not touched. GitHub does the work; you give it five things and switch it on. Allow about 45 minutes of your own time, and about half an hour more of waiting.
 
 **Made-up students only.** No real student's name, work or device, until your school has approved MathCanvas in writing and the privacy documents are done ([the plan](phase3-plan.md), section 1).
 
@@ -138,9 +138,9 @@ You should not be asked for a payment card anywhere in this part.
 11. Open the **Variables** tab → **New repository variable**: **Name** `GOOGLE_CLIENT_ID`, **Value** the client ID from step 7 (it ends `.apps.googleusercontent.com`) → **Add variable**. `CLOUDFLARE_ACCOUNT_ID` should already be listed.
 12. Still on **Variables**, **New repository variable**: **Name** `CLASSES_PREVIEW`, **Value** `on`. This is the switch.
 13. Open the **Actions** tab → **CI** on the left → **Run workflow** (right side) → **Use workflow from**: **Branch: redesign** → **Run workflow**. A run appears; after a minute it lists the jobs.
-14. Wait, about 45 minutes. You should see green ticks on every job, including **api-preview** and **deploy**. Open **deploy** → **Check the preview's server**: it lists lines starting `Checked:` and ends `Try it at https://redesign.mathcanvas-ano.pages.dev/class`.
+14. Wait, about half an hour (longer if another run of `redesign` is already going: yours waits its turn). You should see green ticks on every job, including **api-preview** and **deploy**. Open **deploy** → **Check the preview's server**: it lists lines starting `Checked:` and ends `Try it at https://redesign.mathcanvas-ano.pages.dev/class`.
 
-**If something is red,** click it: the last lines say what is wrong in plain words (a missing name, a permission, R2 not switched on). Fix it, then on that run press **Re-run failed jobs**. It is safe to run again: it never deletes or replaces anything. If **api-preview** is red, the site is not updated, so nothing half-done goes out.
+**If something is red,** click it: the last lines say what is wrong in plain words (a missing name, a permission, R2 not switched on). Fix it, then on that run press **Re-run failed jobs**. (If it says the branch has a newer commit, start again with step 13 instead.) It is safe to run again: it never deletes or replaces anything. If **api-preview** is red, the site is not updated, so nothing half-done goes out.
 
 After this, every push to `redesign` updates the server and the site together.
 
