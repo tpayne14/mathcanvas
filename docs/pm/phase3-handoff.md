@@ -11,8 +11,9 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.      |
 | F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.  |
 | Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md). |
-| F2. Joining                                 | In progress | Being built.                                                                                      |
-| Everything after them                       | Not started | Section 4, in order.                                                                              |
+| F2. Joining                                 | In progress | Being built since 24 December.                                                                    |
+| Q2a. The question box                       | In progress | Being built since 24 December.                                                                    |
+| Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
 
@@ -97,11 +98,22 @@ F3's queue is written so students' work uses it too (Q3).
 4. **The student's board** is a `BoardRoom` of its own. The student and the class's staff reach it through the access rules' `work.see` and `work.write`; an aide's writing is recorded.
 5. **Due, late, locked, time limits** by the server's clock. Work finished offline is marked so.
 
-### Q2. Making an assignment (C1, C3, C4, C12)
+### Q2a. The question box (C1, C3, C4, C12's parts), beside F2
 
-From Q1: a question's id is the app's (`isClientId`), kept in `shared/questions.ts`'s `Question`, and the board's object carries it. Never put a key in the board. Text may hold `[[a]]` where a test makes numbers. Reply types are in `shared/work.ts`; there are no reply parsers for these endpoints yet, so write them with the API client.
+Everything about showing, answering and editing one question, on the device only. It doesn't need online boards.
 
-The question box as an object on the board (`src/doc/`): checked commands, sync, outline, reading order, voice, key hint, print. All eight types, from the + menu's Questions. Locks a student can't undo. The answer key kept apart from the board. The form that makes the same board. Settings and giving it out.
+1. **First, a small server fix** (its own commit): a student reading the `marks` layer (`GET /api/work/:id/updates?layer=marks`) gets every update, so a comment or answer a teacher wrote there and erased still reaches the device. Give students that layer as it is now, rebuilt through a document that throws deleted content away, as `boardContent` does. Staff and the history keep everything. A test plants erased text and looks for it in the bytes.
+2. **The board object** `question` in `src/doc/`: a frame (place, size, page) and the question's id. **Nothing else:** no text, choices, settings, answers or key, because the numbers differ between students and a key must never be on a board. What to show comes from outside, by id. It goes through validation, commands, clipboard, sync, outline, reading order, describing, voice names, key hints (`src/ui/hints.ts`), print and export, as every object does. Copying one asks its source for a new id and a copy of its content.
+3. **A slot, so the free app stays free.** `src/canvas` and `src/doc` know only the frame. What is inside is given to the canvas by whoever opens it (the class area). Without one, the box reads "A question from a class assignment" and is otherwise an ordinary object. The free app's + menu doesn't offer questions and downloads none of `src/class/`.
+4. **The source of questions**, `src/class/logic/questions/`: a store of `Question` and `Key` by id (`shared/questions.ts`), kept apart, with add, change, copy, remove, reorder, and undo that agrees with the board's (removing a box and undoing brings its content back). It can hand over `{questions, keys}` in reading order for saving. No server calls yet: Q2b connects it.
+5. **All eight types, in four states**, `src/class/screens/questions/`: being made, being answered, being looked at (with verdicts and parts right or wrong, in words and shapes as well as color), and printed. The answer goes out as `shared/questions.ts`'s `Answer`; where it is kept isn't this step's business. Math entry, the graph, tables and geometry reuse the app's own parts. An open answer can be typed or dictated; drawing is done on the board beside it.
+6. **Editing a question**: its text, choices, points, right answer, form (equal or exact), tolerance, and made-up numbers (`[[a]]`) with a preview. A key that can't be read by `shared/mathRead.ts` is refused while it is being typed, with the reason. "Try it" checks an answer with `shared/checking.ts`.
+7. **Locks:** in the student's state nothing the teacher placed can be moved, changed, deleted or unlocked, by mouse, keys, voice, paste, undo or the outline (3.10).
+8. A page on the test bench only, showing every type in every state, for the browser tests: every type answered by keyboard alone, by touch, with a screen reader's names checked, axe in every theme, and the overlap check at every text and button size.
+
+### Q2b. Making and giving an assignment (after F3)
+
+The list of a teacher's assignments; opening one as a board with the question source connected and saved with its version; the + menu's Questions; the form that makes the same board; settings; the Test switch; giving it to a class or some students, with who gets fewer questions and which; corrections; adding a student later; deleting (what was given stays, unless asked: `withGiven`). Reply parsers for these endpoints in `shared/`. The server can't tell when a teacher types the answer on the board itself, so say plainly in the settings that students see everything on the board.
 
 ### Q3. Doing an assignment (C6, C9)
 
