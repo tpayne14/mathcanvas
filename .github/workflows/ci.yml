@@ -77,11 +77,34 @@ jobs:
           path: playwright-report
           retention-days: 14
 
+  e2e-class:
+    # The class area against the whole thing on this runner: the built app, the Worker with local storage and a
+    # made-up sign-in provider (scripts/dev-class.mjs). Nothing outside the runner is used.
+    needs: check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e-class
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: failure()
+        with:
+          name: playwright-report-class
+          path: playwright-report
+          retention-days: 14
+
   deploy:
     # Publishes to Cloudflare Pages once every check passes. main is the test link; other branches get preview links.
     # Skipped until the repository has the CLOUDFLARE_ACCOUNT_ID variable and CLOUDFLARE_API_TOKEN secret
     # (docs/hosting.md).
-    needs: [check, e2e]
+    needs: [check, e2e, e2e-class]
     if: github.event_name != 'pull_request' && vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10

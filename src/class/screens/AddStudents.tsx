@@ -60,22 +60,24 @@ export function AddStudents({ c }: { c: ClassBody }) {
               <li key={index} className={ROW}>
                 <fieldset className="m-0 min-w-0 border-0 p-0">
                   <legend className={`p-0 font-bold ${WRAP}`}>{candidate.name}</legend>
-                  {[null, ...candidate.matches].map((studentId, n) => (
-                    <label key={n} className={CHECK}>
-                      <input
-                        type="radio"
-                        name={`match-${index}`}
-                        className={CHECKBOX}
-                        checked={candidate.sameAs === studentId}
-                        onChange={() => set(index, studentId)}
-                      />
-                      <span className={WRAP}>
-                        {studentId === null
-                          ? "A new student"
-                          : `The student you already teach${candidate.matches.length > 1 ? ` (${n})` : ""}`}
-                      </span>
-                    </label>
-                  ))}
+                  <div className="flex flex-col gap-(--mc-size-gap)">
+                    {[null, ...candidate.matches].map((studentId, n) => (
+                      <label key={n} className={CHECK}>
+                        <input
+                          type="radio"
+                          name={`match-${index}`}
+                          className={CHECKBOX}
+                          checked={candidate.sameAs === studentId}
+                          onChange={() => set(index, studentId)}
+                        />
+                        <span className={WRAP}>
+                          {studentId === null
+                            ? "A new student"
+                            : `The student you already teach${candidate.matches.length > 1 ? ` (${n})` : ""}`}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
               </li>
             ) : null,
@@ -111,7 +113,7 @@ export function AddStudents({ c }: { c: ClassBody }) {
             setInput(e.target.value);
             setFileNote("");
           }}
-          className={`w-full rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-3 font-sans text-(length:--mc-text-base) text-fg ${FOCUS_RING}`}
+          className={`field-sizing-content min-h-48 w-full rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-3 font-sans text-(length:--mc-text-base) text-fg ${FOCUS_RING}`}
         />
       </div>
       <div className="flex w-full flex-col gap-1">

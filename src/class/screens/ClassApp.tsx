@@ -30,11 +30,8 @@ export function ClassApp() {
       data-class-area
       className="flex min-h-dvh flex-col bg-bg font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg"
     >
-      <a className="skip-link" href="#class-main">
-        Skip to content
-      </a>
       <Header session={session} route={route} />
-      <main id="class-main" tabIndex={-1} className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path}>
+      <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path}>
         <Content session={session} route={route} refusal={refusal} />
       </main>
       <LiveRegions />

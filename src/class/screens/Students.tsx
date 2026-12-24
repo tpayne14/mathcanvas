@@ -1,19 +1,19 @@
 /** A class's students: the list, and what can be done with one. */
 import { MoreHorizontal } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
 import type { ClassBody, StudentBody } from "../../../shared/classes";
 import { checkName } from "../../../shared/roster";
-import { Button, Dialog, Field, Menu } from "../../ui/base";
+import { Button, Dialog } from "../../ui/base";
 import { ApiFailure } from "../logic/api";
 import { save } from "../logic/changes";
 import { api } from "../logic/endpoints";
 import { may } from "../logic/permissions";
 import { useAction, useLoad } from "./hooks";
-import { Confirm, Go, LIST, PRIMARY_LINK, Problem, ROW, STACK, WRAP } from "./ui";
+import { Confirm, Go, LIST, NameField, PRIMARY_LINK, Problem, ROW, STACK, WRAP } from "./ui";
 import { focusHeading } from "./focus";
 import { NAME_PROBLEMS } from "./words";
 
-type Asking = { what: "rename" | "helpers" | "take-out" | "delete"; student: StudentBody };
+type Asking = { what: "actions" | "rename" | "helpers" | "take-out" | "delete"; student: StudentBody };
 
 export function Students({ c }: { c: ClassBody }) {
   const { data, failure, reload } = useLoad(c.id, () => api.students(c.id));
@@ -21,6 +21,8 @@ export function Students({ c }: { c: ClassBody }) {
   const [said, setSaid] = useState("");
   const action = useAction();
   const allowed = may(c);
+  // The row's button, where focus goes back when a dialog about that student closes.
+  const opener = useRef<HTMLElement | null>(null);
 
   const close = () => {
     setAsking(null);
@@ -53,27 +55,48 @@ export function Students({ c }: { c: ClassBody }) {
           <li key={student.id} className={ROW}>
             <span className={`font-bold ${WRAP}`}>{student.name}</span>
             {allowed.change ? (
-              <Menu
+              <Button
                 iconOnly
                 icon={<MoreHorizontal size={20} />}
                 aria-label={`Actions for ${student.name}`}
-                align="end"
-                items={[
-                  { label: "Rename", onSelect: () => setAsking({ what: "rename", student }) },
-                  { label: "Case managers", onSelect: () => setAsking({ what: "helpers", student }) },
-                  { label: "Take out of this class", onSelect: () => setAsking({ what: "take-out", student }) },
-                  { label: "Delete the student", onSelect: () => setAsking({ what: "delete", student }) },
-                ]}
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                  opener.current = event.currentTarget;
+                  setAsking({ what: "actions", student });
+                }}
               />
             ) : null}
           </li>
         ))}
       </ul>
 
+      {asking?.what === "actions" ? (
+        <Dialog open title={asking.student.name} onClose={close} returnFocus={opener}>
+          <div className={`${STACK} items-stretch`}>
+            {(
+              [
+                ["rename", "Rename"],
+                ["helpers", "Case managers"],
+                ["take-out", "Take out of this class"],
+                ["delete", "Delete the student"],
+              ] as const
+            ).map(([what, words]) => (
+              <Button
+                key={what}
+                variant={what === "delete" ? "danger" : "default"}
+                onClick={() => setAsking({ what, student: asking.student })}
+              >
+                {words}
+              </Button>
+            ))}
+          </div>
+        </Dialog>
+      ) : null}
       {asking?.what === "rename" ? (
         <Rename
           student={asking.student}
           classId={c.id}
+          returnFocus={opener}
           onClose={close}
           onSaved={async (name) => {
             close();
@@ -83,12 +106,15 @@ export function Students({ c }: { c: ClassBody }) {
           onReload={reload}
         />
       ) : null}
-      {asking?.what === "helpers" ? <CaseManagers student={asking.student} onClose={close} /> : null}
+      {asking?.what === "helpers" ? (
+        <CaseManagers student={asking.student} onClose={close} returnFocus={opener} />
+      ) : null}
       {asking?.what === "take-out" ? (
         <Confirm
           heading="Take this student out of the class?"
           confirm="Take out"
           keep="Keep them"
+          returnFocus={opener}
           onClose={close}
           busy={action.busy}
           failure={action.failure}
@@ -110,6 +136,7 @@ export function Students({ c }: { c: ClassBody }) {
           heading="Delete this student?"
           confirm="Delete the student"
           keep="Keep them"
+          returnFocus={opener}
           onClose={close}
           busy={action.busy}
           failure={action.failure}
@@ -133,12 +160,14 @@ export function Students({ c }: { c: ClassBody }) {
 function Rename({
   student,
   classId,
+  returnFocus,
   onClose,
   onSaved,
   onReload,
 }: {
   student: StudentBody;
   classId: string;
+  returnFocus: RefObject<HTMLElement | null>;
   onClose(): void;
   onSaved(name: string): void;
   onReload(): Promise<unknown>;
@@ -175,6 +204,7 @@ function Rename({
     <Dialog
       open
       title="Rename"
+      returnFocus={returnFocus}
       onClose={onClose}
       footer={
         <>
@@ -186,13 +216,13 @@ function Rename({
       }
     >
       <form noValidate onSubmit={(e) => void submit(e)}>
-        <Field
+        <NameField
           label="Name"
           hint="A first name and last initial is enough."
           value={name}
           error={error}
           maxLength={80}
-          onChange={(e) => setName(e.target.value)}
+          onChange={setName}
         />
       </form>
       <Problem failure={action.failure} />
@@ -201,7 +231,15 @@ function Rename({
 }
 
 /** Who else in the school sees this student, and only this student. */
-function CaseManagers({ student, onClose }: { student: StudentBody; onClose(): void }) {
+function CaseManagers({
+  student,
+  returnFocus,
+  onClose,
+}: {
+  student: StudentBody;
+  returnFocus: RefObject<HTMLElement | null>;
+  onClose(): void;
+}) {
   const { data, failure, reload } = useLoad(student.id, () => api.caseManagers(student.id));
   const [email, setEmail] = useState("");
   const [said, setSaid] = useState("");
@@ -219,7 +257,7 @@ function CaseManagers({ student, onClose }: { student: StudentBody; onClose(): v
   };
 
   return (
-    <Dialog open title={`Case managers for ${student.name}`} onClose={onClose}>
+    <Dialog open title={`Case managers for ${student.name}`} returnFocus={returnFocus} onClose={onClose}>
       <div className={STACK}>
         <p className="m-0">A case manager sees only the students linked to them.</p>
         <Problem failure={failure} onRetry={() => void reload()} />
@@ -252,12 +290,13 @@ function CaseManagers({ student, onClose }: { student: StudentBody; onClose(): v
           {said}
         </p>
         <form noValidate className={STACK + " w-full"} onSubmit={(e) => void add(e)}>
-          <Field
+          <NameField
             label="Their email address"
             hint="Someone already in your school."
-            type="email"
+            inputMode="email"
+            maxLength={320}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={setEmail}
           />
           <Button type="submit" variant="primary" aria-disabled={action.busy || !email.trim()}>
             Add

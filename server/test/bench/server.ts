@@ -19,7 +19,8 @@ import { headersFor, parseHeaders, type HeaderRule } from "../../../scripts/page
 import { newId } from "../../src/ids";
 import { bundleWorker } from "../build";
 import { startWorker } from "../d1";
-import { CLIENT_ID, CLIENT_SECRET, ISSUER, makeProvider, type Person } from "../provider";
+import { CLIENT_ID, CLIENT_SECRET, ISSUER, makeProvider } from "../provider";
+import type { BenchPerson, BenchSet, Role } from "./types";
 
 /** Marks the bench's own output, for the checks that it is in no deployed or production bundle. */
 export const BENCH_MARKER = "mathcanvas-bench";
@@ -27,22 +28,6 @@ export const BENCH_MARKER = "mathcanvas-bench";
 /** Each new set of people has an owner of its own; the Worker's list of owners is fixed when it starts. */
 const OWNERS = 300;
 const ownerEmail = (n: number) => `owner${n}@example.test`;
-
-export type Role = "teacher" | "admin" | "staff" | "aide" | "case" | "owner" | "invited" | "stranger" | "unverified";
-
-export interface BenchPerson {
-  role: Role;
-  label: string;
-  person: Person;
-  /** Their id in the database, when they have an account already. */
-  userId?: string;
-}
-
-export interface BenchSet {
-  set: number;
-  school: { id: string; name: string };
-  people: Record<Role, BenchPerson>;
-}
 
 const LABELS: Record<Role, [label: string, name: string]> = {
   teacher: ["Teacher with a space of their own", "Ms. Priyanka Oyelaran-Whitfield"],

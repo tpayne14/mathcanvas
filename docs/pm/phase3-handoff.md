@@ -15,7 +15,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
-- **F1:** pushed and working: the bench (`npm run dev:class`, [`server/test/bench/`](../../server/test/bench/server.ts)), `/class` in `src/class/` (sign-in, approval, classes, students, people, schools, invitations) and a "Classes" item in the board's menu. **Next:** the browser tests in `e2e-class/` (`npm run test:e2e-class`), their CI job, and the status lines in the plan and roadmap. Fix what the tests find.
+- **F1:** built and pushed: the bench (`npm run dev:class`, [`server/test/bench/`](../../server/test/bench/server.ts)), `/class` in `src/class/`, the "Classes" menu item, and its browser tests (`e2e-class/`, `npm run test:e2e-class`, the `e2e-class` CI job). **Next:** see CI green, then the status lines (this file, the board, the plan, the roadmap).
 - **Q1:** pushed and tested: history of student work boards, the shared model, checking and marking, migration `0007`, the endpoints, and their tests (leak search, access sweep, deletion walk, locks, time limits, order). **Next:** the planted breaks, the size measurement, then `server/README.md`, plan sections 3 and 8, roadmap and board.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
