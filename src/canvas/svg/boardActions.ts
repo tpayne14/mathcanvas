@@ -1,3 +1,4 @@
+import { isTeachersLocked } from "../../doc/teacherLock";
 import type { ObjectChange } from "../../doc/actions";
 import {
   isLineKind,
@@ -40,14 +41,18 @@ export function allLocked(doc: WorkspaceDocument, ids: readonly ObjectId[]): boo
 /** Locks them all, or, when they're all locked already, unlocks them (Ctrl + Shift + L, as in Excalidraw). */
 export function lockChanges(doc: WorkspaceDocument, ids: readonly ObjectId[]): ObjectChange[] {
   const objects = chosen(doc, ids);
-  if (allLocked(doc, ids)) return objects.map((o) => ({ kind: "update", id: o.id, patch: { locked: null } }));
+  // The teacher's stay locked on a student's board.
+  if (allLocked(doc, ids))
+    return objects
+      .filter((o) => !isTeachersLocked(o))
+      .map((o) => ({ kind: "update", id: o.id, patch: { locked: null } }));
   return objects.filter((o) => !o.locked).map((o) => ({ kind: "update", id: o.id, patch: { locked: true } }));
 }
 
 /** Unlocks every locked object on the board (the empty board's menu). */
 export function unlockAllChanges(doc: WorkspaceDocument): ObjectChange[] {
   return chosen(doc, doc.order)
-    .filter((o) => o.locked)
+    .filter((o) => o.locked && !isTeachersLocked(o))
     .map((o) => ({ kind: "update", id: o.id, patch: { locked: null } }));
 }
 

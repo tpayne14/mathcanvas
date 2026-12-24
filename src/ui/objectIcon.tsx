@@ -1,6 +1,7 @@
 import {
   ChartSpline,
   Circle,
+  CircleHelp,
   Diamond,
   Frame as FrameIcon,
   Image as ImageIcon,
@@ -43,6 +44,7 @@ export function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "xbox") return <XIcon size={ICON_SIZE} />;
   if (obj.type === "calculator") return <CalculatorIcon size={ICON_SIZE} />;
   if (obj.type === "gridMath") return <Grid3x3 size={ICON_SIZE} />;
+  if (obj.type === "question") return <CircleHelp size={ICON_SIZE} />;
   if (obj.type === "graph") {
     return showsNumberLine(obj.display, obj.functions) ? (
       <MoveHorizontal size={ICON_SIZE} />

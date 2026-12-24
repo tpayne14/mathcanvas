@@ -1,3 +1,4 @@
+import { isClientId } from "../../shared/boards";
 import { withValidLinks } from "./connections";
 import { isSystemLatex, rowsOf } from "../math/systemRows";
 import { DEFAULT_TILE_UNIT } from "./tiles";
@@ -80,6 +81,7 @@ import {
   GRID_MATH_MAX_SPAN,
   type GridCell,
   type GridRow,
+  QUESTION_MIN_SIZE,
 } from "./types";
 import { canLink, webLink } from "./links";
 import { constraintFits, isConstraintKind } from "../math/geoConstraints";
@@ -1001,6 +1003,25 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         gridRows.push(key === row.key ? row : { ...row, key });
       }
       return { ...base, type: "gridMath", box, gridRows };
+    }
+    case "question": {
+      // The frame and the question's id, and nothing else: whatever else a file or another device carries is left
+      // behind. Its name is only ever the app's own, so no words travel in it either.
+      const questionId = string(o.questionId, `${path}.questionId`);
+      if (!isClientId(questionId)) fail(`${path}.questionId`, "should be a question's id.");
+      const box = size(o.size, `${path}.size`);
+      const { link: _link, ...plain } = base;
+      return {
+        ...plain,
+        rotation: 0,
+        label: /^Question [1-9]\d{0,3}$/.test(base.label) ? base.label : "",
+        type: "question",
+        questionId,
+        size: {
+          width: Math.min(4000, Math.max(QUESTION_MIN_SIZE.width, box.width)),
+          height: Math.min(4000, Math.max(QUESTION_MIN_SIZE.height, box.height)),
+        },
+      };
     }
     case "frame": {
       // A frame is never in a frame, and can't be turned.

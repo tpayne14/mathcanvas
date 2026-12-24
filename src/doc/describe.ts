@@ -1,3 +1,4 @@
+import { questionSlot, UNFILLED_QUESTION } from "./questionSlot";
 import { describeGeometry } from "../math/geoDescribe";
 import { describeGridMath } from "./gridReading";
 import { listPhrase } from "../math/format";
@@ -72,6 +73,8 @@ const described = new WeakMap<DocObject, string>();
  * numerically, which is too slow to repeat on every redraw.
  */
 export function describe(obj: DocObject): string {
+  // A question box's words come from outside the board (questionSlot.ts) and can change: never kept.
+  if (obj.type === "question") return describeUncached(obj);
   let text = described.get(obj);
   if (text === undefined) {
     const link = linkOf(obj);
@@ -138,6 +141,11 @@ function describeUncached(obj: DocObject): string {
       return `${describeTiles(obj)}${tileExtras(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "gridMath":
       return `${describeGridMath(obj)}, at ${formatPoint(obj.position)}`;
+    case "question": {
+      const words = questionSlot()?.words(obj.questionId);
+      const what = words ? `${displayName(obj)}: ${words}` : UNFILLED_QUESTION;
+      return `${what}, at ${formatPoint(obj.position)}`;
+    }
     case "image": {
       const { width, height } = obj.size;
       const shows = obj.alt.trim() ? `, showing ${quoted(obj.alt)}` : ", not described yet";

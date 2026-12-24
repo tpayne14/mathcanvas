@@ -43,6 +43,8 @@ import {
   NO_TILES,
   type TextBlock,
   type Viewport,
+  QUESTION_DEFAULT_SIZE,
+  type QuestionBox,
 } from "./types";
 
 export const DEFAULT_STYLE: ObjectStyle = {
@@ -410,6 +412,24 @@ export function createPicture(init: {
 }
 
 /** A frame: a named box that holds other objects together. Its contents are marked by their `frameId`. */
+export function createQuestionBox(init: {
+  position: Point;
+  questionId: string;
+  size?: Size;
+  id?: string;
+}): QuestionBox {
+  return {
+    id: init.id ?? newId(),
+    type: "question",
+    position: init.position,
+    rotation: 0,
+    label: "",
+    style: DEFAULT_STYLE,
+    questionId: init.questionId,
+    size: init.size ?? QUESTION_DEFAULT_SIZE,
+  };
+}
+
 export function createFrame(init: { position: Point; size: Size; label?: string; id?: string }): Frame {
   return {
     id: init.id ?? newId(),

@@ -8,6 +8,7 @@ import {
   type DocObject,
   type Point,
   type Shape,
+  QUESTION_MIN_SIZE,
 } from "../../doc/types";
 import { tilesNeed } from "../../doc/tilePieces";
 import { equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
@@ -104,7 +105,10 @@ export function handleLayout(obj: DocObject, view: Viewport, target: number): Ha
     corners: [tl, tr, br, bl],
     points: [],
     sides,
-    rotate: obj.type === "frame" ? null : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
+    rotate:
+      obj.type === "frame" || obj.type === "question"
+        ? null
+        : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
   };
 }
 
@@ -149,6 +153,7 @@ export function sidesOf(obj: DocObject): readonly Side[] {
     case "table":
     case "frame":
     case "note":
+    case "question":
       return ["n", "e", "s", "w"];
     case "glossaryCard":
       // Its height follows its content, so only its width is dragged.
@@ -390,6 +395,16 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
       });
     case "gridMath":
       return update({});
+    case "question": {
+      const next = sized(obj.size, r);
+      return update({
+        size: {
+          width: Math.max(QUESTION_MIN_SIZE.width, next.width),
+          height: Math.max(QUESTION_MIN_SIZE.height, next.height),
+        },
+        position: tidyPoint(r.position),
+      });
+    }
     default:
       return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
   }

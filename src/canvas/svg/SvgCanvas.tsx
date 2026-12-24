@@ -138,6 +138,8 @@ import {
 import { MathLayer } from "./MathLayer";
 import { TextEditor, type TextEdit } from "./TextEditor";
 import { TableEditor } from "./TableEditor";
+import { lockedSays } from "../../doc/teacherLock";
+import { QUESTION_CONTROLS } from "./QuestionBoxView";
 import { sameCells, sizeFor, tableFromDrag, type Cells } from "../../doc/table";
 import { Objects } from "./ObjectView";
 import { drawnAboveMath } from "./layers";
@@ -238,6 +240,13 @@ const MIN_TEXT_WIDTH = 20;
 
 /** Closer than this on screen (pixels), the grid shows every fifth line only. */
 const GRID_MIN_GAP = 8;
+
+/** Whether a question's scrolling part under `target` has further to go the way the wheel turns. */
+function canScroll(target: EventTarget | null, deltaY: number): boolean {
+  const part = target instanceof Element ? target.closest(".mc-question-scroll") : null;
+  if (!part || !deltaY) return false;
+  return deltaY < 0 ? part.scrollTop > 0 : part.scrollTop + part.clientHeight < part.scrollHeight - 1;
+}
 
 /** How far a duplicate sits from what it copies, in board units, as Excalidraw's Duplicate. */
 const DUPLICATE_OFFSET = 10;
@@ -493,7 +502,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const apply = (changes: readonly CanvasChange[]) => {
       if (changes.length) latest.current.onChanges(changes);
     };
-    const locked = () => announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+    const locked = () => announce(lockedSays(doc, chosen[0]));
     switch (action) {
       case "copy":
       case "cut": {
@@ -915,6 +924,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const { document: doc } = latest.current;
     let edit: TextEdit | null = null;
     const obj = id ? objectOf(doc, id) : undefined;
+    // A question box filled by a source is gone into: its first control gets the focus.
+    if (obj?.type === "question") {
+      const control = board.current?.querySelector<HTMLElement>(
+        `.mc-board-html > [data-object-id="${CSS.escape(obj.id)}"] :is(${QUESTION_CONTROLS})`,
+      );
+      control?.focus({ preventScroll: true });
+      return Boolean(control);
+    }
     // Grid math is written in its boxes (GridMathEditor).
     if (obj?.type === "gridMath") return startGridEdit.current({ id: obj.id });
     // A table's cells are edited in place in a grid of fields (TableEditor).
@@ -1696,7 +1713,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (
         !middleButton &&
         e.target instanceof Element &&
-        e.target.closest(".mc-board-html :is(input, textarea, button, .mc-text-editor)")
+        e.target.closest(".mc-board-html :is(input, textarea, button, label, .mc-text-editor, .mc-question-live)")
       )
         return;
       // A graph being edited in place takes its own pointer (step 14), as on the Excalidraw board.
@@ -2380,6 +2397,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const wheel = (e: WheelEvent) => {
       // Over a graph being edited, the wheel zooms its plane, not the board.
       if (inLiveMath(e.target)) return;
+      // Over a question with more below (or above) it, the wheel scrolls the question.
+      if (!e.ctrlKey && !e.metaKey && canScroll(e.target, e.deltaY)) return;
       e.preventDefault();
       vp.wheel(e);
     };
@@ -2437,7 +2456,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         e.preventDefault();
         const targets = unlockedIds(doc, selection.includes(id) ? selection : [id]);
         if (!targets.length) {
-          announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+          announce(lockedSays(doc, id));
           return;
         }
         el.focus({ preventScroll: true });
@@ -2544,7 +2563,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         e.preventDefault();
         const targets = unlockedIds(doc, selection);
         if (targets.length) latest.current.onChanges(targets.map((id) => ({ kind: "delete", id })));
-        else announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+        else announce(lockedSays(doc, selection[0]));
         return;
       }
       // With something selected, the arrow keys nudge it (Shift further) instead of panning the view: Escape
@@ -2554,7 +2573,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         e.preventDefault();
         const ids = movingIds(doc, selection);
         if (!ids.length) {
-          announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+          announce(lockedSays(doc, selection[0]));
           return;
         }
         const changes = nudgeChanges(doc, ids, nudge.dx, nudge.dy, gridOn(), e.shiftKey ? BIG_GRID_STEPS : 1);
@@ -2703,7 +2722,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     // the empty board, what's selected stays selected and the menu is for it (the owner's request, 1 December
     // 2026), and with nothing selected it's the board's own.
     const contextMenu = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live")) return;
+      if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live, .mc-question-live"))
+        return;
       e.preventDefault();
       // A stylus or finger held still (a dot drawn with the pen) is a "right click" to the system: with a
       // drawing tool in hand it's part of the drawing, not a menu (the owner's report).
@@ -3008,6 +3028,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           all.filter((o): o is DocObject => Boolean(o) && !(options?.withoutStudents && o!.byStudent)),
           svg,
           el,
+          { printQuestions: true },
         );
       },
       edit: (id) => startTextEdit.current(id) !== false,

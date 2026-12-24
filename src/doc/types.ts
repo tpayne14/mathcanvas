@@ -881,6 +881,22 @@ export interface GridMath extends ObjectBase {
   readonly gridRows: readonly GridRow[];
 }
 
+/** A new question box's size, and the least one can be made, in board units. */
+export const QUESTION_DEFAULT_SIZE: Size = { width: 440, height: 380 };
+export const QUESTION_MIN_SIZE: Size = { width: 240, height: 160 };
+
+/**
+ * A question box (Phase 3, C1): a frame for one question of a class assignment, holding its place, size and page and
+ * the question's id, and nothing else. No words, choices, settings, answers or key are ever in the board: the numbers
+ * differ between students, and a key must never reach one. What shows in it comes from outside (questionSlot.ts).
+ * It is never turned, and its name is the app's own ("Question 2").
+ */
+export interface QuestionBox extends ObjectBase {
+  readonly type: "question";
+  readonly questionId: string;
+  readonly size: Size;
+}
+
 export type DocObject =
   | TextBlock
   | Note
@@ -897,7 +913,8 @@ export type DocObject =
   | Tiles
   | XBox
   | Calculator
-  | GridMath;
+  | GridMath
+  | QuestionBox;
 export type ObjectType = DocObject["type"];
 
 /** One page of a board (roadmap 2.12): a lesson is a set of them. */
@@ -1008,7 +1025,8 @@ export type ObjectPatch = Omit<
     Editable<Tiles> &
     Editable<XBox> &
     Editable<Calculator> &
-    Editable<GridMath>,
+    Editable<GridMath> &
+    Editable<QuestionBox>,
   "frameId" | "link" | "locked" | "onBackground"
 > & {
   readonly frameId?: ObjectId | null;

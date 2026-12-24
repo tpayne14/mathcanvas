@@ -1,9 +1,11 @@
 import { solveLatex, systemLatex } from "../../doc/system";
+import { questionSlot, type PrintLine } from "../../doc/questionSlot";
+import { layoutText } from "./textLayout";
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
 import { hasInlineMath } from "../../doc/inlineMath";
-import type { DocObject, GridMath, TextBlock } from "../../doc/types";
+import type { DocObject, GridMath, QuestionBox, TextBlock } from "../../doc/types";
 export { copiedObjects } from "../../doc/clipboard";
-import { boundsOfObjects, localBox, rotationCenter } from "./drawing";
+import { boundsOfObjects, LINE_HEIGHT, localBox, rotationCenter } from "./drawing";
 import { BOX_LINE_COLOR, fontSizeOf, layoutOf } from "../../doc/gridMath";
 
 /**
@@ -36,6 +38,8 @@ export async function boardPicture(
   objects: readonly DocObject[],
   svg: SVGSVGElement,
   parent: HTMLElement,
+  /** For printing only: question boxes show their questions. A picture that is kept or shared never does. */
+  { printQuestions = false }: { printQuestions?: boolean } = {},
 ): Promise<BoardPicture | null> {
   const box = boundsOfObjects(objects);
   if (!box) return null;
@@ -46,6 +50,8 @@ export async function boardPicture(
   const fonts = new FontsUsed();
   const parts = await Promise.all(
     objects.map(async (obj) => {
+      const lines = printQuestions && obj.type === "question" ? questionSlot()?.printLines(obj.questionId) : null;
+      if (obj.type === "question" && lines) return questionPrint(obj, lines);
       if (obj.type === "equation" || obj.type === "system" || obj.type === "graph") return mathImage(obj, parent);
       if (obj.type === "gridMath") return gridMathCopy(obj, parent);
       if (obj.type === "text" && hasInlineMath(obj.text)) return textWithMathCopy(obj, parent, fonts);
@@ -150,6 +156,43 @@ async function gridMathCopy(obj: GridMath, parent: HTMLElement): Promise<string>
     ),
   );
   return lines.join("") + writing.join("");
+}
+
+/** A printed question's text, grid and room, in board units. */
+const PRINT_TEXT = 18;
+const PRINT_ROOM = 12;
+const PRINT_GRID = 200;
+
+/** A question box as it prints: its lines wrapped to the box, made smaller if they would not fit in it. */
+function questionPrint(obj: QuestionBox, lines: readonly PrintLine[]): string {
+  const { width, height } = obj.size;
+  const { x, y } = obj.position;
+  const room = width - PRINT_ROOM * 2;
+  let at = PRINT_ROOM;
+  const parts = lines.map((line) => {
+    const top = at;
+    if ("grid" in line) {
+      at += PRINT_GRID + PRINT_ROOM;
+      const steps = Array.from({ length: 11 }, (_, i) => (i * PRINT_GRID) / 10);
+      const d = steps.map((s) => `M${s} 0V${PRINT_GRID}M0 ${s}H${PRINT_GRID}`).join("");
+      return `<path transform="translate(${num(x + PRINT_ROOM)} ${num(y + top)})" d="${d}" stroke="#5f6675" fill="none"/>`;
+    }
+    const laid = layoutText({ text: line.text, fontSize: PRINT_TEXT, width: room, bold: line.bold }, LINE_HEIGHT);
+    at += laid.height + PRINT_ROOM / 2;
+    return laid.lines
+      .map(
+        (text, i) =>
+          `<text x="${num(x + PRINT_ROOM)}" y="${num(y + top + (i + 0.8) * PRINT_TEXT * LINE_HEIGHT)}" ` +
+          `font-size="${PRINT_TEXT}" font-weight="${line.bold ? 700 : 400}" fill="#16181d" ` +
+          `font-family="sans-serif" style="white-space:pre">${escapeText(text)}</text>`,
+      )
+      .join("");
+  });
+  const shrink = Math.min(1, (height - PRINT_ROOM) / at);
+  return (
+    `<rect x="${num(x)}" y="${num(y)}" width="${num(width)}" height="${num(height)}" fill="none" stroke="#5f6675"/>` +
+    `<g transform="translate(${num(x * (1 - shrink))} ${num(y * (1 - shrink))}) scale(${shrink})">${parts.join("")}</g>`
+  );
 }
 
 /** A formula's highlight in a copied picture: the light theme's (--mc-math-highlight), as the picture is on white. */

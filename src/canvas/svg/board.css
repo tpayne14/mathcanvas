@@ -1153,3 +1153,30 @@ rect.mc-handle-dot {
 .mc-grid-field::part(virtual-keyboard-toggle) {
   display: none;
 }
+
+/* A question box (Phase 3): what fills it sits at its own size. In a state where it is answered or looked at it takes
+   the pointer (.mc-question-live); while it is made, only its buttons do, so the box can be dragged by its body. With a
+   drawing tool in hand everything goes through it, so writing over it works. The board never scrolls to a field. */
+.mc-board:has(.mc-question) {
+  overflow: clip;
+}
+.mc-question {
+  position: absolute;
+  pointer-events: none;
+}
+.mc-question-live,
+.mc-question button {
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.mc-question-live {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.mc-board:not([data-tool="select"]) .mc-question * {
+  pointer-events: none !important;
+}
+/* The card covers the box's own drawing; its words would otherwise show through at the edges. */
+.mc-board:has(.mc-question) .mc-objects [data-part="question-words"] {
+  visibility: hidden;
+}

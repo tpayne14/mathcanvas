@@ -22,6 +22,7 @@ import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud
 import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName, typeName } from "./doc/naming";
+import { useQuestionSlot } from "./doc/questionSlot";
 import { leadOf, readingOrder, selectionFor, stopName, strokeGroupOf } from "./canvas/svg/readingOrder";
 import type { WorkspaceEvent } from "./doc/store";
 import {
@@ -215,6 +216,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const doc = useWorkspace(liveDoc, workspace);
   const backdrop = useWorkspace(backdropDoc, workspace);
   const editBackground = useWorkspace((s) => s.editBackground, workspace);
+  const filled = Boolean(useQuestionSlot());
   const mode = useSettings((s) => s.mode);
   // The background is locked again when Teacher mode ends: a student never edits it.
   useEffect(() => {
@@ -1691,22 +1693,27 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               ? { kind: "editing", editor: "graph" }
               : boardEditing
                 ? { kind: "editing", editor: boardEditing }
-                : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
-                  ? { kind: "editing", editor: "tiles" }
-                  : shownTool === "select" &&
-                      selection.length === 1 &&
-                      doc.objects[selection[0]!]?.type === "glossaryCard"
-                    ? { kind: "editing", editor: "glossaryCard" }
+                : shownTool === "select" &&
+                    selection.length === 1 &&
+                    doc.objects[selection[0]!]?.type === "question" &&
+                    filled
+                  ? { kind: "editing", editor: "question" }
+                  : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
+                    ? { kind: "editing", editor: "tiles" }
                     : shownTool === "select" &&
                         selection.length === 1 &&
-                        (doc.objects[selection[0]!]?.type === "xbox" ||
-                          doc.objects[selection[0]!]?.type === "calculator")
-                      ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                      : shownTool === "select" && selection.length
-                        ? { kind: "selection" }
-                        : editBackground && shownTool === "select"
-                          ? { kind: "mode", mode: "background" }
-                          : { kind: "tool", tool: shownTool };
+                        doc.objects[selection[0]!]?.type === "glossaryCard"
+                      ? { kind: "editing", editor: "glossaryCard" }
+                      : shownTool === "select" &&
+                          selection.length === 1 &&
+                          (doc.objects[selection[0]!]?.type === "xbox" ||
+                            doc.objects[selection[0]!]?.type === "calculator")
+                        ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                        : shownTool === "select" && selection.length
+                          ? { kind: "selection" }
+                          : editBackground && shownTool === "select"
+                            ? { kind: "mode", mode: "background" }
+                            : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;

@@ -1,0 +1,49 @@
+/**
+ * The slot a question box is filled through. The board knows only a box and a question's id (`QuestionBox`); what is
+ * in it is given by whoever opens the board (the class area, src/class). With nothing given, as in the free app, a box
+ * reads "A question from a class assignment" and is otherwise an ordinary object. Nothing here ever holds a key.
+ */
+import { useSyncExternalStore, type ComponentType } from "react";
+import type { QuestionBox } from "./types";
+
+/** What a box reads with no content to show. */
+export const UNFILLED_QUESTION = "A question from a class assignment";
+
+/** A line of a question as it prints: words, or a blank grid to plot on. */
+export type PrintLine = { readonly text: string; readonly bold?: true } | { readonly grid: true };
+
+export interface QuestionCardProps {
+  readonly object: QuestionBox;
+  /** The box's own name ("Question 2"). */
+  readonly name: string;
+  /** In its box on the board, or opened larger. */
+  readonly where: "board" | "dialog";
+}
+
+export interface QuestionSlot {
+  readonly Card: ComponentType<QuestionCardProps>;
+  /** The question's words as a student may see them, for the outline and read aloud; null for one it doesn't have. */
+  words(questionId: string): string | null;
+  /** The question as it prints. */
+  printLines(questionId: string): readonly PrintLine[] | null;
+  /** A copy of this question's content under a new id, for a box that is copied; null: don't copy the box. */
+  copy(questionId: string): string | null;
+}
+
+let current: QuestionSlot | null = null;
+const listeners = new Set<() => void>();
+
+export const questionSlot = (): QuestionSlot | null => current;
+
+export function setQuestionSlot(slot: QuestionSlot | null): void {
+  if (slot === current) return;
+  current = slot;
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export const useQuestionSlot = (): QuestionSlot | null => useSyncExternalStore(subscribe, questionSlot);

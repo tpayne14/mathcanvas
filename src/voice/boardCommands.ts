@@ -200,6 +200,7 @@ const KINDS: [RegExp, Kind][] = [
     /^(?:algebra )?tiles?$|^algebra tile sets?$/,
     { singular: "set of algebra tiles", plural: "sets of algebra tiles", is: (o) => o.type === "tiles" },
   ],
+  [/^questions?$/, { singular: "question", plural: "questions", is: (o) => o.type === "question" }],
   [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
   [/^(?:function )?systems?$/, { singular: "system", plural: "systems", is: (o) => o.type === "system" }],

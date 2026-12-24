@@ -1,0 +1,128 @@
+/**
+ * What fills a question box: its name, its words and, by the set's mode, the teacher's view, the answering controls or
+ * the verdicts. On the board it scrolls inside the box, and opens larger in a dialog, which follows the text size.
+ */
+import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useStore } from "zustand";
+import { announce } from "../../../a11y/announcer";
+import type { QuestionCardProps } from "../../../doc/questionSlot";
+import { Button, Dialog } from "../../../ui/base";
+import { canCheck, type QuestionSetStore } from "../../logic/questions/set";
+import { AnswerBody } from "./AnswerBody";
+import { Editor } from "./Editor";
+import { MakeBody } from "./MakeBody";
+import { Verdict, Words } from "./parts";
+import { NOT_HERE, pointsWords, TYPE_NAMES, VERDICTS } from "./words";
+
+/** The question's words and what goes with them, without the box round it. */
+export function QuestionContent({ set: store, id, name }: { set: QuestionSetStore; id: string; name: string }) {
+  const state = useStore(store);
+  const question = state.questions[id];
+  if (!question) return <p className="m-0">{NOT_HERE}</p>;
+  const result = state.results[id];
+  const answering = state.mode === "answer";
+  const check = () => {
+    store.getState().checkNow(id);
+    const made = store.getState().results[id];
+    if (made) announce(`${name}: ${VERDICTS[made.verdict].words}`);
+  };
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="m-0 font-bold">
+        <Words text={question.prompt} />
+      </p>
+      {state.mode === "make" ? (
+        <MakeBody question={question} answerKey={state.keys[id]} />
+      ) : (
+        <>
+          <AnswerBody
+            question={question}
+            name={name}
+            answer={state.answers[id]}
+            result={result}
+            onAnswer={answering ? (answer) => store.getState().answer(id, answer) : undefined}
+          />
+          {answering && state.check && question.type !== "open" && state.keys[id] ? (
+            <Button
+              aria-disabled={!canCheck(state, id) || !state.answers[id] || undefined}
+              aria-label={`Check ${name}`}
+              onClick={check}
+            >
+              Check
+            </Button>
+          ) : null}
+          {answering && state.tries !== null ? (
+            <p className="m-0">
+              Tries left: {Math.max(0, state.tries - (state.used[id] ?? 0))} of {state.tries}
+            </p>
+          ) : null}
+          <Verdict result={result} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function QuestionCard({ set: store, object, name, where }: QuestionCardProps & { set: QuestionSetStore }) {
+  const id = object.questionId;
+  const mode = useStore(store, (s) => s.mode);
+  const question = useStore(store, (s) => s.questions[id]);
+  const [open, setOpen] = useState<"larger" | "edit" | null>(null);
+  const head: ReactNode = (
+    <p className="m-0 text-(length:--mc-text-sm) text-muted">
+      {question ? [TYPE_NAMES[question.type], pointsWords(question.points)].filter(Boolean).join(" · ") : ""}
+    </p>
+  );
+  if (where === "dialog")
+    return (
+      <div className="flex flex-col gap-2">
+        {head}
+        <QuestionContent set={store} id={id} name={name} />
+      </div>
+    );
+  return (
+    <section
+      aria-label={name}
+      className={`mc-question-card flex h-full w-full flex-col overflow-hidden rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg ${mode === "make" ? "" : "mc-question-live"}`}
+    >
+      <header className="flex flex-wrap items-center justify-between gap-(--mc-size-gap) border-b-(length:--mc-border-width) border-solid border-line p-2">
+        <div className="min-w-0">
+          <h2 className="m-0 text-(length:--mc-text-base)">{name}</h2>
+          {head}
+        </div>
+        {question ? (
+          <Button
+            data-question-open=""
+            aria-label={mode === "make" ? `Edit ${name}` : `Open ${name} larger`}
+            onClick={() => setOpen(mode === "make" ? "edit" : "larger")}
+          >
+            {mode === "make" ? "Edit" : "Open larger"}
+          </Button>
+        ) : null}
+      </header>
+      <div
+        className="mc-question-scroll min-h-0 flex-1 overflow-auto p-3"
+        // It scrolls, so the keyboard must be able to reach it (axe: scrollable-region-focusable).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        role="group"
+        aria-label={`${name}, scrolls`}
+      >
+        <QuestionContent set={store} id={id} name={name} />
+      </div>
+      {open
+        ? createPortal(
+            open === "edit" ? (
+              <Editor set={store} id={id} name={name} onClose={() => setOpen(null)} />
+            ) : (
+              <Dialog open onClose={() => setOpen(null)} title={name}>
+                <QuestionCard set={store} object={object} name={name} where="dialog" />
+              </Dialog>
+            ),
+            document.body,
+          )
+        : null}
+    </section>
+  );
+}
