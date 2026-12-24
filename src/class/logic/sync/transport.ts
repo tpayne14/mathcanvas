@@ -40,7 +40,8 @@ export const browserFetch: Fetcher = (path, { method, body }) =>
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT),
     ...(body && { headers: { "Content-Type": "application/octet-stream" }, body: body.slice() }),
-  });
+    // The server's tests read this file with the Worker's types, which don't have all of these.
+  } as object);
 
 async function problemOf(response: Response): Promise<Sent> {
   let code: string;

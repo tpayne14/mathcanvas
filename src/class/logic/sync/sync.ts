@@ -50,6 +50,11 @@ export interface Names {
 /** Just what is used of `localStorage`. */
 export type Backup = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
+/** Just what is used of the Web Locks API (the server's tests run this without the page's types). */
+export interface Locks {
+  request(name: string, options: { ifAvailable: boolean }, run: (lock: unknown) => Promise<void>): Promise<unknown>;
+}
+
 export interface SyncOptions {
   board: string;
   names: Names;
@@ -58,7 +63,7 @@ export interface SyncOptions {
   /** For what isn't written yet when the page closes. */
   backup?: Backup | null;
   /** One tab sends at a time where there are Web Locks; without them both may, which is safe. */
-  locks?: Pick<LockManager, "request"> | null;
+  locks?: Locks | null;
   /** False in tests, which call `send` and `pull` themselves. */
   auto?: boolean;
   /** How long after a change to send it, so that changes close together go as one (ms). */

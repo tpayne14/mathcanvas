@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { changesOf, QueueDb } from "./db";
 import { FakeServer } from "./fake";
-import { createSync, RETRY_FIRST, type Names, type Sync, type SyncOptions } from "./sync";
+import { createSync, RETRY_FIRST, type Names, type Sync, type Locks, type SyncOptions } from "./sync";
 
 let n = 0;
 const namesFor = (who = "tess"): Names => ({ queue: `q-${who}-${++n}`, cache: `c-${who}-${n}` });
@@ -242,7 +242,7 @@ describe("waiting and trying again", () => {
           held = false;
         }
       },
-    } as unknown as LockManager;
+    } as unknown as Locks;
     for (const use of [locks, null]) {
       const a = tab(server, names, { locks: use });
       const b = tab(server, names, { locks: use });
