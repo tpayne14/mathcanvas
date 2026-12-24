@@ -5,7 +5,7 @@ import type { StudentMe } from "../../../shared/replies";
 import { checkName, type NameProblem } from "../../../shared/roster";
 import { noteStudent, settingsNow, studentRecord, wipeStudent } from "../../persistence/studentDevice";
 import { failureOf, type Failure } from "./api";
-import { takeCardFromAddress } from "./cardLink";
+import { takeCardFromAddress, type Card } from "./cardLink";
 import { api } from "./endpoints";
 import { poll } from "./poll";
 import { startFailure } from "./session";
@@ -22,8 +22,8 @@ export type StudentState =
 
 export interface Joining {
   state: StudentState;
-  /** A card's secret from the address, waiting for the student to say go. In memory only. */
-  card: string | null;
+  /** A card from the address or the camera, waiting for the student to say go. In memory only. */
+  card: Card | null;
   /** What to say after something happened ("refused", "expired", "signed-out"). */
   said: "refused" | "expired" | "signed-out" | "unreadable-card" | null;
 }
@@ -39,7 +39,7 @@ const SAID = "mathcanvas-join-said";
 /** Reads the card out of the address. Called first, and whenever the part after `#` changes. */
 export function takeCard(): void {
   const found = takeCardFromAddress();
-  if (found.kind === "card") set({ card: found.secret, said: null });
+  if (found.kind === "card") set({ card: found.card, said: null });
   else if (found.kind === "unreadable") set({ said: "unreadable-card" });
 }
 
@@ -139,9 +139,12 @@ const problem = (caught: unknown, notFound: JoinProblem): JoinProblem => {
   return failure === "not_found" ? notFound : failure;
 };
 
-export async function joinWithCard(secret: string): Promise<JoinProblem | null> {
+/**
+ * `shared` is the student's answer for an own-device card. A shared card is never asked about: it is a shared sign-in.
+ */
+export async function joinWithCard(card: Card, shared: boolean): Promise<JoinProblem | null> {
   try {
-    await api.joinWithCard(secret);
+    await api.joinWithCard(card.secret, card.own ? shared : true);
   } catch (caught) {
     return problem(caught, "wrong-card");
   }

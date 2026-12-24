@@ -1,6 +1,8 @@
 /** Everything at /join: the ways in, waiting, the notice of what teachers can see, and a student's own page. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, SegmentedControl } from "../../../ui/base";
+import { FOCUS_RING } from "../../../ui/base/styles";
+import type { Card } from "../../logic/cardLink";
 import type { StudentMe } from "../../../../shared/replies";
 import { onWiped } from "../../../persistence/studentDevice";
 import {
@@ -92,22 +94,43 @@ const Board = () => (
   </p>
 );
 
-/** A card opened with the device's camera app: one tap to use it. */
-function CardButton({ card, onNo }: { card: string; onNo(): void }) {
+/**
+ * A card to sign in with, opened with the device's camera app or just scanned. One for the student's own device asks
+ * first whether this is it, with both answers given alike: it works once, and on a shared computer it must not stay.
+ */
+function CardButton({ card, onNo }: { card: Card; onNo(): void }) {
   const [problem, setProblem] = useState<JoinProblem | null>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  // A card just scanned takes the place of the camera: the question is read out.
+  useEffect(() => words.current?.focus(), []);
+  const use = (shared: boolean) => void joinWithCard(card, shared).then(setProblem);
   return (
     <section aria-label="Your card" className={STACK}>
-      <p className="m-0">You opened your card.</p>
+      <p ref={words} tabIndex={-1} className={`m-0 font-bold ${FOCUS_RING}`}>
+        {card.own ? "Is this your own device?" : "You opened your card."}
+      </p>
+      {card.own ? (
+        <p className="m-0">Your card works once. On a shared computer you are signed out after 8 hours.</p>
+      ) : null}
       {problem ? (
         <p role="alert" className="m-0 rounded-(--mc-radius) bg-warn-bg p-3">
           {joinWords(problem)}
         </p>
       ) : null}
       <p className="m-0 flex flex-wrap gap-(--mc-size-gap)">
-        <Button variant="primary" onClick={() => void joinWithCard(card).then(setProblem)}>
-          Sign in with this card
+        {card.own ? (
+          <>
+            <Button onClick={() => use(false)}>Yes, it's my own</Button>
+            <Button onClick={() => use(true)}>No, it's shared</Button>
+          </>
+        ) : (
+          <Button variant="primary" onClick={() => use(true)}>
+            Sign in with this card
+          </Button>
+        )}
+        <Button variant="quiet" onClick={onNo}>
+          Not now
         </Button>
-        <Button onClick={onNo}>Not now</Button>
       </p>
     </section>
   );
@@ -115,7 +138,7 @@ function CardButton({ card, onNo }: { card: string; onNo(): void }) {
 
 const forgetCard = () => useStudent.setState({ card: null });
 
-function UseCard({ card, signedInAs }: { card: string; signedInAs: string }) {
+function UseCard({ card, signedInAs }: { card: Card; signedInAs: string }) {
   return (
     <Screen heading="Use this card?">
       <p className={`m-0 rounded-(--mc-radius) bg-warn-bg p-3 ${WRAP}`}>
@@ -126,7 +149,7 @@ function UseCard({ card, signedInAs }: { card: string; signedInAs: string }) {
   );
 }
 
-function Ways({ teacher, card, words }: { teacher: string | null; card: string | null; words: string }) {
+function Ways({ teacher, card, words }: { teacher: string | null; card: Card | null; words: string }) {
   const [shared, setShared] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [goOn, setGoOn] = useState(false);
@@ -150,7 +173,7 @@ function Ways({ teacher, card, words }: { teacher: string | null; card: string |
   }
   return (
     <Screen heading="Join your class" notice={words}>
-      {card ? <CardButton card={card} onNo={forgetCard} /> : null}
+      {card ? <CardButton key={card.secret} card={card} onNo={forgetCard} /> : null}
       <p className="m-0">Pick any one of these. Your teacher gave you a card or a code.</p>
       <SegmentedControl<"shared" | "own">
         label="Whose device is this?"
@@ -174,9 +197,11 @@ function Ways({ teacher, card, words }: { teacher: string | null; card: string |
         {scanning ? (
           <Scanner
             onClose={() => setScanning(false)}
-            onFound={(secret) => {
+            onFound={(found) => {
               setScanning(false);
-              void joinWithCard(secret).then(setProblem);
+              // An own-device card asks its question first; a shared one signs in.
+              if (found.own) useStudent.setState({ card: found });
+              else void joinWithCard(found, true).then(setProblem);
             }}
           />
         ) : (

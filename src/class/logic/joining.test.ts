@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cameraProblem } from "./camera";
-import { cardLink, secretFromScan, takeCardFromAddress } from "./cardLink";
+import { cardLink, cardFromScan, takeCardFromAddress } from "./cardLink";
 import { inHalves } from "./joining";
 import { poll } from "./poll";
 import { qrPath, qrReader, qrSquares } from "./qr";
@@ -9,29 +9,32 @@ const SITE = "https://math.example.test";
 const SECRET = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123_";
 
 describe("what a card's code says", () => {
-  it("is this site's joining page with the secret after the #", () => {
-    expect(cardLink(SECRET, SITE)).toBe(`${SITE}/join#${SECRET}`);
-    expect(secretFromScan(cardLink(SECRET, SITE), SITE)).toBe(SECRET);
+  it("is this site's joining page with the kind's mark and the secret after the #", () => {
+    expect(cardLink(SECRET, "own", SITE)).toBe(`${SITE}/join#o.${SECRET}`);
+    expect(cardFromScan(cardLink(SECRET, "own", SITE), SITE)).toEqual({ secret: SECRET, own: true });
+    expect(cardFromScan(cardLink(SECRET, "shared", SITE), SITE)).toEqual({ secret: SECRET, own: false });
   });
 
   it("is ignored when it says anything else", () => {
     for (const said of [
-      `https://evil.example.test/join#${SECRET}`,
-      `${SITE}.evil.example.test/join#${SECRET}`,
-      `${SITE}/class#${SECRET}`,
-      `${SITE}/join?x#${SECRET}`,
-      `${SITE}/join#${SECRET}x`,
-      `${SITE}/join#${SECRET.slice(1)}`,
+      `https://evil.example.test/join#o.${SECRET}`,
+      `${SITE}.evil.example.test/join#o.${SECRET}`,
+      `${SITE}/class#o.${SECRET}`,
+      `${SITE}/join?x#o.${SECRET}`,
+      `${SITE}/join#o.${SECRET}x`,
+      `${SITE}/join#o.${SECRET.slice(1)}`,
+      `${SITE}/join#${SECRET}`,
+      `${SITE}/join#x.${SECRET}`,
       SECRET,
       "javascript:alert(1)",
     ]) {
-      expect(secretFromScan(said, SITE), said).toBeNull();
+      expect(cardFromScan(said, SITE), said).toBeNull();
     }
   });
 
   it("is taken out of the address as it is read", () => {
-    window.history.replaceState(null, "", `/join#${SECRET}`);
-    expect(takeCardFromAddress()).toEqual({ kind: "card", secret: SECRET });
+    window.history.replaceState(null, "", `/join#o.${SECRET}`);
+    expect(takeCardFromAddress()).toEqual({ kind: "card", card: { secret: SECRET, own: true } });
     expect(window.location.href).not.toContain(SECRET);
     expect(takeCardFromAddress()).toEqual({ kind: "none" });
     window.history.replaceState(null, "", "/join#junk");
@@ -40,7 +43,7 @@ describe("what a card's code says", () => {
   });
 
   it("is read back from the picture made of it", async () => {
-    const squares = await qrSquares(cardLink(SECRET, SITE));
+    const squares = await qrSquares(cardLink(SECRET, "shared", SITE));
     const scale = 6;
     const side = squares.length * scale;
     const data = new Uint8ClampedArray(side * side * 4).fill(255);
@@ -51,7 +54,7 @@ describe("what a card's code says", () => {
       }
     }
     const read = await qrReader();
-    expect(read({ width: side, height: side, data })).toBe(cardLink(SECRET, SITE));
+    expect(read({ width: side, height: side, data })).toBe(cardLink(SECRET, "shared", SITE));
     expect(read({ width: side, height: side, data: new Uint8ClampedArray(side * side * 4).fill(255) })).toBeNull();
     expect(
       qrPath([

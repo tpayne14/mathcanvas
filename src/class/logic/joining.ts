@@ -15,12 +15,12 @@ export interface PrintedCard {
 
 export async function makeCard(classId: string, student: { id: string; name: string }, kind: CardKind) {
   const { secret } = await api.makeCard(classId, student.id, kind);
-  return { studentId: student.id, name: student.name, kind, link: cardLink(secret) } satisfies PrintedCard;
+  return { studentId: student.id, name: student.name, kind, link: cardLink(secret, kind) } satisfies PrintedCard;
 }
 
 export async function makeClassCards(classId: string, kind: CardKind): Promise<PrintedCard[]> {
   const { cards } = await api.classCards(classId, kind);
-  return cards.map(({ studentId, name, secret }) => ({ studentId, name, kind, link: cardLink(secret) }));
+  return cards.map(({ studentId, name, secret }) => ({ studentId, name, kind, link: cardLink(secret, kind) }));
 }
 
 export interface Asking {

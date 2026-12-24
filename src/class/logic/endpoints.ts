@@ -103,7 +103,7 @@ export const api = {
   joins: (classId: string) => call("GET", `classes/${id(classId)}/joins`, parseJoins),
 
   // A student.
-  joinWithCard: (secret: string) => call("POST", "join/card", parseStatus, { secret }),
+  joinWithCard: (secret: string, shared: boolean) => call("POST", "join/card", parseStatus, { secret, shared }),
   joinWithCode: (code: string, shared: boolean) => call("POST", "join/code", parseStatus, { code, shared }),
   askToJoin: (code: string, shared: boolean, name?: string) =>
     call("POST", "join/class", parseAsked, { code, shared, ...(name !== undefined && { name }) }),

@@ -71,7 +71,7 @@ export const joinRoutes: readonly Route[] = [
     path: "/api/join/card",
     async handler(context) {
       await limit(context);
-      const { secret } = parseCardSecret(context.body);
+      const asked = parseCardSecret(context.body);
       const { env, request, now } = context;
       // One statement, whatever is wrong: a card for one's own device is used up as it is read, so it works once
       // even when two arrive together.
@@ -79,11 +79,12 @@ export const joinRoutes: readonly Route[] = [
         `UPDATE join_cards SET used_at = ?2 WHERE secret_hash = ?1 AND (kind = 'shared' OR used_at IS NULL)
          AND ${hasOpenClass("join_cards.student_id", "?3")} RETURNING student_id, kind`,
       )
-        .bind(await hashToken(secret), now, todayFor(now))
+        .bind(await hashToken(asked.secret), now, todayFor(now))
         .first<{ student_id: string; kind: "own" | "shared" }>();
       if (!card) return errorResponse("not_found");
-      const shared = card.kind === "shared";
-      const way = shared ? "shared-card" : "card";
+      // The card's own record decides first: a shared card never gives more than a shared sign-in, whatever is said.
+      const shared = card.kind === "shared" || asked.shared;
+      const way = card.kind === "shared" ? "shared-card" : "card";
       const cookie = await signInStudent(env.DB, request, card.student_id, shared, way, now);
       return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
