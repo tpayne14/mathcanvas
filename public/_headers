@@ -17,6 +17,12 @@
   # Test links stay out of search results. Remove this for a public launch.
   X-Robots-Tag: noindex
 
+# Students scan their card with the camera, on the joining page only (the frames are read in the page and kept nowhere).
+# "!" takes off the rule above first: without it Cloudflare would send both, joined.
+/join*
+  ! Permissions-Policy
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()
+
 # Vite puts a content hash in these file names, so they never change.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

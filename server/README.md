@@ -56,7 +56,7 @@ Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code
 | `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                                                                        |
 | `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                                                                          |
 | `organizations/:id/members`, `…/members/:userId`                                                                  | Who belongs to an organization, and removing someone (its admin)                |
-| `join/card`, `join/code`, `join/class`, `join/waiting`                                                            | A student joining (no session needed)                                           |
+| `join/card`, `join/code`, `join/class`, `join/waiting`, `join/cancel`                                             | A student joining (no session needed)                                           |
 | `student/me`, `student/notice`                                                                                    | A student's own, and confirming what teachers can see                           |
 | `classes/:id/cards`, `…/students/:studentId/card`, `…/code`                                                       | Making and cancelling cards and personal codes                                  |
 | `classes/:id/code`, `…/waiting`, `…/joins`, `students/:id/sign-out`                                               | The class code, letting people in, when each last joined, signing a student out |
@@ -83,6 +83,8 @@ One address may try 120 cards or codes a minute (a school shares one, and a clas
 Someone with many addresses gets proportionally further: from 100 of them for a day, about 1 in 50 for a personal code. A right class code only puts a name in a teacher's waiting list. A right personal code signs in as that student, who has class work and a display name, and nothing else. If that isn't good enough, the next step is a limit across all addresses, or longer codes.
 
 **What the stored hash of a personal code is worth.** Only the SHA-256 of a code is kept, but there are few enough 8-character codes that someone holding a copy of the database could try them all in minutes. The hash stops the codes being read at a glance, not more. What limits the harm: such a copy already holds what a code would reach; a code signs in only while the student has an open class; a teacher can replace or cancel any code and sign a student out everywhere; and no code signs in as a teacher. Card secrets are too long for this. A class code is kept as it is: it is shown to the whole room, closes within 8 hours and only asks to join.
+
+A browser waiting to be let in holds a cookie for that request. Signing in by card or personal code, signing out, and "stop waiting" (`join/cancel`) drop the request, so on a shared device a later yes can't sign the next person in as whoever walked away.
 
 ## Boards saved online
 

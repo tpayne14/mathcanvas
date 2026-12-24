@@ -11,6 +11,7 @@ import { finishFlow, SignInDenied, startFlow } from "../auth/oidc";
 import { offeredProvider, PROVIDERS } from "../auth/providers";
 import { ownerEmails } from "../env";
 import { requireUser } from "../http";
+import { dropWaiting } from "./join";
 import { newToken } from "../ids";
 import {
   CLEARED_SESSION_COOKIE,
@@ -182,7 +183,11 @@ export const authRoutes: readonly Route[] = [
     async handler({ env, request }) {
       const token = sessionToken(request);
       if (token) await revokeSession(env.DB, token);
-      return json({ status: "ok" }, 200, { "Set-Cookie": CLEARED_SESSION_COOKIE });
+      const response = json({ status: "ok" }, 200, { "Set-Cookie": CLEARED_SESSION_COOKIE });
+      // A class code asked with on this browser goes too.
+      const cleared = await dropWaiting(env.DB, request);
+      if (cleared) response.headers.append("Set-Cookie", cleared);
+      return response;
     },
   },
   {

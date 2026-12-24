@@ -120,8 +120,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # A production build: unlike the e2e build, it has no test hooks.
+      # A production build: unlike the e2e build, it has no test hooks. Only the redesign preview offers classes from
+      # the board's menu; the public test link (main) doesn't until they are switched on.
       - run: npm run build
+        env:
+          VITE_CLASSES: ${{ github.ref_name == 'redesign' && 'on' || '' }}
       - name: Create the Pages project on the first deploy
         run: |
           projects=$(npx --yes "$WRANGLER" pages project list)
