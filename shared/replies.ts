@@ -6,6 +6,8 @@ import { ApiFormatError, record } from "./api";
 import type { BoardBody, BoardList } from "./boards";
 import type { InvitationBody, InvitationsBody, MeBody, ProvidersBody } from "./auth";
 import type { ClassBody, StaffBody, StudentBody } from "./classes";
+import { parseQuestion, parseQuestions, parseSettings, type Keys, type Question, type Settings } from "./questions";
+import { isTime, type AssignmentBody, type WorkStatus } from "./work";
 
 function text(value: unknown): string {
   if (typeof value !== "string") throw new ApiFormatError("should be text.");
@@ -223,5 +225,126 @@ export function parseBoards(value: unknown): BoardList {
     used: number(o.used),
     limit: number(o.limit),
     boardLimit: number(o.boardLimit),
+  };
+}
+
+export interface AssignmentListed {
+  id: string;
+  boardId: string;
+  title: string;
+  version: number;
+  updatedAt: number;
+}
+
+export function parseAssignments(value: unknown): { assignments: AssignmentListed[] } {
+  return {
+    assignments: list(record(value).assignments, (entry) => {
+      const item = record(entry);
+      return {
+        id: text(item.id),
+        boardId: text(item.boardId),
+        title: text(item.title),
+        version: number(item.version),
+        updatedAt: number(item.updatedAt),
+      };
+    }),
+  };
+}
+
+/** Questions as sent, checked as the server checks them. Their keys come from their own endpoint. */
+function questionsOnly(value: unknown): Question[] {
+  return list(value, parseQuestion);
+}
+
+export interface GivenNote {
+  id: string;
+  classId: string;
+  givenAt: number;
+}
+
+export function parseAssignment(value: unknown): AssignmentBody & { given: GivenNote[] } {
+  const item = record(value);
+  return {
+    id: text(item.id),
+    organizationId: text(item.organizationId),
+    boardId: text(item.boardId),
+    title: text(item.title),
+    settings: parseSettings(item.settings),
+    questions: questionsOnly(item.questions),
+    version: number(item.version),
+    createdAt: number(item.createdAt),
+    updatedAt: number(item.updatedAt),
+    given:
+      item.given === undefined
+        ? []
+        : list(item.given, (entry) => {
+            const given = record(entry);
+            return { id: text(given.id), classId: text(given.classId), givenAt: number(given.givenAt) };
+          }),
+  };
+}
+
+/** The keys, checked against the questions they answer (parseQuestions throws where one is missing or wrong). */
+export function parseKeys(questions: readonly Question[], value: unknown): Keys {
+  return parseQuestions(questions, record(value).keys).keys;
+}
+
+export const parseGiveResult = (value: unknown): { id: string; students: number } => {
+  const item = record(value);
+  return { id: text(item.id), students: number(item.students) };
+};
+
+export interface GivenSummary {
+  id: string;
+  classId: string;
+  title: string;
+  due: number | null;
+  test: boolean;
+  givenAt: number;
+  releasedAt: number | null;
+}
+
+const time = (value: unknown): number => {
+  if (!isTime(value)) throw new ApiFormatError("should be a time.");
+  return value;
+};
+
+function givenSummary(value: unknown): GivenSummary {
+  const item = record(value);
+  return {
+    id: text(item.id),
+    classId: text(item.classId),
+    title: text(item.title),
+    due: maybe(item.due, time),
+    test: flag(item.test),
+    givenAt: time(item.givenAt),
+    releasedAt: maybe(item.releasedAt, time),
+  };
+}
+
+export const parseGivenList = (value: unknown): { given: GivenSummary[] } => ({
+  given: list(record(value).given, givenSummary),
+});
+
+export interface GivenDetail extends GivenSummary {
+  settings: Settings;
+  questions: Question[];
+  students: { studentId: string; name: string; status: WorkStatus }[];
+}
+
+export function parseGivenDetail(value: unknown): GivenDetail {
+  const item = record(value);
+  return {
+    ...givenSummary(value),
+    settings: parseSettings(item.settings),
+    questions: questionsOnly(item.questions),
+    students: list(item.students, (entry) => {
+      const student = record(entry);
+      return {
+        studentId: text(student.studentId),
+        name: text(student.name),
+        status: among(student.status, ["not_started", "started", "handed_in", "returned"] as const),
+      };
+    }),
   };
 }
