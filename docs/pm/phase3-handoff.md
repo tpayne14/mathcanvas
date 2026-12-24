@@ -11,6 +11,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.      |
 | F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.  |
 | Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md). |
+| F2. Joining                                 | In progress | Being built.                                                                                      |
 | Everything after them                       | Not started | Section 4, in order.                                                                              |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
