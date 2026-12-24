@@ -27,6 +27,8 @@ export interface QuestionSetStart {
   partial?: boolean;
   /** Checks a student gets for each question; null: as many as they like. */
   tries?: number | null;
+  /** Checks already used for each question, from before. */
+  used?: Readonly<Record<string, number>>;
 }
 
 export interface QuestionSet {
@@ -93,7 +95,7 @@ export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
     check: start.check ?? false,
     partial: start.partial ?? false,
     tries: start.tries ?? null,
-    used: {},
+    used: start.used ?? {},
 
     add(question, key) {
       const read = holds(question, key);

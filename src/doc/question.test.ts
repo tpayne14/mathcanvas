@@ -215,6 +215,18 @@ describe("the student's locks (3.10)", () => {
     expect(liveDoc(b.store.getState()).objects[b.box.id]!.locked).toBeUndefined();
   });
 
+  it("holds a question box even when it was added in Student mode, and lets a student add none", () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store, () => true);
+    const [box] = actions.addObjects([createQuestionBox({ position: { x: 0, y: 0 }, questionId: "question-0001" })]);
+    actions.lockTeachersWork(true);
+    expect(actions.remove([box!.id])).toBe(false);
+    expect(actions.moveBy([box!.id], 5, 5)).toBe(false);
+    actions.addObjects([createQuestionBox({ position: { x: 9, y: 9 }, questionId: "question-0002" })]);
+    actions.clear();
+    expect(store.getState().doc.order).toEqual([box!.id]);
+  });
+
   it("keeps the teacher's pages", () => {
     const store = createWorkspaceStore();
     const actions = createActions(store);

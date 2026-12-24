@@ -6,18 +6,16 @@
 
 Keep this section true: it is changed in the same push as the work it describes.
 
-| Step                                        | State       | Notes                                                                                                          |
-| ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.                   |
-| F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.               |
-| Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md).              |
-| F2. Joining                                 | Done        | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed. |
-| Q2a. The question box                       | In progress | Being built since 24 December.                                                                                 |
-| Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                             |
+| Step                                        | State       | Notes                                                                                                                                                          |
+| ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.                                                                   |
+| F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.                                                               |
+| Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md).                                                              |
+| F2. Joining                                 | Done        | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed.                                                 |
+| Q2a. The question box                       | Done        | On the device only; no screen of the app reaches it yet (Q2b). Try it with `npm run dev:class`, then `/e2e-class/page/questions.html?view=board&state=answer`. |
+| Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                                                                             |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
-
-- **Q2a:** Done and pushed: the server fix, the `question` object (`src/doc`, `src/canvas`), the slot (`src/doc/questionSlot.ts`), the student's locks (`src/doc/teacherLock.ts`), the source and editing (`src/class/logic/questions/`), the screens (`src/class/screens/questions/`) with unit tests, and the bench page (`e2e-class/page/`; `npm run dev:class`, then `/e2e-class/page/questions.html?view=all` or `?view=board&state=make, answer, held, look`). Nobody can reach any of it from the app. Browser tests are in `e2e-class/questions.spec.ts`. **Next:** a test of printing, a free-app test, breaking each protection once, then the docs.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 
@@ -118,6 +116,15 @@ Everything about showing, answering and editing one question, on the device only
 6. **Editing a question**: its text, choices, points, right answer, form (equal or exact), tolerance, and made-up numbers (`[[a]]`) with a preview. A key that can't be read by `shared/mathRead.ts` is refused while it is being typed, with the reason. "Try it" checks an answer with `shared/checking.ts`.
 7. **Locks:** in the student's state nothing the teacher placed can be moved, changed, deleted or unlocked, by mouse, keys, voice, paste, undo or the outline (3.10).
 8. A page on the test bench only, showing every type in every state, for the browser tests: every type answered by keyboard alone, by touch, with a screen reader's names checked, axe in every theme, and the overlap check at every text and button size.
+
+**What Q2a left for the steps after it**
+
+- **Connecting it:** make a set (`createQuestionSet`, `src/class/logic/questions/set.ts`), give the board its slot (`setQuestionSlot(createQuestionSlot(set))`, `src/class/screens/questions/slot.tsx`), and set it back to null on leaving. `e2e-class/page/questions.tsx` does all of it.
+- **Q2b, adding a question:** `newDraft` and `build` (`draft.ts`) make the question and key, `set.add` keeps them, and `createQuestionBox` puts the box on the board. The + menu's Questions group and a dialog for a question that doesn't exist yet aren't built: the editor edits one that is in the set.
+- **Q2b, saving:** `forSaving(set.getState(), boardQuestions(doc))` (`saving.ts`). Boxes are named "Question N" as they are added, not renumbered when they move.
+- **Q2b must deal with `byStudent`:** a student's locks take everything without that mark as the teacher's (and every question box). The app adds the mark to whatever is placed in Student mode, which is its default, so a teacher's assignment board must be edited without it, or have it taken off before it is saved or given. Otherwise students can move what the teacher drew.
+- **Q2b, "unless they unlock it"** (plan, section 1): there is no field yet for a teacher to leave one object free for students.
+- **Q3:** `createQuestionSet({ mode: "answer", questions, keys, answers, results, used, check, partial, tries })`, with no keys while they are held back. Answers come out of `set.getState().answers` (subscribe to send them). After loading the board, call `actions.lockTeachersWork(true)`: it is view state, so every time the board opens. The locks are the device's; the server doesn't check them.
 
 ### Q2b. Making and giving an assignment (after F3)
 

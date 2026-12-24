@@ -1,6 +1,6 @@
 /**
  * The student's state of an assignment's board (Phase 3, 3.10 and C1): nothing the teacher placed can be moved,
- * changed, deleted or unlocked. What the teacher placed is what carries no `byStudent` mark. Every change goes
+ * changed, deleted or unlocked. What the teacher placed is every question box, and what carries no `byStudent` mark. Every change goes
  * through the store, which refuses one that would touch it, whatever made it (mouse, keys, voice, paste, the outline),
  * and views show those objects as locked. View state only: nothing about it is written in the board.
  */
@@ -19,11 +19,12 @@ export const teacherLockOf = (doc: WorkspaceDocument): TeacherLock => ({
   pages: new Set(pagesOf(doc).map((p) => p.id)),
 });
 
-const teachers = (obj: DocObject) => obj.byStudent !== true;
+// A question box is always the teacher's: one added while the app was in Student mode carries the student's mark.
+export const isTeachers = (obj: DocObject) => obj.type === "question" || obj.byStudent !== true;
 
 /** Whether `after` leaves everything of the teacher's in `before` as it was, and adds nothing as the teacher's. */
 export function keepsTeachersWork(before: WorkspaceDocument, after: WorkspaceDocument, lock: TeacherLock): boolean {
-  const theirs = before.order.filter((id) => teachers(objectOf(before, id)!));
+  const theirs = before.order.filter((id) => isTeachers(objectOf(before, id)!));
   const kept = new Set(theirs);
   if (theirs.some((id) => !objectOf(after, id) || !deepEqual(objectOf(before, id), objectOf(after, id)))) return false;
   // Their order among themselves: the student's own may go under or over them.
@@ -34,7 +35,7 @@ export function keepsTeachersWork(before: WorkspaceDocument, after: WorkspaceDoc
     )
   )
     return false;
-  if (after.order.some((id) => !objectOf(before, id) && teachers(objectOf(after, id)!))) return false;
+  if (after.order.some((id) => !objectOf(before, id) && isTeachers(objectOf(after, id)!))) return false;
   const links = (doc: WorkspaceDocument) =>
     Object.entries(doc.links ?? {})
       .filter(([, link]) => kept.has(link.from.object) && kept.has(link.to.object))
@@ -54,7 +55,7 @@ export function lockedView(doc: WorkspaceDocument): WorkspaceDocument {
     const objects = Object.fromEntries(
       doc.order.map((id) => {
         const obj = objectOf(doc, id)!;
-        if (!teachers(obj)) return [id, obj];
+        if (!isTeachers(obj)) return [id, obj];
         const locked = { ...obj, locked: true as const };
         lockedForStudent.add(locked);
         return [id, locked];

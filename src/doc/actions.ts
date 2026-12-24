@@ -39,6 +39,7 @@ import { displayName, nextAutoLabel } from "./naming";
 import { settledPosition } from "./gridMath";
 import { colorName, widthName } from "./palette";
 import { styleParts } from "./style";
+import { isTeachers } from "./teacherLock";
 import type { WorkspaceStore } from "./store";
 import {
   type DocObject,
@@ -776,7 +777,7 @@ export function createActions(
       const { editBackground, teacherLock } = store.getState();
       const kept = current.order.filter((id) => {
         const obj = current.objects[id]!;
-        return (!editBackground && obj.onBackground) || (teacherLock && !obj.byStudent);
+        return (!editBackground && obj.onBackground) || (teacherLock && isTeachers(obj));
       });
       if (kept.length) {
         if (kept.length === current.order.length) return false;

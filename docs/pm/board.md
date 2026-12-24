@@ -35,7 +35,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3, Q2a: the question box** ([handoff](phase3-handoff.md), section 4). Claimed 24 December 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+Nothing claimed.
 
 ---
 
@@ -50,6 +50,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, Q2a: the question box** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): the box on the board, all eight question types made, answered, looked at and printed, editing with "Try it", the student's locks, and a server fix so students never get erased marks; browser tests on the bench. Nobody can reach it from the app until Q2b connects it.
 
 - **Phase 3, F2: joining** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): QR cards (make, print, cancel), personal codes, the class code and its waiting list; the student's pages at `/join` with the camera scanner, the notice and a home page; shared devices cleared on sign-out; browser tests. Nothing deployed.
 
