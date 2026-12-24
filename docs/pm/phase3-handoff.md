@@ -9,13 +9,11 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Step                                        | State       | Notes                                                                                             |
 | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
 | Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.      |
-| F1. Full-stack test bench, sign-in, classes | In progress | Being built.                                                                                      |
+| F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.  |
 | Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md). |
 | Everything after them                       | Not started | Section 4, in order.                                                                              |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
-
-- **F1:** built and pushed: the bench (`npm run dev:class`, [`server/test/bench/`](../../server/test/bench/server.ts)), `/class` in `src/class/`, the "Classes" menu item, and its browser tests (`e2e-class/`, `npm run test:e2e-class`, the `e2e-class` CI job). **Next:** see CI green, then the status lines (this file, the board, the plan, the roadmap).
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 
@@ -70,6 +68,12 @@ Each is one builder's job. Where two are side by side, they touch different file
 3. **The API client.** Typed, with every answer checked by `shared/`, one error shape, version conflicts, "signed out" and "no internet" told apart.
 4. **Screens:** sign in and out (each refusal explained), the school-approval step, the list of classes, making, renaming, ending and deleting one.
 5. **People:** the student list; adding by typing, pasting and CSV with its example; possible matches; rename, take out, delete; co-teachers, aides, case managers; invitations; members of a school.
+
+**What F1 left for the steps after it**
+
+- Screens live in `src/class/screens/`, their state and calls in `src/class/logic/`, answers from the server are checked in [`shared/replies.ts`](../../shared/replies.ts). `/join` shows "isn't ready yet": F2 replaces it (`src/class/logic/router.ts`, `screens/ClassApp.tsx`).
+- A browser test gets made-up people of its own from `e2e-class/helpers.ts`, and `checkScreen` runs axe in every theme and the layout check. A row's actions are a dialog, not a menu, and long names and addresses go in `NameField`: both for the layout check.
+- The class area applies theme, text size, button size and font. It doesn't run dwell or switch scanning yet (the board's code does): students' screens (F2, Q3) need them.
 
 ### F2. Joining (B4)
 
