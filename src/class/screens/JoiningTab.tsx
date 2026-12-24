@@ -85,7 +85,7 @@ function ClassCards({ c, onCards }: { c: ClassBody; onCards(cards: PrintedCard[]
       </Button>
       {asking ? (
         <Confirm
-          heading="Make new cards for the whole class?"
+          heading="Make new cards?"
           confirm="Make the cards"
           keep="Keep the old ones"
           onClose={() => {
