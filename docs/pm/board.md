@@ -35,6 +35,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
+- **Phase 3, F3: boards online** ([handoff](phase3-handoff.md), section 4). Claimed 24 December 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 - **Phase 3, own-device cards ask whose device it is** (a correction to F2), and **P1: classes on the preview**: claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
