@@ -3,6 +3,7 @@ import { parseNames, parseStudentRename, parseStudentsToAdd } from "../../../sha
 import { nameKey, ROSTER_MAX } from "../../../shared/roster";
 import { enrollableStudents, visibleRoster } from "../access/lists";
 import { ApiError, json, type Route } from "../app";
+import { retryCleanups } from "../boards";
 import { deleteStudent } from "../deletion";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
@@ -132,6 +133,7 @@ export const studentRoutes: readonly Route[] = [
       const studentId = context.params.studentId!;
       await requireAccess(context, { action: "student.delete", studentId });
       await deleteStudent(context.env.DB, studentId, userId, context.now);
+      await retryCleanups(context.env, 40);
       return json({ status: "ok" });
     },
   },

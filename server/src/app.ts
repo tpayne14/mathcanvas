@@ -24,6 +24,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   notice_needed: 409,
   full: 409,
   limit: 409,
+  locked: 409,
   internal: 500,
 };
 

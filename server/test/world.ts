@@ -165,6 +165,7 @@ export function requests(world: World): AccessRequest[] {
     ]),
     ...studentIds.flatMap((studentId) => [
       { action: "profile.change", studentId } as const,
+      { action: "profile.see", studentId } as const,
       { action: "student.delete", studentId } as const,
       { action: "student.enroll", studentId } as const,
       { action: "caselinks.manage", studentId } as const,
@@ -254,6 +255,7 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "roster.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes", themself: "yes" },
   "class.change": { teacher: "yes", "co-teacher": "yes" },
   "profile.change": { teacher: "yes", "co-teacher": "yes" },
+  "profile.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes" },
   "assignments.manage": { teacher: "yes", "co-teacher": "yes" },
   "work.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes", themself: "yes" },
   "work.write": { teacher: "yes", "co-teacher": "yes", aide: "recorded", themself: "yes" },

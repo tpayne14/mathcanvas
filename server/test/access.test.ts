@@ -36,6 +36,7 @@ const EVERY_GRANT = [
   "user license.manage",
   "user people.manage",
   "user profile.change",
+  "user profile.see",
   "user roster.see",
   "user student.delete",
   "user student.enroll",

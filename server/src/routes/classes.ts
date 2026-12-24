@@ -13,6 +13,7 @@ import { authorize } from "../access";
 import { visibleClassIds, visibleRoster } from "../access/lists";
 import { logStatement } from "../accessLog";
 import { ApiError, json, type Route, type RouteContext } from "../app";
+import { retryCleanups } from "../boards";
 import { deleteClass } from "../deletion";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
@@ -179,6 +180,8 @@ export const classRoutes: readonly Route[] = [
       await requireAccess(context, { action: "class.delete", classId });
       const { organizationId } = await findClass(context.env.DB, userId, classId);
       await deleteClass(context.env.DB, classId, organizationId, userId, context.now);
+      // Their work boards and pictures; what is left over, the daily run clears.
+      await retryCleanups(context.env, 40);
       return json({ status: "ok" });
     },
   },

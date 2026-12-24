@@ -27,6 +27,8 @@ export const API_ERROR_CODES = [
   "limit",
   // No room left online for this board or this teacher. Reading, renaming and deleting still work.
   "full",
+  // The work is handed in or its time is up: a change made after that is not taken.
+  "locked",
   "internal",
 ] as const;
 
