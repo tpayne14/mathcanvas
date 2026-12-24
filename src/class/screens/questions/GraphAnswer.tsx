@@ -73,7 +73,7 @@ export function GraphAnswer({
   const placed = points.length ? points.map(pointWords).join(", ") : "none yet";
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-col items-start gap-(--mc-size-gap)">
       {/* An application while points can be placed: it takes the arrow keys and Enter. */}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
@@ -100,6 +100,8 @@ export function GraphAnswer({
           className="absolute inset-0"
           aria-hidden="true"
           data-graph-press=""
+          // Numbers and points are drawn on the plane, across it (scripts/check-overlap.mjs, exception 6).
+          data-ink=""
           onClick={onAdd ? press : undefined}
         >
           <g

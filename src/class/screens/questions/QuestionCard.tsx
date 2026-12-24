@@ -28,7 +28,7 @@ export function QuestionContent({ set: store, id, name }: { set: QuestionSetStor
     if (made) announce(`${name}: ${VERDICTS[made.verdict].words}`);
   };
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex flex-col items-start gap-(--mc-size-gap)">
       <p className="m-0 font-bold">
         <Words text={question.prompt} />
       </p>
@@ -76,7 +76,7 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
   );
   if (where === "dialog")
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-(--mc-size-gap)">
         {head}
         <QuestionContent set={store} id={id} name={name} />
       </div>
@@ -94,7 +94,7 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
         {question ? (
           <Button
             data-question-open=""
-            aria-label={mode === "make" ? `Edit ${name}` : `Open ${name} larger`}
+            aria-label={mode === "make" ? `Edit ${name}` : `Open larger: ${name}`}
             onClick={() => setOpen(mode === "make" ? "edit" : "larger")}
           >
             {mode === "make" ? "Edit" : "Open larger"}
@@ -116,7 +116,7 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
             open === "edit" ? (
               <Editor set={store} id={id} name={name} onClose={() => setOpen(null)} />
             ) : (
-              <Dialog open onClose={() => setOpen(null)} title={name}>
+              <Dialog open onClose={() => setOpen(null)} title={name} bodyClassName="my-(--mc-size-gap)">
                 <QuestionCard set={store} object={object} name={name} where="dialog" />
               </Dialog>
             ),

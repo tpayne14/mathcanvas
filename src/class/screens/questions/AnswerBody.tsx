@@ -22,7 +22,7 @@ import {
   toggleChosen,
 } from "../../logic/questions/answers";
 import { GraphAnswer } from "./GraphAnswer";
-import { MathText, PartMark, Words } from "./parts";
+import { MathText, PartMark, Sign, Words } from "./parts";
 
 export interface BodyProps {
   question: Question;
@@ -49,7 +49,7 @@ function Picks({
   onPick?(id: string): void;
 }) {
   return (
-    <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+    <fieldset className="m-0 flex flex-col gap-(--mc-size-gap) border-0 p-0">
       <legend className="mb-2 p-0">{label}</legend>
       <ul className={CHOICES}>
         {choices.map((choice) => {
@@ -58,7 +58,7 @@ function Picks({
             <li key={choice.id} className="max-w-full">
               {onPick ? (
                 <ToggleButton pressed={on} onPressedChange={() => onPick(choice.id)}>
-                  <span aria-hidden="true">{on ? (several ? "☑ " : "◉ ") : several ? "☐ " : "○ "}</span>
+                  <Sign mark={on ? (several ? "☑" : "◉") : several ? "☐" : "○"} />
                   <Words text={choice.text} />
                 </ToggleButton>
               ) : (
@@ -80,7 +80,8 @@ function Picks({
 function MathBox({ label, value, onChange }: { label: string; value: string; onChange?(latex: string): void }) {
   if (onChange)
     return (
-      <div className="w-full">
+      // The field and its two buttons wrap, and keep the button size's gap (the app's panels are wider than a box).
+      <div className="w-full [&_math-field]:min-w-32 [&>div>div]:flex-wrap [&>div>div]:gap-(--mc-size-gap)">
         <MathField label={label} value={value} onInput={onChange} />
       </div>
     );
@@ -100,11 +101,13 @@ function Writing({ answer, onAnswer }: Pick<BodyProps, "answer" | "onAnswer">) {
       </p>
     );
   return (
-    <div className="flex w-full flex-col items-start gap-2">
+    <div className="flex w-full flex-col items-start gap-(--mc-size-gap)">
       <label className="flex w-full flex-col gap-1">
         <span>Your answer</span>
         <textarea
           ref={box}
+          // Dwell and switch scanning go into it (src/access).
+          data-text-entry=""
           rows={4}
           maxLength={OPEN_TEXT_MAX}
           value={textOf(answer)}
@@ -160,7 +163,7 @@ export function AnswerBody({ question, name, answer, result, onAnswer }: BodyPro
       const lines = linesOf(answer);
       const count = Math.max(onAnswer ? 3 : 1, lines.length);
       return (
-        <div className="flex w-full flex-col items-start gap-2">
+        <div className="flex w-full flex-col items-start gap-(--mc-size-gap)">
           <p className="m-0">
             Start: <MathText latex={question.given} />
           </p>
@@ -207,11 +210,16 @@ export function AnswerBody({ question, name, answer, result, onAnswer }: BodyPro
                         ) : (
                           <div className="flex min-w-24 flex-col gap-1">
                             {onAnswer ? (
-                              <input
+                              // A box that grows with its words, so none are cut off at large text.
+                              <textarea
+                                data-text-entry=""
                                 aria-label={label}
+                                rows={1}
                                 value={cells[cell] ?? ""}
-                                onChange={(e) => onAnswer(setCell(answer, cell, e.target.value))}
-                                className={`min-h-(--mc-size-target) w-full px-2 ${FIELD_LOOK}`}
+                                onChange={(e) =>
+                                  onAnswer(setCell(answer, cell, e.target.value.replace(/[\r\n]+/g, " ")))
+                                }
+                                className={`field-sizing-content min-h-(--mc-size-target) w-full resize-none px-2 py-2 ${FIELD_LOOK}`}
                               />
                             ) : (
                               <span>{cells[cell]?.trim() || "empty"}</span>
@@ -232,9 +240,9 @@ export function AnswerBody({ question, name, answer, result, onAnswer }: BodyPro
     case "match": {
       const pairs = pairsOf(answer);
       return (
-        <div className="flex w-full flex-col gap-3">
+        <div className="flex w-full flex-col gap-(--mc-size-gap)">
           {question.items.map((item) => (
-            <fieldset key={item.id} className="m-0 flex flex-col items-start gap-2 border-0 p-0">
+            <fieldset key={item.id} className="m-0 flex flex-col items-start gap-(--mc-size-gap) border-0 p-0">
               <legend className="mb-2 p-0">
                 <Words text={item.text} /> goes with
               </legend>
@@ -246,7 +254,7 @@ export function AnswerBody({ question, name, answer, result, onAnswer }: BodyPro
                       pressed={pairs[item.id] === target.id}
                       onPressedChange={() => onAnswer(setPair(answer, item.id, target.id))}
                     >
-                      <span aria-hidden="true">{pairs[item.id] === target.id ? "◉ " : "○ "}</span>
+                      <Sign mark={pairs[item.id] === target.id ? "◉" : "○"} />
                       <Words text={target.text} />
                     </ToggleButton>
                   ))}

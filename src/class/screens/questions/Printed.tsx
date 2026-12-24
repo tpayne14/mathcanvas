@@ -7,7 +7,7 @@ const GRID = STEPS.map((s) => `M${s} 0V200M0 ${s}H200`).join("");
 
 export function Printed({ question }: { question: Question }) {
   return (
-    <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
+    <div className="flex flex-col gap-(--mc-size-gap) [overflow-wrap:anywhere]">
       {printLines(question).map((line, i) =>
         "grid" in line ? (
           <svg key={i} viewBox="-1 -1 202 202" width={200} height={200} className="max-w-full" role="img">

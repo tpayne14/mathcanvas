@@ -5,6 +5,14 @@ import { splitInlineMath } from "../../../doc/inlineMath";
 import { EquationView } from "../../../ui/math/EquationView";
 import { PARTS, VERDICTS } from "./words";
 
+/**
+ * The mark in front of a choice, so a picked one is told by shape as well as color. Drawn by CSS, so that it is in
+ * no name: not the screen reader's, and not the one switch scanning says.
+ */
+export function Sign({ mark }: { mark: string }) {
+  return <span aria-hidden="true" data-sign={mark} className="me-1 before:content-[attr(data-sign)]" />;
+}
+
 /** Words with formulas written between \( and \), typeset. */
 export function Words({ text }: { text: string }) {
   return (

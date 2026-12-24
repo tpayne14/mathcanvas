@@ -6,10 +6,9 @@
 import { useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { announce } from "../../../a11y/announcer";
-import { Button, Dialog, Field, SegmentedControl, Switch, ToggleButton } from "../../../ui/base";
-import { FIELD_LOOK } from "../../../ui/fields";
+import { Button, Dialog, SegmentedControl, Switch, ToggleButton } from "../../../ui/base";
 import { newId } from "../../../doc/factories";
-import { LABEL_MAX, PROMPT_MAX, type Labelled } from "../../../../shared/questions";
+import { PROMPT_MAX, type Labelled } from "../../../../shared/questions";
 import {
   build,
   draftOf,
@@ -20,12 +19,15 @@ import {
   type VariableDraft,
 } from "../../logic/questions/draft";
 import { canCheck, createQuestionSet, type QuestionSetStore } from "../../logic/questions/set";
+import { NameField } from "../ui";
 import { AnswerBody } from "./AnswerBody";
 import { MakeBody } from "./MakeBody";
 import { Verdict, Words } from "./parts";
 import { PROBLEMS, TYPE_NAMES } from "./words";
 
-const GROUP = "m-0 flex min-w-0 flex-col gap-3 border-0 p-0";
+const GROUP = "m-0 flex min-w-0 flex-col gap-(--mc-size-gap) border-0 p-0";
+/** A switch's words wrap rather than spill at large text. */
+const WRAPS = "[&>span:first-child]:min-w-0 [&>span:first-child]:[overflow-wrap:anywhere]";
 const ROW = "flex flex-wrap items-end gap-(--mc-size-gap)";
 
 /** What is wrong with a field: shown once something is typed in it, and for an empty one once Save was pressed. */
@@ -51,13 +53,12 @@ function Items({
       <legend className="mb-2 p-0 font-bold">{what}s</legend>
       {list.map((item, i) => (
         <div key={item.id} className={ROW}>
-          <Field
+          <NameField
             label={`${what} ${i + 1}`}
             value={item.text}
-            maxLength={LABEL_MAX}
+            maxLength={500}
             error={error(`${field}:${item.id}`, item.text)}
-            containerClassName="min-w-48 flex-1"
-            onChange={(e) => onChange(list.map((o) => (o.id === item.id ? { ...o, text: e.target.value } : o)))}
+            onChange={(value) => onChange(list.map((o) => (o.id === item.id ? { ...o, text: value } : o)))}
           />
           {children?.(item, i)}
           <Button
@@ -78,13 +79,16 @@ function Items({
 function MathKey({ draft, set, error }: Fields) {
   return (
     <>
-      <Field
+      <NameField
+        maxLength={500}
         label="Right answer"
         value={draft.answer}
         error={error("answer", draft.answer)}
-        onChange={(e) => set({ answer: e.target.value })}
+        onChange={(value) => set({ answer: value })}
       />
       <SegmentedControl
+        // Its parts are one control (docs/design-system.md, section 5).
+        className="seg self-start"
         label="How an answer must be written"
         value={draft.form}
         options={[
@@ -106,13 +110,13 @@ interface Fields {
 
 function Tolerance({ draft, set, error }: Fields) {
   return (
-    <Field
+    <NameField
+      maxLength={500}
       label="How far off a decimal may be"
       hint="Leave empty for none"
-      inputMode="decimal"
       value={draft.tolerance}
       error={error("tolerance", draft.tolerance)}
-      onChange={(e) => set({ tolerance: e.target.value })}
+      onChange={(value) => set({ tolerance: value })}
     />
   );
 }
@@ -123,7 +127,7 @@ function RightToggle({ draft, set, item, at, several }: Fields & { item: Labelle
   return (
     <ToggleButton
       pressed={on}
-      aria-label={`Choice ${at + 1} is right`}
+      aria-label={`Right: choice ${at + 1}`}
       onPressedChange={() => {
         const others = draft.correct.filter((id) => id !== item.id);
         set({ correct: on ? others : several ? [...others, item.id] : [item.id] });
@@ -142,12 +146,12 @@ function TableFields({ draft, set, error }: Fields) {
       <legend className="mb-2 p-0 font-bold">Table</legend>
       <div className={ROW}>
         {draft.columns.map((column, c) => (
-          <Field
+          <NameField
+            maxLength={500}
             key={c}
             label={`Heading of column ${c + 1}`}
             value={column}
-            containerClassName="min-w-32 flex-1"
-            onChange={(e) => set({ columns: draft.columns.map((v, i) => (i === c ? e.target.value : v)) })}
+            onChange={(value) => set({ columns: draft.columns.map((v, i) => (i === c ? value : v)) })}
           />
         ))}
       </div>
@@ -160,24 +164,24 @@ function TableFields({ draft, set, error }: Fields) {
             return (
               <div key={c} className={ROW}>
                 {cell === null ? (
-                  <Field
+                  <NameField
+                    maxLength={500}
                     label={`Right value of ${name}`}
                     value={draft.cells[at] ?? ""}
                     error={error(`cell:${at}`, draft.cells[at] ?? "")}
-                    containerClassName="min-w-48 flex-1"
-                    onChange={(e) => set({ cells: { ...draft.cells, [at]: e.target.value } })}
+                    onChange={(value) => set({ cells: { ...draft.cells, [at]: value } })}
                   />
                 ) : (
-                  <Field
+                  <NameField
+                    maxLength={500}
                     label={`Shown in ${name}`}
                     value={cell}
-                    containerClassName="min-w-48 flex-1"
-                    onChange={(e) => setRow(r, c, e.target.value)}
+                    onChange={(value) => setRow(r, c, value)}
                   />
                 )}
                 <ToggleButton
                   pressed={cell === null}
-                  aria-label={`Students fill ${name}`}
+                  aria-label={`Students fill it: ${name}`}
                   onPressedChange={(fills) => setRow(r, c, fills ? null : "")}
                 >
                   <span aria-hidden="true">{cell === null ? "✓ " : "○ "}</span>Students fill it
@@ -235,6 +239,7 @@ function TypeFields(props: Fields) {
           </Items>
           {error("correct", "x") ? <p className="m-0 text-danger">{error("correct", "x")}</p> : null}
           <Switch
+            className={WRAPS}
             label="Students may choose several"
             checked={draft.several}
             onCheckedChange={(several) => set({ several, correct: draft.correct.slice(0, several ? undefined : 1) })}
@@ -246,6 +251,7 @@ function TypeFields(props: Fields) {
         <>
           <p className="m-0">Draw the figure on the board beside the question.</p>
           <Switch
+            className={WRAPS}
             label="Students give a measure instead of picking a part"
             checked={draft.measure}
             onCheckedChange={(measure) => set({ measure })}
@@ -271,11 +277,12 @@ function TypeFields(props: Fields) {
     case "steps":
       return (
         <>
-          <Field
+          <NameField
+            maxLength={500}
             label="The problem students start from"
             value={draft.given}
             error={error("given", draft.given)}
-            onChange={(e) => set({ given: e.target.value })}
+            onChange={(value) => set({ given: value })}
           />
           <MathKey {...props} />
         </>
@@ -294,37 +301,39 @@ function TypeFields(props: Fields) {
                   ["yMax", "Up to"],
                 ] as const
               ).map(([side, label]) => (
-                <Field
+                <NameField
+                  maxLength={500}
                   key={side}
                   label={label}
-                  inputMode="decimal"
                   value={draft.window[side]}
-                  containerClassName="w-32"
-                  onChange={(e) => set({ window: { ...draft.window, [side]: e.target.value } })}
+                  onChange={(value) => set({ window: { ...draft.window, [side]: value } })}
                 />
               ))}
             </div>
             {error("window", "x") ? <p className="m-0 text-danger">{error("window", "x")}</p> : null}
           </fieldset>
           <Switch
+            className={WRAPS}
             label="Any points on a line are right"
             checked={draft.onLine}
             onCheckedChange={(onLine) => set({ onLine })}
           />
           {draft.onLine ? (
-            <Field
+            <NameField
+              maxLength={500}
               label="The line"
               value={draft.line}
               error={error("line", draft.line)}
-              onChange={(e) => set({ line: e.target.value })}
+              onChange={(value) => set({ line: value })}
             />
           ) : (
-            <Field
+            <NameField
+              maxLength={500}
               label="Right points"
               hint="Like (1, 2), (3, 4)"
               value={draft.plotted}
               error={error("plotted", draft.plotted)}
-              onChange={(e) => set({ plotted: e.target.value })}
+              onChange={(value) => set({ plotted: value })}
             />
           )}
           <Tolerance {...props} />
@@ -391,17 +400,19 @@ function Numbers({ draft, set, error }: Fields) {
         <fieldset key={v.name} className={GROUP}>
           <legend className="mb-2 p-0">[[{v.name}]]</legend>
           <Switch
+            className={WRAPS}
             label="Worked out from the others"
             checked={v.worked}
             onCheckedChange={(worked) => change(i, { worked })}
           />
           {v.worked ? (
-            <Field
+            <NameField
+              maxLength={500}
               label={`How [[${v.name}]] is worked out`}
               hint="Like 2 * [[a]] + 1"
               value={v.from}
               error={error(`variable:${i}`, v.from)}
-              onChange={(e) => change(i, { from: e.target.value })}
+              onChange={(value) => change(i, { from: value })}
             />
           ) : (
             <div className={ROW}>
@@ -413,13 +424,13 @@ function Numbers({ draft, set, error }: Fields) {
                   ["not", "Never (commas)"],
                 ] as const
               ).map(([key, label]) => (
-                <Field
+                <NameField
+                  maxLength={500}
                   key={key}
                   label={`${label} for [[${v.name}]]`}
                   value={v[key]}
-                  containerClassName="w-40"
                   error={key === "min" ? error(`variable:${i}`, v.min) : undefined}
-                  onChange={(e) => change(i, { [key]: e.target.value })}
+                  onChange={(value) => change(i, { [key]: value })}
                 />
               ))}
             </div>
@@ -454,7 +465,7 @@ function TryIt({ built }: { built: NonNullable<ReturnType<typeof build>["result"
   );
   const state = useStore(store);
   return (
-    <section aria-label="What a student gets" className="flex flex-col gap-3">
+    <section aria-label="What a student gets" className="flex flex-col gap-(--mc-size-gap)">
       <h3 className="m-0 text-(length:--mc-text-base)">What a student gets</h3>
       <p className="m-0">
         <Words text={question.prompt} />
@@ -524,46 +535,43 @@ export function Editor({
     <Dialog
       open
       onClose={onClose}
-      title={`Edit ${name}`}
-      description={TYPE_NAMES[draft.type]}
-      footer={
-        <>
+      // A short title and nothing under it: at 200% text on a phone the header and buttons leave little room.
+      title={name}
+      bodyClassName="my-(--mc-size-gap)"
+    >
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-muted">Editing: {TYPE_NAMES[draft.type]}</p>
+        <NameField
+          label="Question"
+          value={draft.prompt}
+          maxLength={PROMPT_MAX}
+          error={error("prompt", draft.prompt)}
+          onChange={(prompt) => change({ prompt })}
+        />
+        <NameField
+          maxLength={500}
+          label="Points"
+          hint="Leave empty for none"
+          value={draft.points}
+          error={error("points", draft.points)}
+          onChange={(value) => change({ points: value })}
+        />
+        <TypeFields draft={draft} set={change} error={error} />
+        <Numbers draft={draft} set={change} error={error} />
+        {tried && built.problems.length ? (
+          <p role="alert" className="m-0 text-danger">
+            {built.problems.length === 1 ? "1 thing" : `${built.problems.length} things`} to fix before it can be saved.
+          </p>
+        ) : null}
+        {built.result ? <TryIt built={built.result} /> : <p className="m-0">Fill in the answer to try it.</p>}
+        {/* At the end of the form, not in a footer that stays put: on a phone at 200% text there isn't room for one. */}
+        <div className="flex flex-wrap justify-end gap-(--mc-size-gap)">
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={save}>
             Save
           </Button>
-        </>
-      }
-      bodyClassName="flex flex-col gap-4"
-    >
-      <label className="flex flex-col gap-1">
-        <span>Question</span>
-        <textarea
-          rows={3}
-          maxLength={PROMPT_MAX}
-          value={draft.prompt}
-          aria-invalid={error("prompt", draft.prompt) ? true : undefined}
-          onChange={(e) => change({ prompt: e.target.value })}
-          className={`w-full px-3 py-2 ${FIELD_LOOK}`}
-        />
-        {error("prompt", draft.prompt) ? <span className="text-danger">{error("prompt", draft.prompt)}</span> : null}
-      </label>
-      <Field
-        label="Points"
-        hint="Leave empty for none"
-        inputMode="decimal"
-        value={draft.points}
-        error={error("points", draft.points)}
-        onChange={(e) => change({ points: e.target.value })}
-      />
-      <TypeFields draft={draft} set={change} error={error} />
-      <Numbers draft={draft} set={change} error={error} />
-      {tried && built.problems.length ? (
-        <p role="alert" className="m-0 text-danger">
-          {built.problems.length === 1 ? "1 thing" : `${built.problems.length} things`} to fix before it can be saved.
-        </p>
-      ) : null}
-      {built.result ? <TryIt built={built.result} /> : <p className="m-0">Fill in the answer to try it.</p>}
+        </div>
+      </div>
     </Dialog>
   );
 }
