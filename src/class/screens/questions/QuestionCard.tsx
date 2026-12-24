@@ -68,10 +68,13 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
   const id = object.questionId;
   const mode = useStore(store, (s) => s.mode);
   const question = useStore(store, (s) => s.questions[id]);
+  const showPoints = useStore(store, (s) => s.showPoints);
   const [open, setOpen] = useState<"larger" | "edit" | null>(null);
   const head: ReactNode = (
     <p className="m-0 text-(length:--mc-text-sm) text-muted">
-      {question ? [TYPE_NAMES[question.type], pointsWords(question.points)].filter(Boolean).join(" · ") : ""}
+      {question
+        ? [TYPE_NAMES[question.type], showPoints && pointsWords(question.points)].filter(Boolean).join(" · ")
+        : ""}
     </p>
   );
   if (where === "dialog")

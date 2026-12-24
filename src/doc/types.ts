@@ -69,6 +69,11 @@ interface ObjectBase {
    */
   readonly byStudent?: true;
   /**
+   * Set by a teacher on an assignment's board: students can move and change this, though the teacher put it there
+   * (teacherLock.ts). Missing: the teacher's stays put. Never on a question box.
+   */
+  readonly studentsMayChange?: true;
+  /**
    * The page this object is on (Phase 2, Track D; see `pagesOf`). Missing: on the default page, which is the
    * only page of a board saved before pages. One that names no page (another device deleted it) is shown on the
    * first page. Set when the object is added, to the page being looked at.

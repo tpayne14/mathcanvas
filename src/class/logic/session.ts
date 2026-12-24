@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import type { MeBody, ProvidersBody } from "../../../shared/auth";
 import { ApiFailure, failureOf, onSignedOut, type Failure } from "./api";
+import { clearSaved } from "./assignments/record";
 import { forgetMe, rememberedMe, rememberMe } from "./boards/identity";
 import { clearCopies } from "./boards/library";
 import { api } from "./endpoints";
@@ -80,8 +81,11 @@ export async function signOut(everywhere: boolean): Promise<void> {
   const { session } = useSession.getState();
   await (everywhere ? api.signOutEverywhere() : api.signOut());
   forgetMe();
-  // Copies of boards that are all online go with the sign-in; anything not sent yet stays.
-  if (session.status === "signed-in") await clearCopies(session.me.user.id).catch((e: unknown) => console.warn(e));
+  // Copies of boards and assignments that are all online go with the sign-in; anything not sent yet stays.
+  if (session.status === "signed-in") {
+    clearSaved(session.me.user.id);
+    await clearCopies(session.me.user.id).catch((e: unknown) => console.warn(e));
+  }
   const { providers } = await api.providers();
   set({ status: "signed-out", providers, ended: false });
 }

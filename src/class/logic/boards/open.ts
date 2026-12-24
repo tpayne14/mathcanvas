@@ -23,8 +23,7 @@ export interface OpenBoard {
 const forApp = (status: Status) =>
   status.device === "failed" ? "unavailable" : status.device === "saving" ? "saving" : "saved";
 
-export function openBoard(userId: string, boardId: string): OpenBoard {
-  const workspace = createWorkspace();
+export function openBoard(userId: string, boardId: string, workspace: Workspace = createWorkspace()): OpenBoard {
   const sync = createSync({
     ...browserParts(),
     board: boardId,
