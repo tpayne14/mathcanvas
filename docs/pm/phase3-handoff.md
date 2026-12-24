@@ -6,18 +6,17 @@
 
 Keep this section true: it is changed in the same push as the work it describes.
 
-| Step                                        | State       | Notes                                                                                             |
-| ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
-| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.      |
-| F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.  |
-| Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md). |
-| F2. Joining                                 | In progress | Being built since 24 December.                                                                    |
-| Q2a. The question box                       | In progress | Being built since 24 December.                                                                    |
-| Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                |
+| Step                                        | State       | Notes                                                                                                          |
+| ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`.                   |
+| F1. Full-stack test bench, sign-in, classes | Done        | `npm run dev:class` to try it, `npm run test:e2e-class` for its browser tests. Nothing deployed.               |
+| Q1. Questions, checking and their server    | Done        | Server and `shared/` only, no screens. Endpoints in [`server/README.md`](../../server/README.md).              |
+| F2. Joining                                 | Done        | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed. |
+| Q2a. The question box                       | In progress | Being built since 24 December.                                                                                 |
+| Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                             |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
-- **F2:** built and pushed: the joining pages (`src/class/screens/student/`, `logic/student.ts`), the Joining tab and cards (`screens/JoiningTab.tsx`, `JoinWays.tsx`, `CardSheet.tsx`), device wiping (`src/persistence/studentDevice.ts`), and browser tests of joining, the camera, shared devices, the teacher's part and dwell and switch (`e2e-class/`). **Next:** unit tests for the logic, a browser test that the board's menu has no "Classes" item without the build flag, breaking each protection once, the status lines, CI.
 - **Q2a:** Done and pushed: the server fix, the `question` object (`src/doc`, `src/canvas`), the slot (`src/doc/questionSlot.ts`), the student's locks (`src/doc/teacherLock.ts`), the source and editing (`src/class/logic/questions/`), the screens (`src/class/screens/questions/`) with unit tests, and the bench page (`e2e-class/page/`; `npm run dev:class`, then `/e2e-class/page/questions.html?view=all` or `?view=board&state=make, answer, held, look`). Nobody can reach any of it from the app. Browser tests are in `e2e-class/questions.spec.ts`. **Next:** a test of printing, a free-app test, breaking each protection once, then the docs.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
@@ -78,11 +77,17 @@ Each is one builder's job. Where two are side by side, they touch different file
 
 - Screens live in `src/class/screens/`, their state and calls in `src/class/logic/`, answers from the server are checked in [`shared/replies.ts`](../../shared/replies.ts). `/join` shows "isn't ready yet": F2 replaces it (`src/class/logic/router.ts`, `screens/ClassApp.tsx`).
 - A browser test gets made-up people of its own from `e2e-class/helpers.ts`, and `checkScreen` runs axe in every theme and the layout check. A row's actions are a dialog, not a menu, and long names and addresses go in `NameField`: both for the layout check.
-- The class area applies theme, text size, button size and font. It doesn't run dwell or switch scanning yet (the board's code does): students' screens (F2, Q3) need them.
+- The class area applies theme, text size, button size, font, profiles, dwell and switch scanning. A box a student types in carries `data-text-entry`, so dwell, scanning and the big keyboard reach it.
 
 ### F2. Joining (B4)
 
 Making, printing and cancelling cards; personal codes; the class code and its waiting list. For the student: scanning inside the app (`camera=(self)` in `_headers`; frames never leave the device or are kept), the two codes, waiting, the once-only notice, the home page. Shared devices: signing out wipes everything except work not sent yet. A QR library to make codes and one to read them: small, AGPL-compatible, pinned.
+
+**What F2 left for the steps after it**
+
+- Anything kept on a device for a student goes under `studentStorageName(id, …)` ([`src/persistence/studentDevice.ts`](../../src/persistence/studentDevice.ts)): localStorage and sessionStorage keys, IndexedDB names, cache names. Signing out removes it all. **F3:** work not sent yet goes under `studentStorageName(id, UNSENT + …)`, which is kept and must only be opened for that student. A test for that belongs with F3.
+- The student's page is `/join` (`src/class/screens/student/`, `logic/student.ts`), and it must stay under `/join`: the camera is allowed only to pages loaded from there ([`public/_headers`](../../public/_headers)). Its work list is empty words so far (Q3).
+- "Classes" is in the board's menu only in a build with `VITE_CLASSES=on`: the bench, its tests and the `redesign` preview.
 
 ### F3. Boards online (B5)
 

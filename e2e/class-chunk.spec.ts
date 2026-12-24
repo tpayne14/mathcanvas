@@ -26,3 +26,12 @@ test("a visit to / downloads no src/class chunk", async ({ page, context }) => {
   await expect(page.getByRole("heading", { name: "Classes aren't available here yet" })).toBeVisible();
   expect((await fromClass()).length).toBeGreaterThan(0);
 });
+
+// The test link: built without VITE_CLASSES, so the board offers no classes until they are switched on.
+test("the board's menu has no Classes item in a build that doesn't ask for it", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const menu = page.getByTestId("main-menu");
+  await expect(menu.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Classes" })).toHaveCount(0);
+});

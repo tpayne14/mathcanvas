@@ -55,13 +55,18 @@ export const settingsNow = () => localStorage.getItem(SETTINGS_KEY);
  */
 export async function noteStudent(id: string, shared: boolean, settingsBefore: string | null, now = Date.now()) {
   const was = studentRecord();
-  if (was && was.id !== id) await wipeStudent(was);
   const same = was?.id === id ? was : null;
+  let before = same ? same.settingsBefore : settingsBefore;
+  if (was && !same) {
+    await wipeStudent(was);
+    // What is here now is what the device had before the first of them.
+    before = settingsNow();
+  }
   const record: StudentRecord = {
     id,
     shared,
     until: shared ? (same?.until ?? now + SHARED_LASTS) : null,
-    settingsBefore: same ? same.settingsBefore : settingsBefore,
+    settingsBefore: before,
   };
   localStorage.setItem(RECORD, JSON.stringify(record));
 }

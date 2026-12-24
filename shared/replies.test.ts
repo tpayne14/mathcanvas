@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   parseCaseManagers,
+  parseClassCodeOpen,
+  parseJoins,
   parseClass,
   parseInvitations,
   parseMatches,
@@ -8,8 +10,11 @@ import {
   parseMembers,
   parseProviders,
   parseStaffList,
+  parseStudentMe,
   parseStatus,
   parseStudents,
+  parseWaiting,
+  parseWaitingAnswer,
 } from "./replies";
 
 const klass = {
@@ -50,5 +55,28 @@ describe("what the server answers", () => {
       [parseInvitations, { invitations: [{ id: "i", email: "e", organizationId: 1, admin: true, expiresAt: 1 }] }],
     ];
     for (const [parse, value] of wrong) expect(() => parse(value), JSON.stringify(value)).toThrow();
+  });
+});
+
+describe("what the server answers about joining", () => {
+  const me = {
+    student: { id: "s", name: "Maya R." },
+    classes: [{ id: "c", name: "Algebra 1" }],
+    sharedDevice: true,
+    notice: { needed: false, version: "v" },
+  };
+
+  it("is taken as it should be", () => {
+    expect(parseStudentMe(me)).toEqual(me);
+    expect(parseClassCodeOpen({ open: null })).toEqual({ open: null });
+    expect(parseJoins({ joins: [{ studentId: "s", name: "M", joinedAt: null, way: null }] }).joins).toHaveLength(1);
+    expect(parseWaiting({ waiting: [{ id: "r", name: "M", studentId: null, askedAt: 1 }] }).waiting).toHaveLength(1);
+  });
+
+  it("is refused when any part is wrong", () => {
+    expect(() => parseStudentMe({ ...me, sharedDevice: "yes" })).toThrow();
+    expect(() => parseStudentMe({ ...me, classes: undefined })).toThrow();
+    expect(() => parseWaitingAnswer({ status: "maybe" })).toThrow();
+    expect(() => parseJoins({ joins: [{ studentId: "s", name: "M", joinedAt: 1, way: "magic" }] })).toThrow();
   });
 });

@@ -16,6 +16,7 @@ import {
   signedIn,
   studentBrowser,
   test,
+  type,
 } from "./helpers";
 
 const FIRST = "Anastasia-Guinevere F.";
@@ -68,7 +69,7 @@ async function setUp(
   // The free board, used on this device before any student signs in.
   await openApp(device.student);
   await device.student.getByRole("button", { name: "Settings", exact: true }).click();
-  await device.student.getByRole("radio", { name: "Light" }).click();
+  await device.student.getByRole("radio", { name: "High contrast" }).click();
   await device.student.keyboard.press("Escape");
   await device.student.keyboard.press("Control+k");
   await device.student.keyboard.type("add text");
@@ -107,7 +108,7 @@ test("two students one after the other: the second finds nothing of the first", 
   // Only what isn't sent yet is left, under its own student's name.
   expect(after.split(first.id)).toHaveLength(2);
   expect(after).toContain(`mathcanvas-student:${first.id}:unsent-answer`);
-  expect(await theme(student)).toBe("light");
+  expect(await theme(student)).toBe("high-contrast");
 
   await signInAndDarken(student, codes[1]!);
   await expect(heading(student, `Hello, ${SECOND}`)).toBeVisible();
@@ -120,7 +121,7 @@ test("two students one after the other: the second finds nothing of the first", 
 
   await student.goto("/");
   await expect(boardObjects(student)).toHaveCount(1);
-  expect(await theme(student)).toBe("light");
+  expect(await theme(student)).toBe("high-contrast");
   await context.close();
 });
 
@@ -136,7 +137,11 @@ test("a second student signing in over the first clears the first", async ({ pag
   await confirmNotice(student);
   await expect(heading(student, `Hello, ${SECOND}`)).toBeFocused();
   expect(await kept(student)).not.toContain(FIRST);
-  expect(await theme(student)).toBe("light");
+  expect(await theme(student)).toBe("high-contrast");
+  // The device's own settings are what come back after the second too, not the app's defaults.
+  await press(student, button(student, "Sign out"));
+  await expect(heading(student, "Join your class")).toBeFocused();
+  expect(await theme(student)).toBe("high-contrast");
   await context.close();
 });
 
@@ -144,6 +149,8 @@ test("a teacher ending the sign-in clears the device", async ({ page, people, br
   const { student, context, codes, first } = await setUp(page, people, browser);
   await signInAndDarken(student, codes[0]!);
   await leave(student, first.id, FIRST);
+  await student.reload();
+  await expect(heading(student, `Hello, ${FIRST}`)).toBeFocused();
   expect(await idOf(student)).toBe(first.id);
   await api(page, "POST", `students/${first.id}/sign-out`);
   // The page asks again when it is looked at.
@@ -151,7 +158,14 @@ test("a teacher ending the sign-in clears the device", async ({ page, people, br
   await expect(heading(student, "Join your class")).toBeFocused();
   await expect(student.getByRole("note")).toContainText("You've been signed out.");
   expect(await kept(student)).not.toContain(FIRST);
-  expect(await theme(student)).toBe("light");
+  expect(await theme(student)).toBe("high-contrast");
+  // The next one signs in on the same page, without reloading it, and leaves the device's settings as they were.
+  await type(student, student.getByLabel("Your personal code"), codes[1]!);
+  await student.keyboard.press("Enter");
+  await confirmNotice(student);
+  await press(student, button(student, "Sign out"));
+  await expect(heading(student, "Join your class")).toBeFocused();
+  expect(await theme(student)).toBe("high-contrast");
   await context.close();
 });
 
@@ -171,7 +185,7 @@ test("once a shared sign-in's 8 hours are over, the board's page clears the devi
   await student.goto("/");
   await expect.poll(async () => await kept(student)).not.toContain(FIRST);
   await expect(boardObjects(student)).toHaveCount(1);
-  await expect.poll(() => theme(student)).toBe("light");
+  await expect.poll(() => theme(student)).toBe("high-contrast");
   await context.close();
 });
 

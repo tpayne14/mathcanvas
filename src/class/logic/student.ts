@@ -52,6 +52,8 @@ async function signedOut(): Promise<boolean> {
   const record = studentRecord();
   if (!record) return false;
   await wipeStudent(record);
+  // Whoever signs in next on this same page leaves the device as it is now.
+  settingsBefore = settingsNow();
   return true;
 }
 
