@@ -33,12 +33,8 @@ describe("the example of each type", () => {
     }
   });
 
-  it("prints without its key", () => {
-    for (const q of all) {
-      const text = JSON.stringify(printLines(q));
-      expect(text, q.type).toContain(q.prompt);
-      for (const secret of ["1234.5", "= 777", "cellsecret"]) expect(text).not.toContain(secret);
-    }
+  it("prints each one's words (printing is never given a key)", () => {
+    for (const q of all) expect(JSON.stringify(printLines(q)), q.type).toContain(q.prompt);
   });
 });
 

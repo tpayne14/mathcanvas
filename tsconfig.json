@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "shared"]
+  "include": ["src", "shared", "e2e-class/page"]
 }

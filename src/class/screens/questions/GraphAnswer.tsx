@@ -7,6 +7,7 @@ import type { Part } from "../../../../shared/checking";
 import { announce } from "../../../a11y/announcer";
 import { Button } from "../../../ui/base";
 import { FOCUS_RING } from "../../../ui/base/styles";
+import { axisNumbers } from "../../../ui/math/axisNumbers";
 import { GraphPlot } from "../../../ui/math/GraphPlot";
 import { move, snap, startAt, type GridWindow } from "../../logic/questions/grid";
 import { PartMark } from "./parts";
@@ -68,6 +69,7 @@ export function GraphAnswer({
     place(at);
   };
   const range = `The grid goes from ${window.xMin} to ${window.xMax} across and ${window.yMin} to ${window.yMax} up.`;
+  const numbers = axisNumbers(window, { width: SIZE, height: SIZE }, 14);
   const placed = points.length ? points.map(pointWords).join(", ") : "none yet";
 
   return (
@@ -100,6 +102,20 @@ export function GraphAnswer({
           data-graph-press=""
           onClick={onAdd ? press : undefined}
         >
+          <g
+            fontSize={numbers.text}
+            fill="#16181d"
+            stroke="#ffffff"
+            strokeWidth={3}
+            paintOrder="stroke"
+            pointerEvents="none"
+          >
+            {numbers.numbers.map((n) => (
+              <text key={`${n.axis}${n.value}`} x={n.x} y={n.y} textAnchor={n.anchor}>
+                {n.text}
+              </text>
+            ))}
+          </g>
           {points.map((p, i) => (
             <circle key={i} cx={x(p[0])} cy={y(p[1])} r={7} fill="#1971c2" stroke="#ffffff" strokeWidth={2} />
           ))}
