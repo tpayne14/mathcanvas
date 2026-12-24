@@ -83,7 +83,11 @@ function excluded(entry: Entry, facts: Facts): NotCounted | null {
   return null;
 }
 
-export function mark(facts: Facts, budget: Budget = { left: COMPARE_BUDGET * 20 }): Result {
+/**
+ * One student's work spends at most this much on comparing: about a second of a computer's time at the very worst. An
+ * ordinary assignment uses a small part; past it, what is left is for the teacher to look at.
+ */
+export function mark(facts: Facts, budget: Budget = { left: COMPARE_BUDGET * 5 }): Result {
   const { settings, questions, keys, handIn } = facts;
   const held = heldBack(settings);
   const result: Result = {

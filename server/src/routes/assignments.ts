@@ -258,44 +258,52 @@ export const assignmentRoutes: readonly Route[] = [
         throw new ApiError("full");
       }
       const givenId = newId();
-      let boardBytes = 0;
-      if (content) {
-        const appended = await roomFor(env, givenId).append("given-start", content);
-        if (appended.status !== "ok") throw new ApiError("internal");
-        boardBytes = appended.delta;
+      try {
+        let boardBytes = 0;
+        if (content) {
+          const appended = await roomFor(env, givenId).append("given-start", content);
+          if (appended.status !== "ok") throw new ApiError("internal");
+          boardBytes = appended.delta;
+        }
+        for (const picture of pictures) {
+          const object = await env.PICTURES.get(picturePrefix(row.board_id) + picture.id);
+          if (object) await env.PICTURES.put(picturePrefix(givenId) + picture.id, await object.arrayBuffer());
+        }
+        const settings = JSON.parse(row.settings) as { due: number | null };
+        if (give.due !== undefined) settings.due = give.due;
+        await env.DB.batch([
+          env.DB.prepare(
+            `INSERT INTO givens (id, assignment_id, class_id, organization_id, title, settings, questions, board_bytes,
+               given_by, given_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+          ).bind(
+            givenId,
+            row.id,
+            give.classId,
+            organizationId,
+            row.title,
+            JSON.stringify(settings),
+            row.questions,
+            boardBytes,
+            userId,
+            now,
+          ),
+          env.DB.prepare("INSERT INTO given_keys SELECT ?1, keys FROM assignment_keys WHERE assignment_id = ?2").bind(
+            givenId,
+            row.id,
+          ),
+          env.DB.prepare(
+            `INSERT INTO given_pictures (given_id, id, type, bytes) SELECT ?1, json_extract(value, '$.id'),
+               json_extract(value, '$.type'), json_extract(value, '$.bytes') FROM json_each(?2)`,
+          ).bind(givenId, JSON.stringify(pictures)),
+          addWorks(env.DB, givenId, organizationId, students, give.leaveOut, JSON.parse(row.questions)),
+        ]);
+      } catch (error) {
+        // The room and pictures already copied are owed a clean-up.
+        await env.DB.prepare("INSERT OR IGNORE INTO board_cleanups (board_id, deleted_at) VALUES (?1, ?2)")
+          .bind(givenId, now)
+          .run();
+        throw error;
       }
-      for (const picture of pictures) {
-        const object = await env.PICTURES.get(picturePrefix(row.board_id) + picture.id);
-        if (object) await env.PICTURES.put(picturePrefix(givenId) + picture.id, await object.arrayBuffer());
-      }
-      const settings = JSON.parse(row.settings) as { due: number | null };
-      if (give.due !== undefined) settings.due = give.due;
-      await env.DB.batch([
-        env.DB.prepare(
-          `INSERT INTO givens (id, assignment_id, class_id, organization_id, title, settings, questions, board_bytes,
-             given_by, given_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
-        ).bind(
-          givenId,
-          row.id,
-          give.classId,
-          organizationId,
-          row.title,
-          JSON.stringify(settings),
-          row.questions,
-          boardBytes,
-          userId,
-          now,
-        ),
-        env.DB.prepare("INSERT INTO given_keys SELECT ?1, keys FROM assignment_keys WHERE assignment_id = ?2").bind(
-          givenId,
-          row.id,
-        ),
-        env.DB.prepare(
-          `INSERT INTO given_pictures (given_id, id, type, bytes) SELECT ?1, json_extract(value, '$.id'),
-             json_extract(value, '$.type'), json_extract(value, '$.bytes') FROM json_each(?2)`,
-        ).bind(givenId, JSON.stringify(pictures)),
-        addWorks(env.DB, givenId, organizationId, students, give.leaveOut, JSON.parse(row.questions)),
-      ]);
       return json({ id: givenId, students: students.length }, 201);
     },
   },
