@@ -18,6 +18,8 @@ export type AccessRequest =
   | { action: "class.change"; classId: string }
   /** Change a student's profile and supports. */
   | { action: "profile.change"; studentId: string }
+  /** See them (a student reads what applies to their own work another way). */
+  | { action: "profile.see"; studentId: string }
   /** Make, give and mark assignments. */
   | { action: "assignments.manage"; classId: string }
   /** See a student's class work. */
@@ -224,6 +226,8 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
       return when(!!cls && works(role(cls)));
     case "profile.change":
       return when(classes.some((c) => c.studentEnrolled && open(c, today) && leads(role(c))));
+    case "profile.see":
+      return when(caseManager || classes.some((c) => c.studentEnrolled && works(role(c))));
     case "goals.see":
       return when(caseManager || classes.some((c) => c.studentEnrolled && works(role(c))));
     case "class.see":

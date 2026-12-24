@@ -22,6 +22,7 @@ export const FAILURES: Record<Failure, string> = {
   notice_needed: "Confirm the notice first.",
   limit: "That is more than MathCanvas allows. Remove some first.",
   full: "There is no room left online.",
+  locked: "This is locked. The change was not taken.",
   internal: "Something went wrong on our side. Try again in a moment.",
 };
 

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { APPROVAL_VERSION } from "../../shared/classes";
 import { NOTICE_VERSION } from "../../shared/join";
 import type { AccessRequest, Actor } from "../src/access/rules";
+import { assigned, KEYS, QUESTION, QUESTIONS, seedAssigned, withAssignmentBoards } from "./assigned";
 import { bundleWorker } from "./build";
 import { Browser, type Reply } from "./client";
 import { startWorker } from "./d1";
@@ -49,7 +50,7 @@ function dated(world: World): World {
   };
 }
 interface Call {
-  method: "GET" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   body?: unknown;
   /** A body that is bytes rather than JSON, and what follows the path. */
@@ -61,6 +62,10 @@ interface Call {
   mismatch?: boolean;
   /** For someone allowed: there's simply nothing there, which is answered "not found" too. */
   absent?: boolean;
+  /** A student may do this too (as the table says); `only`: nobody else. */
+  students?: boolean | "only";
+  /** For someone allowed: there may be nothing to do it with, answered "bad request". */
+  empty?: boolean;
   /** For grouping: the endpoint. */
   endpoint: string;
 }
@@ -102,6 +107,16 @@ async function fill(world: World) {
         kind === "student" ? who : null,
         Date.now() + 86_400_000,
       );
+  await seedAssigned(db, world);
+  const pictured = assigned(world).works;
+  if (pictured.length) {
+    await db.batch(
+      pictured.map((w) =>
+        db.prepare("INSERT INTO work_pictures VALUES (?1, ?2, 'image/png', 12, 1, 0)").bind(w.id, PICTURE),
+      ),
+    );
+    for (const w of pictured) await pictures.put(`boards/${w.id}/${PICTURE}`, PNG);
+  }
   await db.batch([
     db.prepare("DELETE FROM sessions"),
     db.prepare("DELETE FROM invitations"),
@@ -297,6 +312,100 @@ function calls(world: World): Call[] {
       },
     );
   }
+  const { assignments, givens, works } = assigned(world);
+  for (const organizationId of [...world.orgs, id("noorg")]) {
+    add(
+      "POST /api/assignments",
+      {},
+      {
+        needs: [{ action: "board.create", organizationId }],
+        body: { organizationId, title: "New", questions: QUESTIONS, keys: KEYS },
+      },
+    );
+  }
+  const none = { id: id("noassignment"), boardId: id("noboard"), org: "" };
+  for (const assignment of [...assignments, none]) {
+    const at = { assignmentId: assignment.id };
+    const see: AccessRequest[] = [{ action: "board.see", boardId: assignment.boardId }];
+    const change: AccessRequest[] = [{ action: "board.change", boardId: assignment.boardId }];
+    add("GET /api/assignments/:assignmentId", at, { needs: see });
+    add("GET /api/assignments/:assignmentId/key", at, { needs: see });
+    add("PATCH /api/assignments/:assignmentId", at, {
+      needs: change,
+      body: { title: "New", settings: {}, questions: QUESTIONS, keys: KEYS, version: 1 },
+    });
+    add("DELETE /api/assignments/:assignmentId", at, { needs: change, body: { withGiven: true } });
+    for (const classId of classIds) {
+      add("POST /api/assignments/:assignmentId/give", at, {
+        needs: [...change, { action: "assignments.manage", classId }],
+        mismatch: classOrg(classId) !== assignment.org,
+        empty: !world.enrollments.some((e) => e.classId === classId && !e.removed),
+        body: { classId },
+      });
+    }
+  }
+  for (const classId of classIds)
+    add("GET /api/classes/:classId/given", { classId }, { needs: [{ action: "class.see", classId }] });
+  for (const given of [...givens, { id: id("nogiven"), classId: id("noclass") }]) {
+    const { classId } = given;
+    const at = { givenId: given.id };
+    const manage: AccessRequest[] = [{ action: "assignments.manage", classId }];
+    add("GET /api/given/:givenId", at, { needs: [{ action: "class.see", classId }] });
+    add("GET /api/given/:givenId/key", at, { needs: [{ action: "answerkey.get", classId }] });
+    add("PATCH /api/given/:givenId", at, { needs: manage, body: { released: true } });
+    add("DELETE /api/given/:givenId", at, { needs: manage, body: {} });
+    add("POST /api/given/:givenId/correct", at, { needs: manage, body: { questions: QUESTIONS, keys: KEYS } });
+    for (const student of students) {
+      add("POST /api/given/:givenId/students", at, {
+        needs: manage,
+        body: { studentIds: [student.id] },
+        absent: !enrolled(classId, student.id),
+      });
+    }
+  }
+  const noWork = { id: id("nowork"), classId: id("noclass"), studentId: id("nostudent") };
+  for (const work of [...works, noWork]) {
+    const at = { workId: work.id, pictureId: PICTURE };
+    const { classId, studentId } = work;
+    const see: AccessRequest[] = [{ action: "work.see", classId, studentId }];
+    const write: AccessRequest[] = [{ action: "work.write", classId, studentId }];
+    const teach: AccessRequest[] = [...see, { action: "assignments.manage", classId }];
+    const empty = { entries: [], sentAt: 1 };
+    add("GET /api/work/:workId", at, { needs: see, students: true });
+    add("POST /api/work/:workId/open", at, { needs: write, students: "only", body: {} });
+    add("POST /api/work/:workId/answers", at, { needs: write, students: true, body: empty });
+    add("POST /api/work/:workId/hand-in", at, {
+      needs: write,
+      students: true,
+      body: { id: "handin-access-1", round: 1, deviceAt: 1, sentAt: 1 },
+    });
+    add("GET /api/work/:workId/updates", at, { needs: see, students: true });
+    add("POST /api/work/:workId/updates", at, {
+      needs: write,
+      students: true,
+      bytes: UPDATE,
+      query: "?id=update-00000003&deviceAt=1&sentAt=1",
+    });
+    add("GET /api/work/:workId/history", at, { needs: see });
+    add("POST /api/work/:workId/pictures", at, {
+      needs: write,
+      students: true,
+      bytes: PNG,
+      query: "?id=picture-0000003",
+    });
+    add("GET /api/work/:workId/pictures/:pictureId", at, { needs: see, students: true });
+    add("PUT /api/work/:workId/marks", at, { needs: write, body: { marks: [{ questionId: QUESTION, points: 1 }] } });
+    add("POST /api/work/:workId/return", at, { needs: teach, body: {} });
+    add("POST /api/work/:workId/accept-late", at, { needs: teach, body: { accept: true } });
+  }
+  for (const { id: studentId } of students) {
+    const at = { studentId };
+    add("GET /api/students/:studentId/profile", at, { needs: [{ action: "profile.see", studentId }] });
+    add("PUT /api/students/:studentId/profile", at, {
+      needs: [{ action: "profile.change", studentId }],
+      body: { extraTime: 2, hints: false, calculator: true, fewerQuestions: false, version: 0 },
+    });
+  }
   for (const organizationId of [...world.orgs, id("noorg")]) {
     const needs: AccessRequest[] = [{ action: "teachers.manage", organizationId }];
     add("GET /api/organizations/:organizationId/members", { organizationId }, { needs });
@@ -338,7 +447,9 @@ function foreign(world: World, actor: Actor): string[] {
       ? world.members.filter((m) => m.user === actor.userId && !m.removed).map((m) => m.org)
       : world.students.filter((s) => s.id === actor.studentId).map((s) => s.org),
   );
+  const { assignments, givens, works } = assigned(world);
   return [
+    ...[...assignments, ...givens, ...works].filter((x) => !home.has(x.org)).map((x) => x.id),
     ...world.classes.filter((c) => !home.has(c.org)).flatMap((c) => [c.id, classNameOf(c.id), waiterName(c.id)]),
     ...world.students.filter((s) => !home.has(s.org)).flatMap((s) => [s.id, studentNameOf(s.id)]),
     // Nobody else's board, in whichever school.
@@ -373,8 +484,18 @@ async function snapshot(): Promise<string> {
     "access_log",
     "boards",
     "board_pictures",
+    "assignments",
+    "assignment_keys",
+    "givens",
+    "given_keys",
+    "works",
+    "work_answers",
+    "work_handins",
+    "work_marks",
+    "work_pictures",
+    "student_profiles",
   ];
-  const results = await db.batch(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2, 3`)));
+  const results = await db.batch(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`)));
   return JSON.stringify(results.map((r) => r.results));
 }
 
@@ -426,8 +547,11 @@ const full: World = {
   ],
   owners: [teacher],
 };
+const fullAssigned = withAssignmentBoards(full);
 
-const schools = worlds({ orgs: 2, users: 3, classes: 2, students: 2 }).map((w) => ({ ...w, owners: [w.users[0]!] }));
+const schools = worlds({ orgs: 2, users: 3, classes: 2, students: 2 }).map((w) =>
+  withAssignmentBoards({ ...w, owners: [w.users[0]!] }),
+);
 
 describe("every endpoint, as everyone", () => {
   it("answers a refusal as if there were no such thing, changes nothing, and never crosses organizations", async () => {
@@ -453,9 +577,13 @@ describe("every endpoint, as everyone", () => {
         for (const actor of everyone) {
           for (const call of calls(world)) {
             const answers = call.needs.map((need) => expected(world, actor, need));
-            const ok = actor?.kind === "user" && !call.mismatch && answers.every((a) => a.allowed);
+            const may =
+              actor?.kind === "user"
+                ? call.students !== "only"
+                : actor?.kind === "student" && !!call.students && hasOpenClass(world, actor.studentId);
+            const ok = may && !call.mismatch && answers.every((a) => a.allowed);
             if (ok) {
-              allowed.push([actor, call]);
+              allowed.push([actor!, call]);
               continue;
             }
             refusedEndpoints.add(call.endpoint);
@@ -480,12 +608,15 @@ describe("every endpoint, as everyone", () => {
         const tried = new Set<string>();
         let dirty = false;
         for (const [actor, call] of allowed) {
-          const kind = `${JSON.stringify(actor)} ${call.endpoint} ${!!call.absent}`;
+          const kind = `${JSON.stringify(actor)} ${call.endpoint} ${!!call.absent} ${!!call.empty}`;
           if (tried.has(kind)) continue;
           if (dirty) await fill(world);
           dirty = call.method !== "GET";
           const reply = await send(browserFor(actor), call);
-          if (call.absent) {
+          if (call.empty) {
+            check(actor, call, reply, '400 {"error":{"code":"bad_request"}}');
+            tried.add(kind);
+          } else if (call.absent) {
             check(actor, call, reply, `404 ${NOT_FOUND}`);
             tried.add(kind);
           } else if (reply.status === 404 || reply.status >= 500 || reply.status === 401 || reply.status === 400) {
@@ -500,6 +631,29 @@ describe("every endpoint, as everyone", () => {
         }
         // The lists, which name nothing in their address.
         await fill(world);
+        for (const actor of everyone) {
+          for (const path of ["/api/assignments", "/api/student/work", "/api/student/supports"]) {
+            const reply = await browserFor(actor).get(path);
+            const theirs = actor ? foreign(world, actor) : [];
+            if (theirs.some((t) => reply.text.includes(t))) wrong.push(`${path} gave another school's`);
+            const student = actor?.kind === "student" && hasOpenClass(world, actor.studentId);
+            const allowedHere = path === "/api/assignments" ? actor?.kind === "user" : student;
+            if ((reply.status === 200) !== !!allowedHere) wrong.push(`${path} answered ${actor?.kind} ${reply.status}`);
+            if (student && path === "/api/student/work") {
+              const mine = assigned(world)
+                .works.filter((w) => w.studentId === (actor as { studentId: string }).studentId)
+                .filter((w) =>
+                  world.enrollments.some((e) => e.classId === w.classId && e.student === w.studentId && !e.removed),
+                )
+                .filter((w) => dated(world).classes.find((c) => c.id === w.classId)!.deleteOn > "2050")
+                .map((w) => w.id)
+                .sort();
+              const got = (reply.json as { work: { id: string }[] }).work.map((w) => w.id).sort();
+              if (JSON.stringify(got) !== JSON.stringify(mine))
+                wrong.push(`work list of a student: ${got} not ${mine}`);
+            }
+          }
+        }
         for (const actor of everyone) {
           if (actor?.kind !== "user") continue;
           const reply = await browserFor(actor).get("/api/boards");
@@ -528,10 +682,10 @@ describe("every endpoint, as everyone", () => {
         }
         expect(wrong.slice(0, 5)).toEqual([]);
       }),
-      { numRuns: 3, examples: [[full]], endOnFailure: true, interruptAfterTimeLimit: 240_000 },
+      { numRuns: 3, examples: [[fullAssigned]], endOnFailure: true, interruptAfterTimeLimit: 240_000 },
     );
     // Both sides of every endpoint were tried.
-    const endpoints = [...new Set(calls(full).map((c) => c.endpoint))].sort();
+    const endpoints = [...new Set(calls(fullAssigned).map((c) => c.endpoint))].sort();
     expect([...allowedEndpoints].sort()).toEqual(endpoints);
     expect([...refusedEndpoints].sort()).toEqual(endpoints);
   }, 300_000);

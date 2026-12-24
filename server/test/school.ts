@@ -32,7 +32,11 @@ export async function startSchool() {
   }
 
   const reset = () =>
-    db.batch(["boards", "organizations", "users", "sessions"].map((table) => db.prepare(`DELETE FROM ${table}`)));
+    db.batch(
+      ["boards", "organizations", "users", "sessions", "board_cleanups"].map((table) =>
+        db.prepare(`DELETE FROM ${table}`),
+      ),
+    );
 
   return { ...worker, organization, join, teacher, reset };
 }
