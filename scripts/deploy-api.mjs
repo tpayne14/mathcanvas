@@ -2,6 +2,9 @@
  * Puts the classes server on the preview, from CI (docs/hosting.md, "Classes on the preview"). It never touches
  * production: it can only write things named for the preview, and it stops if production has a server bound to it.
  *
+ * Only invited people can make an account, and there is nobody to send the first invitation, so it also invites the
+ * addresses in OWNER_EMAILS to the preview (once: not if they have an account or an invitation still good).
+ *
  *   node scripts/deploy-api.mjs          make or find the storage, deploy the Worker, bind it to the Pages preview
  *   node scripts/deploy-api.mjs check    after the site is deployed, check the preview answers as it should
  *
@@ -12,7 +15,7 @@
  * on a command line, and are blanked out of anything printed.
  */
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,12 +70,37 @@ export function redactor(env) {
   return (text) => secrets.reduce((out, secret) => out.split(secret).join("***"), String(text));
 }
 
+const INVITATION_DAYS = 14;
+
+/** Invites one address to a space of their own, unless they have an account or an invitation still good. */
+export const INVITE_SQL = `INSERT INTO invitations (id, email, created_at, expires_at)
+  SELECT ?1, ?2, CAST(?3 AS INTEGER), CAST(?4 AS INTEGER)
+  WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = ?2)
+    AND NOT EXISTS (SELECT 1 FROM invitations WHERE email = ?2 AND organization_id IS NULL AND accepted_at IS NULL
+      AND withdrawn_at IS NULL AND expires_at > CAST(?3 AS INTEGER))`;
+
+export function ownerAddresses(env) {
+  const list = env.OWNER_EMAILS.split(",")
+    .map((address) => address.trim().toLowerCase())
+    .filter(Boolean);
+  if (!list.length || list.some((address) => !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(address))) {
+    throw new Stop(
+      "The secret OWNER_EMAILS should be one email address, or several with commas between them, and nothing else.",
+    );
+  }
+  return list;
+}
+
 /**
- * The only changes this script may make at Cloudflare through its API: a preview database, a preview bucket, and
- * the preview half of the Pages project's settings. Everything else is refused here, before it is sent.
+ * The only changes this script may make at Cloudflare through its API: a preview database, a preview bucket, an
+ * invitation in the preview database (`databaseId`, once it is known), and the preview half of the Pages project's
+ * settings. Everything else is refused here, before it is sent.
  */
-export function allowed(method, pathname, body) {
+export function allowed(method, pathname, body, databaseId) {
   if (method === "GET") return true;
+  if (databaseId && method === "POST" && pathname.endsWith(`/d1/database/${databaseId}/query`)) {
+    return body?.sql === INVITE_SQL;
+  }
   if (method === "POST" && pathname.endsWith("/d1/database")) return body?.name === PREVIEW.database;
   if (method === "POST" && pathname.endsWith("/r2/buckets")) return body?.name === PREVIEW.bucket;
   if (method === "PATCH" && pathname.endsWith(`/pages/projects/${PREVIEW.pages}`)) {
@@ -84,8 +112,10 @@ export function allowed(method, pathname, body) {
 
 export function cloudflare(env, fetch) {
   const account = `${API}/accounts/${env.CLOUDFLARE_ACCOUNT_ID.trim()}`;
-  return async function call(method, pathname, { body, headers = {} } = {}) {
-    if (!allowed(method, pathname.split("?")[0], body)) throw new Error(`Refused to ${method} ${pathname}`);
+  async function call(method, pathname, { body, headers = {} } = {}) {
+    if (!allowed(method, pathname.split("?")[0], body, call.previewDatabase)) {
+      throw new Error(`Refused to ${method} ${pathname}`);
+    }
     const response = await fetch(`${account}${pathname}`, {
       method,
       headers: {
@@ -102,7 +132,10 @@ export function cloudflare(env, fetch) {
       result: answer?.result,
       errors: answer?.errors ?? [],
     };
-  };
+  }
+  /** Set once the preview's database has been found: the one database that may be written to. */
+  call.previewDatabase = undefined;
+  return call;
 }
 
 const why = (reply) =>
@@ -155,6 +188,20 @@ async function database(call, log) {
     );
   }
   return found.uuid;
+}
+
+async function invite(call, env, databaseId, log, now) {
+  for (const address of ownerAddresses(env)) {
+    const params = [
+      randomBytes(16).toString("base64url"),
+      address,
+      String(now),
+      String(now + INVITATION_DAYS * 86_400_000),
+    ];
+    const body = { sql: INVITE_SQL, params };
+    must(await call("POST", `/d1/database/${databaseId}/query`, { body }), "invite the owner");
+  }
+  log("The addresses in OWNER_EMAILS can sign in (invited if they had no account).");
 }
 
 async function bucket(call, log) {
@@ -285,6 +332,7 @@ async function bind(call, log) {
 
 export async function deploy({ env, fetch, run, log, root, files = { readFile, writeFile, rm } }) {
   requireInputs(env);
+  ownerAddresses(env);
   const call = cloudflare(env, fetch);
   const project = await pagesProject(call);
   productionUntouched(project);
@@ -294,6 +342,7 @@ export async function deploy({ env, fetch, run, log, root, files = { readFile, w
   }
 
   const databaseId = await database(call, log);
+  call.previewDatabase = databaseId;
   await bucket(call, log);
 
   const source = parseJsonc(await files.readFile(path.join(root, "server/wrangler.jsonc"), "utf8"));
@@ -307,6 +356,7 @@ export async function deploy({ env, fetch, run, log, root, files = { readFile, w
     };
     log("Updating the database's tables…");
     await wrangler(["d1", "migrations", "apply", "DB", "--remote"]);
+    await invite(call, env, databaseId, log, Date.now());
     log(`Deploying ${PREVIEW.worker}…`);
     await wrangler(["deploy"]);
     log("Setting the server's secrets…");

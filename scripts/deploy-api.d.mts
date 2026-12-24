@@ -16,7 +16,9 @@ export const INPUTS: [name: string, kind: string, shown: string][];
 export class Stop extends Error {}
 export function requireInputs(env: Env, inputs?: typeof INPUTS): void;
 export function redactor(env: Env): (text: unknown) => string;
-export function allowed(method: string, pathname: string, body?: unknown): boolean;
+export const INVITE_SQL: string;
+export function ownerAddresses(env: Env): string[];
+export function allowed(method: string, pathname: string, body?: unknown, databaseId?: string): boolean;
 export function parseJsonc(text: string): unknown;
 export function previewConfig(source: unknown, databaseId: string, clientId: string): Record<string, unknown>;
 export function wranglerEnv(env: Env): Env;

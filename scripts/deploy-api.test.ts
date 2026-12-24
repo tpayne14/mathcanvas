@@ -7,6 +7,7 @@ import {
   allowed,
   check,
   deploy,
+  INVITE_SQL,
   main,
   parseJsonc,
   PREVIEW,
@@ -85,6 +86,7 @@ function cloud({
       return reply(200, state.database ? [state.database] : []);
     }
     if (at === "/d1/database/db-uuid") return reply(200, state.database);
+    if (at === "/d1/database/db-uuid/query") return reply(200, [{ success: true }]);
     if (at === "/r2/buckets" && method === "POST") {
       state.buckets.push(`${jurisdiction}:${body.name}`);
       return reply(200, { name: body.name, jurisdiction });
@@ -129,19 +131,29 @@ describe("deploying the preview's server", () => {
   it("makes what is missing in the United States, then deploys and binds the preview only", async () => {
     const made = cloud();
     const { using } = await run(made);
-    expect(made.writes()).toEqual([
-      { method: "POST", path: "/d1/database", body: { name: "mathcanvas-preview", jurisdiction: "us" } },
-      { method: "POST", path: "/r2/buckets", jurisdiction: "us", body: { name: "mathcanvas-pictures-preview" } },
-      {
-        method: "PATCH",
-        path: "/pages/projects/mathcanvas",
-        body: {
-          deployment_configs: {
-            preview: { services: { API: { service: "mathcanvas-api-preview", environment: "production" } } },
+    const invitations = ["owner.person@example.test", "second@example.test"].map((address) => ({
+      method: "POST",
+      path: "/d1/database/db-uuid/query",
+      body: {
+        sql: INVITE_SQL,
+        params: [expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), address, expect.any(String), expect.any(String)],
+      },
+    }));
+    expect(made.writes()).toEqual(
+      [
+        { method: "POST", path: "/d1/database", body: { name: "mathcanvas-preview", jurisdiction: "us" } },
+        { method: "POST", path: "/r2/buckets", jurisdiction: "us", body: { name: "mathcanvas-pictures-preview" } },
+        {
+          method: "PATCH",
+          path: "/pages/projects/mathcanvas",
+          body: {
+            deployment_configs: {
+              preview: { services: { API: { service: "mathcanvas-api-preview", environment: "production" } } },
+            },
           },
         },
-      },
-    ]);
+      ].flatMap((write, i) => (i === 2 ? [...invitations, write] : [write])),
+    );
     expect(using.commands.map((c) => c.args.slice(0, -2).join(" "))).toEqual([
       "d1 migrations apply DB --remote",
       "deploy",
@@ -167,9 +179,11 @@ describe("deploying the preview's server", () => {
   it("changes nothing that is already there when it runs again", async () => {
     const made = cloud();
     await run(made);
-    const writes = made.writes().length;
+    const made_ = () => made.writes().filter((r) => !r.path.endsWith("/query"));
+    const writes = made_().length;
     await run(made);
-    expect(made.writes()).toHaveLength(writes);
+    // Only the invitations are sent again, and the database takes them only when needed (server/test/invite.test.ts).
+    expect(made_()).toHaveLength(writes);
   });
 
   it("keeps the preview's other bindings", async () => {
@@ -230,10 +244,11 @@ describe("deploying the preview's server", () => {
       GOOGLE_CLIENT_SECRET: "google-very-secret",
       OWNER_EMAILS: ENV.OWNER_EMAILS,
     });
+    // The owner's addresses go to the preview's own database, to invite them, and nowhere else.
     const elsewhere = JSON.stringify([
       said,
       using.commands.map((c) => [c.args, c.env, c.config]),
-      made.requests,
+      made.requests.filter((r) => !r.path.endsWith("/query")),
     ]).replaceAll("cf-token-secret", "");
     for (const secret of SECRETS) expect(elsewhere).not.toContain(secret);
     expect(using.commands[0]!.env).not.toHaveProperty("GOOGLE_CLIENT_SECRET");
@@ -246,6 +261,15 @@ describe("deploying the preview's server", () => {
     await expect(run(made, tools(), env)).rejects.toThrow(
       /the secret named CLOUDFLARE_PREVIEW_TOKEN\n {2}- the secret named GOOGLE_CLIENT_SECRET/,
     );
+    expect(made.requests).toEqual([]);
+  });
+
+  it("says when OWNER_EMAILS isn't addresses, without printing it", async () => {
+    const made = cloud();
+    const env = { ...ENV, OWNER_EMAILS: "Ms Owner <owner.person@example.test>" };
+    const failed = run(made, tools(), env);
+    await expect(failed).rejects.toThrow(/should be one email address/);
+    await expect(run(made, tools(), env)).rejects.not.toThrow(/owner\.person/);
     expect(made.requests).toEqual([]);
   });
 
@@ -264,6 +288,14 @@ describe("deploying the preview's server", () => {
 });
 
 describe("what the script may write", () => {
+  it("lets one statement into the preview's database, and no other database or statement", () => {
+    const body = { sql: INVITE_SQL, params: [] };
+    expect(allowed("POST", "/d1/database/db-uuid/query", body, "db-uuid")).toBe(true);
+    expect(allowed("POST", "/d1/database/other/query", body, "db-uuid")).toBe(false);
+    expect(allowed("POST", "/d1/database/db-uuid/query", body)).toBe(false);
+    expect(allowed("POST", "/d1/database/db-uuid/query", { sql: "DELETE FROM users" }, "db-uuid")).toBe(false);
+  });
+
   it("is the preview's own things, and nothing else", () => {
     const project = "/pages/projects/mathcanvas";
     expect(allowed("POST", "/d1/database", { name: "mathcanvas-preview" })).toBe(true);
