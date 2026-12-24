@@ -15,11 +15,12 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q2a. The question box                       | Done                       | On the device only; no screen of the app reaches it yet (Q2b). Try it with `npm run dev:class`, then `/e2e-class/page/questions.html?view=board&state=answer`. |
 | P1. On the preview, and a card correction   | Built; waits for the owner | Nothing is deployed until the owner does the steps in [`hosting.md`](../hosting.md), "Classes on the preview".                                                 |
 | F3. Boards online                           | Done                       | My boards and boards saved online at `/class/board/:id`. Pictures stay inside the board. Nothing deployed.                                                     |
-| Everything after them                       | Not started                | Section 4, in order: Q2b.                                                                                                                                      |
+| Q2b. Making and giving an assignment        | In progress                | Being built since 24 December.                                                                                                                                 |
+| Everything after them                       | Not started                | Section 4, in order: Q3.                                                                                                                                       |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
-- None from F3.
+- **Q2b:** claimed; being built. **Next:** reply parsers in `shared/` and client calls.
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
 
@@ -104,7 +105,7 @@ F3's queue is written so students' work uses it too (Q3).
 
 - **The queue** ([`src/class/logic/sync/`](../../src/class/logic/sync/sync.ts)) knows nothing of boards. `createSync({ board, names, doc, transport, ...browserParts() })`. A change is written on the device before it is called kept, and leaves the queue only after the server says it has it. **A change to it must keep its property tests passing** (`sync/property.test.ts`, `server/test/sync.test.ts`).
 - **Q2b:** `openBoard(userId, boardId)` ([`logic/boards/open.ts`](../../src/class/logic/boards/open.ts)) gives the workspace, and `App` takes it with a `keeper` (where the work is, a small warning button, its own menu items). `newBoard(userId, organizationId, name, content)` makes one from content. An assignment's board isn't listed in My boards (the server leaves it out), and is saved and read with the same endpoints.
-- **Q3:** `transportTo({ path: "work/<id>", as: studentId, clocks: true })` with `names: studentNames(studentId)`: the queue of unsent changes stays when a shared device is cleared and only that student's code opens it; the copy of the board goes. `sync/student.test.ts` covers it. Q3 still has to call `sendWaiting` when the student is signed in again, `lockTeachersWork(true)` on every opening, and say what `locked` means (handed in). A student's screens must not use the teacher's `rememberMe`.
+- **Q3:** `transportTo({ path: "work/<id>", as: studentId, clocks: true })` with `names: studentNames(studentId)`: the queue of unsent changes stays when a shared device is cleared and only that student's code opens it; the copy of the board goes. `sync/student.test.ts` covers it. Q3 still has to call `sendWaiting` when the student is signed in again, `lockTeachersWork(true)` on every opening, and say what `locked` means (handed in). **Q3 must clear `locked`:** `problem === "locked"` stops `drain` for good, and a successful pull doesn't clear it, so work a teacher sends back would never be sent again without reopening the board. A student's screens must not use the teacher's `rememberMe`.
 - **Every request says whose it is** (`?as=`); the server refuses one that doesn't match the sign-in. Keep that on new update routes.
 - **Not done:** opening or reloading a page with no internet at all (the app has no service worker, so only an open page carries on, and the tests block `/api` only); pictures kept apart from the board (they are inside it, so a board holds at most 20 MB of changes, pictures included); changes from elsewhere arrive on opening, on coming back and every 30 seconds, not live (L1); nothing has run against Cloudflare.
 
