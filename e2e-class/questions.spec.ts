@@ -3,7 +3,7 @@
 // editor; what a board, its clipboard and its pictures hold; and the layout and axe checks.
 import type { Locator, Page } from "@playwright/test";
 import { findLayoutProblems } from "../scripts/check-overlap.mjs";
-import { expectAccessible, lastAnnouncement, openList, outlineItems } from "../e2e/helpers";
+import { chooseFromMenu, expectAccessible, lastAnnouncement, openList, outlineItems } from "../e2e/helpers";
 import { expect, test } from "../e2e/test";
 
 const PAGE = "/e2e-class/page/questions.html";
@@ -388,6 +388,22 @@ test.describe("looking at", () => {
     await expect(card(page, 2).getByText("Check this again")).toBeVisible();
     await expect(card(page, 5).getByText("Partly right")).toBeVisible();
     await expect(card(page, 5).getByRole("textbox")).toHaveCount(0);
+  });
+});
+
+test.describe("printing", () => {
+  test("a printed page shows the questions, and never a key or an answer", async ({ page }) => {
+    await page.addInitScript(() => (window.print = () => {}));
+    await open(page, "look");
+    await chooseFromMenu(page, "Print or save as PDF");
+    await page.getByRole("dialog", { name: "Print" }).getByRole("button", { name: "Print", exact: true }).click();
+    const picture = page.locator("#print-root img");
+    await expect(picture).toHaveCount(1);
+    const svg = decodeURIComponent((await picture.getAttribute("src"))!.split(",")[1]!);
+    for (const words of ["Solve 3x", "Which is the slope", "Fill in the table", "Corner A"])
+      expect(svg).toContain(words);
+    for (const secret of ["x = 7", "2x = 14", "about five", "both sides were equal", "Right answer"])
+      expect(svg).not.toContain(secret);
   });
 });
 
