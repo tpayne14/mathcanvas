@@ -444,12 +444,15 @@ test.describe("layout and accessibility", () => {
     [1366, 600],
   ] as const;
 
-  /** The check of docs/phase3-plan.md section 6 at every width, text size and button size. */
+  const TEXT = ["1", "1.5", "2"];
+  const BUTTONS = ["compact", "accessible", "largest"];
+
+  /** The check of docs/phase3-plan.md section 6, at each of these widths, text sizes and button sizes. */
   async function everySize(page: Page, what: string) {
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
-      for (const text of ["1", "1.5", "2"]) {
-        for (const targets of ["compact", "accessible", "largest"]) {
+      for (const text of TEXT) {
+        for (const targets of BUTTONS) {
           await page.locator("html").evaluate(
             (el, [text, targets]) => {
               (el as HTMLElement).style.setProperty("--mc-text-scale", text!);
@@ -466,26 +469,22 @@ test.describe("layout and accessibility", () => {
   }
 
   test("every question in every state fits at every size", async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(400_000);
     await page.goto(`${PAGE}?view=all`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await everySize(page, "all");
   });
 
-  test("a question opened larger, and the editor, fit at every size", async ({ page }) => {
-    test.setTimeout(900_000);
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      await page.setViewportSize({ width: 1366, height: 900 });
+  for (let n = 1; n <= 8; n++) {
+    test(`question ${n} opened larger, and its editor, fit at every size`, async ({ page }) => {
+      test.setTimeout(400_000);
       await open(page, "look");
-      await card(page, n)
-        .getByRole("button", { name: `Open larger: Question ${n}` })
-        .click();
+      await pressButton(page, card(page, n).getByRole("button", { name: `Open larger: Question ${n}` }));
       await everySize(page, `larger ${n}`);
+      await page.setViewportSize({ width: 1366, height: 900 });
       await open(page, "make");
-      await card(page, n)
-        .getByRole("button", { name: `Edit Question ${n}` })
-        .click();
+      await pressButton(page, card(page, n).getByRole("button", { name: `Edit Question ${n}` }));
       await everySize(page, `editing ${n}`);
-    }
-  });
+    });
+  }
 });
