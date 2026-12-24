@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 22 December 2026 (the last five Phase 3 questions answered; before that: Phase 3 questions answered and planned; five questions left; before that: Phase 3 started, its design questions asked; before that: Track Q CI failures fixed; before that: Track Q, the menu redesign, started; before that: the removable-hole loose end; before that: the table-fill loose end closed by Track N; before that: a Needs a plan line, Phase 2 has no planned step left; before that: Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 24 December 2026 (prototype approved, function first, the Phase 3 handoff written; before that: the last five Phase 3 questions answered; before that: Phase 3 questions answered and planned; five questions left; before that: Phase 3 started, its design questions asked; before that: Track Q CI failures fixed; before that: Track Q, the menu redesign, started; before that: the removable-hole loose end; before that: the table-fill loose end closed by Track N; before that: a Needs a plan line, Phase 2 has no planned step left; before that: Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -12,9 +12,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **Does the [classes prototype](https://claude.ai/artifact/3KjZzgJdKkge8dapEpGPti) look right, or what should change (A2, asked 22 December 2026)?** Holds up the class and assignment screens (B6 onward); server work goes on.
-
-Nothing else. The Phase 3 questions are all answered ([`phase3-plan.md`](../phase3-plan.md), section 1), and an outside security test is done only when a school asks (22 December 2026).
+Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Phase 3 questions are all answered ([`phase3-plan.md`](../phase3-plan.md), section 1), and an outside security test is done only when a school asks (22 December 2026).
 
 ### Not holding anything up yet
 
@@ -37,7 +35,8 @@ Nothing else. The Phase 3 questions are all answered ([`phase3-plan.md`](../phas
 
 ## In progress
 
-- **Large text and button sizes: the app ran off the screen:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
+- **Phase 3, F1: full-stack test bench, sign-in, classes and people:** claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
+- **Phase 3, Q1: questions, checking and their server:** claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
 
@@ -45,12 +44,7 @@ Nothing else. The Phase 3 questions are all answered ([`phase3-plan.md`](../phas
 
 From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet subagents build: simple tasks go straight to a subagent; for complex ones Opus writes a full plan and hands it over.
 
-The order in [`phase3-plan.md`](../phase3-plan.md), section 5:
-
-1. A1 (the clickable prototype) and B1 (the server's base) together.
-2. B2 to B5 (sign-in, classes, joining, boards online) while the owner reviews A1 (A2).
-3. G1 (the administrator's review document) alongside.
-4. B6 onward in order: the rest of stage B, then assignments (C), live screens (D), goals and reports (E) and money (F). Stage G (papers and safety) runs alongside.
+**The steps, in order, with what each one is and how to pick up unfinished work, are in [`phase3-handoff.md`](phase3-handoff.md).** The owner's decision of 24 December 2026: everything working and tested first, the new look later with Claude Design.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 

@@ -1,0 +1,127 @@
+# Phase 3: function first, and how to pick it up
+
+**Written:** 24 December 2026. **Read this first** if you are a Claude session, on any account, that the owner asked to carry on with Phase 3.
+
+## 1. Where things stand
+
+Keep this section true: it is changed in the same push as the work it describes.
+
+| Step                                        | State       | Notes                                                                                        |
+| ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| Server: sign-in, classes, joining, boards   | Done        | B1 to B5, server side ([`server/README.md`](../../server/README.md)). CI green on `213de98`. |
+| F1. Full-stack test bench, sign-in, classes | In progress | Being built.                                                                                 |
+| Q1. Questions, checking and their server    | In progress | Being built.                                                                                 |
+| Everything after them                       | Not started | Section 4, in order.                                                                         |
+
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
+
+**Waiting on the owner:** nothing that holds up work. See the [board](board.md).
+
+## 2. What the owner decided on 24 December 2026
+
+- The [classes prototype](../prototype/classes-prototype.html) is approved for what it does.
+- **Function first.** The owner will design a new, modern interface later with Claude Design. Build everything working and tested now, and don't polish looks.
+- An Opus session plans and reviews; Sonnet subagents build. At most two builders at once, to spare the account's usage.
+- Two Claude accounts work on this project. Either must be able to carry on from the repository alone.
+
+## 3. Rules for every step
+
+**Function and looks kept apart, so the new design replaces only the looks**
+
+- `src/class/logic/`: everything that isn't looks: calling the API, state, saving, waiting to send, checking. No React components, no CSS and no wording for the screen. It has unit tests.
+- `src/class/screens/`: thin components that show that state and call its functions. They use the parts in `src/ui/base` and the tokens, and nothing fancier. No calculation, `fetch` or storage here.
+- Browser tests find things by role and name, not by class, position or picture, so they survive the new design.
+- Follow the prototype for which screens exist, what is on them and their words, not for exact looks.
+- Still required, whatever the looks: keyboard, screen reader, targets of 44 px, nothing under 14 px, color never the only cue, and no overlapping or cut-off element at any text size (`scripts/check-overlap.mjs`, plan section 6). These are the owner's standing instructions.
+
+**Never lose the thread**
+
+1. Claim the step on the board and push the claim before starting.
+2. Work in small pieces that each leave the branch working. Commit **and push** each one, at least about every 45 minutes. A session can stop without warning, and only what is pushed survives.
+3. In the same push, update section 1 here: the step's state and, if it isn't finished, the "Unfinished pieces" line: what works, what doesn't, the next thing to do.
+4. Something half built may be pushed if lint, types and tests pass and nobody can reach it from the app. Never push a failing build.
+5. A claim with no commit for 6 hours may be taken over.
+
+**Checks**
+
+- For each piece: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, and the browser tests it touches.
+- For each finished step: the whole browser suite in CI on the pushed commit, and a try of the real thing in a browser, start to finish.
+- Security-sensitive pieces are reviewed line by line by the planning session before the next step builds on them. Break each protection once on purpose and see a test fail.
+- The free app sends nothing to `/api` and downloads none of `src/class/`.
+- Everything in the plan's section 1 (decisions), section 2 (how it's built) and section 3 (who may do what) holds. No cryptography of our own. Made-up names only.
+
+**Two accounts**
+
+- The published pages (teacher roadmap, prototypes) belong to the first account, and the other can't update them. It changes the files in `docs/` as usual and adds a line under "To republish" below.
+- A conversation's memory, scratch files and running subagents don't carry over. Nothing that matters may live only there.
+
+**To republish** (by the account that owns the pages): nothing.
+
+## 4. The steps, in order
+
+Each is one builder's job. Where two are side by side, they touch different files. The letters in brackets are the plan's steps.
+
+### F1. Full-stack test bench, sign-in, classes (B2, B3, B6)
+
+1. **The bench.** One command, `npm run dev:class`, starts the built app, the Worker with local storage, and the made-up sign-in provider behind one address, with a made-up teacher already invited. A second Playwright config runs `e2e-class/` against it, in CI too. It uses `server/test/entry.ts` and `server/test/provider.ts`; none of it may reach the deployed bundle.
+2. **The class area.** `/class` and `/join` load `src/class/` on demand from `src/main.tsx`; every other address loads the board as today. Without a server the area says plainly that classes aren't available here.
+3. **The API client.** Typed, with every answer checked by `shared/`, one error shape, version conflicts, "signed out" and "no internet" told apart.
+4. **Screens:** sign in and out (each refusal explained), the school-approval step, the list of classes, making, renaming, ending and deleting one.
+5. **People:** the student list; adding by typing, pasting and CSV with its example; possible matches; rename, take out, delete; co-teachers, aides, case managers; invitations; members of a school.
+
+### F2. Joining (B4)
+
+Making, printing and cancelling cards; personal codes; the class code and its waiting list. For the student: scanning inside the app (`camera=(self)` in `_headers`; frames never leave the device or are kept), the two codes, waiting, the once-only notice, the home page. Shared devices: signing out wipes everything except work not sent yet. A QR library to make codes and one to read them: small, AGPL-compatible, pinned.
+
+### F3. Boards online (B5)
+
+1. **Many boards on the device,** instead of the one called `current`, which stays and keeps working.
+2. **The queue:** changes go to the device first, then to the server in order, each with its own id. It survives closing the tab, days offline, signing out, two tabs, and answers such as `full`. A property test: any mix of edits, failures, retries and restarts ends with the same board on both sides, and nothing lost.
+3. **My boards,** used and free room, the 80% warning, full; adding the device's old board after telling the teacher once.
+4. A picture too large to stay inside the board goes to the pictures endpoint.
+
+F3's queue is written so students' work uses it too (Q3).
+
+### Q1. Questions, checking and their server (C1 to C5), beside F1
+
+1. **The model** in `shared/`: the eight question types, their answers, their keys, and the settings (when checked, tries, points, partial credit, due, locks, changes after handing in, test). Checked on arrival like everything else.
+2. **Checking** in `shared/`: pure functions, used by the device (practice) and the server (checked later, and tests). Equal forms count as equal where the teacher allows it. Partial credit for steps, tables and graph points. Property tests.
+3. **The database and endpoints:** assignments, giving one to a class or some students, a copy for each student, each student's answers, tries, times, handing in, marks, comments. A key that is held back never goes to a student's device, in any answer or error, or inside the board: a test looks for it in everything a student can get.
+4. **The student's board** is a `BoardRoom` of its own. The student and the class's staff reach it through the access rules' `work.see` and `work.write`; an aide's writing is recorded.
+5. **Due, late, locked, time limits** by the server's clock. Work finished offline is marked so.
+
+### Q2. Making an assignment (C1, C3, C4, C12)
+
+The question box as an object on the board (`src/doc/`): checked commands, sync, outline, reading order, voice, key hint, print. All eight types, from the + menu's Questions. Locks a student can't undo. The answer key kept apart from the board. The form that makes the same board. Settings and giving it out.
+
+### Q3. Doing an assignment (C6, C9)
+
+The student's home; the board with its questions; one at a time; checking right away or later; tries; handing in; days offline; tests with their clock, shuffled choices and generated numbers; supports from the student's profile applied by themselves (B7: the profile's screen and server parts too).
+
+### Q4. Marking and feedback (C7, C8, C10, C11)
+
+The grid of students and assignments; reviewing; marks and points; comments, pen and stickers kept apart from the student's work; fix and hand in again; replay; CSV; a link that gives a copy; a small Algebra 1 set for the owner to correct.
+
+### L1. Live server, then L2. Live screens (D1 to D6)
+
+WebSockets with hibernation in `BoardRoom` and one room per class: the wall, pause, show mine, tools (math only, never access supports), help on one board, I'm stuck, who is away (never stored), quick question, showing work without a name. Tried with 35 made-up students.
+
+### R1. Goals and reports (E1 to E4)
+
+As in the plan. The IEP wording only through the unsaved switch.
+
+### K1. Keeping, deleting and licenses (B6, B7, B8, F1, F2)
+
+The warnings of 1 and 24 August, deletion on 31 August, downloads, the access log's page, reopening a class, deleting an account; licenses switched on by hand and read-only after one ends; the page without a license; the demo class made in the browser; the panel over the board.
+
+### P1. On the preview (B9)
+
+`docs/hosting.md`: the owner's Google and Cloudflare setup, step by step, for someone who has never done it. Then the Worker deployed by CI, and a run through everything there with made-up students. **Do this as soon as F2 is done,** so the owner can start trying it, and again after each later step.
+
+### S1. Papers and safety (G1 to G3)
+
+The administrator's document, the drafts for a lawyer, and the check against OWASP ASVS level 2. Before the pilot.
+
+### Loose end: the largest sizes
+
+At 1366 by 768, text at 200% and Largest buttons, the board's dock is out of view and the Board panel is cut off. A first fix was lost before it was pushed. Confirm it, fix it, and add a browser test that runs `scripts/check-overlap.mjs`'s check on the board at the plan's sizes.

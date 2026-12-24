@@ -11,7 +11,7 @@ Every Claude session works on the shared `redesign` branch. This is the owner's 
 
 ## The project manager and its board
 
-The hourly project manager check-ins stopped on 13 December 2026 (the owner's decision). Since 22 December 2026 an Opus session plans and Sonnet subagents build (simple tasks go straight to a subagent; for complex ones Opus writes a full plan and hands it over). They follow `docs/pm/sonnet-handoff.md` and `docs/pm/playbook.md`, and ask the owner only for decisions and about blockers. The board, `docs/pm/board.md`, says what's in progress, what's next and what's waiting on the owner.
+The hourly project manager check-ins stopped on 13 December 2026 (the owner's decision). Since 22 December 2026 an Opus session plans and Sonnet subagents build (simple tasks go straight to a subagent; for complex ones Opus writes a full plan and hands it over). They follow `docs/pm/sonnet-handoff.md` and `docs/pm/playbook.md`, and ask the owner only for decisions and about blockers. The board, `docs/pm/board.md`, says what's in progress, what's next and what's waiting on the owner. Phase 3's steps, and how another session or account picks up unfinished work, are in `docs/pm/phase3-handoff.md`: read it before any Phase 3 work and keep its section 1 true.
 
 Every session, not only the project manager, reads the board before starting work, claims what it takes on under "In progress" (with the date and its session link) and pushes that first, and moves it to "Done" when finished. Don't take work another session claimed in the last 6 hours. If the owner answers a question on the board, record the answer as the playbook says.
 
