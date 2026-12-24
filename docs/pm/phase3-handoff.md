@@ -13,7 +13,10 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q1. Questions, checking and their server    | In progress | Being built.                                                                                 |
 | Everything after them                       | Not started | Section 4, in order.                                                                         |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do): **Q1:** done and pushed: the history of a student's work board (`server/src/historyLog.ts`), the question model, checking, marking and per-student variation (`shared/questions.ts`, `math*.ts`, `checking.ts`, `marking.ts`, `variation.ts`, with tests). Not yet: the tables (migration `0007`), endpoints (`server/src/routes/`), profiles, deletion, their tests and docs. Next: the migration.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
+
+- **F1:** pushed and working: the bench (`npm run dev:class`, [`server/test/bench/`](../../server/test/bench/server.ts)), `/class` in `src/class/` (sign-in, approval, classes, students, people, schools, invitations) and a "Classes" item in the board's menu. **Next:** the browser tests in `e2e-class/` (`npm run test:e2e-class`), their CI job, and the status lines in the plan and roadmap. Fix what the tests find.
+- **Q1:** done and pushed: the history of a student's work board (`server/src/historyLog.ts`), the question model, checking, marking and per-student variation (`shared/questions.ts`, `math*.ts`, `checking.ts`, `marking.ts`, `variation.ts`, with tests). Not yet: the tables (migration `0007`), endpoints (`server/src/routes/`), profiles, deletion, their tests and docs. Next: the migration.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 

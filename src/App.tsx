@@ -7,6 +7,7 @@ import {
   Download,
   FilePlus,
   FolderOpen,
+  GraduationCap,
   Keyboard,
   BookOpen,
   Printer,
@@ -1586,6 +1587,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       onSelect: () => openGlossary(),
       dialog: true,
     },
+    // Its own area, loaded only there (src/main.tsx): choosing it leaves the board, which is saved on the device.
+    { label: "Classes", icon: <GraduationCap size={20} />, onSelect: () => window.location.assign("/class") },
   ];
   const menuFooter = (
     <p className="flex items-start gap-1" data-testid="save-status" data-status={saveStatus}>
