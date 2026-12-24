@@ -353,6 +353,13 @@ input[type="range"].mc-range::-moz-range-thumb {
     background: #fff !important;
     color: #000 !important;
   }
+  /* The class area prints its own page (the document for an administrator), without its header. */
+  body > #root:has([data-class-area]) {
+    display: block !important;
+  }
+  [data-print="hide"] {
+    display: none !important;
+  }
   #print-root {
     display: block;
   }

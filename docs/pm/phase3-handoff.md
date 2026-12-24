@@ -13,7 +13,9 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q1. Questions, checking and their server    | In progress | Being built.                                                                                 |
 | Everything after them                       | Not started | Section 4, in order.                                                                         |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
+
+- **F1:** pushed and working: the bench (`npm run dev:class`, [`server/test/bench/`](../../server/test/bench/server.ts)), `/class` in `src/class/` (sign-in, approval, classes, students, people, schools, invitations) and a "Classes" item in the board's menu. **Next:** the browser tests in `e2e-class/` (`npm run test:e2e-class`), their CI job, and the status lines in the plan and roadmap. Fix what the tests find.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 

@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       "dist",
       "dist-e2e",
+      "dist-class",
       "public/excalidraw-assets",
       "playwright-report",
       "test-results",
@@ -34,7 +35,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["e2e/**/*.ts", "*.config.ts", "scripts/**/*.{ts,mjs}"],
+    files: ["e2e/**/*.ts", "e2e-class/**/*.ts", "*.config.ts", "scripts/**/*.{ts,mjs}"],
     languageOptions: { globals: globals.node },
   },
 );

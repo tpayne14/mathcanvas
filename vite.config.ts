@@ -50,5 +50,14 @@ export default defineConfig({
   define: { "process.env.IS_PREACT": JSON.stringify("false") },
   build: {
     chunkSizeWarningLimit: 3000,
+    rollupOptions: {
+      output: {
+        // Chunks holding any of src/class are named so, and an e2e test holds that the board downloads none of them.
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => id.includes("/src/class/"))
+            ? "assets/class-[name]-[hash].js"
+            : "assets/[name]-[hash].js",
+      },
+    },
   },
 });

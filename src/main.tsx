@@ -27,10 +27,18 @@ if (import.meta.env.VITE_E2E) {
 // Trusted Types are required (canvas plan step 16; the owner's decision D3).
 enforceTrustedTypes();
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary scope="app">
-      <App db={openDatabase()} />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+const root = document.getElementById("root")!;
+
+// Classes (/class, /join) are their own area, downloaded only there: the free app downloads none of src/class and
+// sends nothing to /api.
+if (/^\/(class|join)(\/|$)/.test(window.location.pathname)) {
+  void import("./class/start").then(({ start }) => start(root));
+} else {
+  createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary scope="app">
+        <App db={openDatabase()} />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+}

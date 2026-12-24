@@ -1,0 +1,20 @@
+/**
+ * What to offer, from the class's role and dates. Only for showing: the server decides (server/src/access), and a
+ * button shown wrongly gets a refusal, never the thing.
+ */
+import type { ClassBody } from "../../../shared/classes";
+
+/** The same day the server uses (server/src/access/dates.ts): the westernmost US states'. */
+export const todayFor = (now: number) => new Date(now - 10 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+export const leads = (c: ClassBody) => c.role === "teacher" || c.role === "co-teacher";
+
+export const isOpen = (c: ClassBody, now = Date.now()) =>
+  c.status === "active" && todayFor(now) <= c.deleteOn && (c.endsOn === null || todayFor(now) <= c.endsOn);
+
+export const may = (c: ClassBody, now = Date.now()) => ({
+  /** Change the class, its students and its staff list. */
+  change: leads(c) && isOpen(c, now),
+  /** Download the list, see and take away staff, delete the class: ended or not. */
+  manage: leads(c),
+});

@@ -1,0 +1,187 @@
+/** The few pieces every class screen uses. Looks are plain on purpose: a new design replaces them (function first). */
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { announce } from "../../a11y/announcer";
+import { Button, Dialog } from "../../ui/base";
+import { FOCUS_RING, TARGET } from "../../ui/base/styles";
+import { navigate, pathOf, type Route } from "../logic/router";
+import type { Failure } from "../logic/api";
+import { setNotice, useNotice } from "./notice";
+import { FAILURES } from "./words";
+
+export const LINK = `inline-flex items-center gap-2 rounded-(--mc-radius) px-2 text-accent underline aria-[current=page]:bg-selected aria-[current=page]:font-bold [overflow-wrap:anywhere] ${TARGET} ${FOCUS_RING}`;
+export const PRIMARY_LINK = `inline-flex items-center justify-center rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-accent bg-accent px-4 text-accent-fg no-underline ${TARGET} ${FOCUS_RING}`;
+export const LIST = "m-0 flex list-none flex-col gap-(--mc-size-gap) p-0";
+export const ROW =
+  "flex flex-wrap items-center justify-between gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-3";
+export const STACK = "flex flex-col items-start gap-4";
+export const WRAP = "min-w-0 [overflow-wrap:anywhere]";
+export const CHECK = "flex items-center gap-3 " + TARGET;
+export const CHECKBOX = "size-6 shrink-0 accent-(--mc-accent)";
+
+/** A link to another class screen: a real link (it can be opened in a new tab), moved to without reloading. */
+export function Go({
+  to,
+  className = LINK,
+  children,
+  current,
+}: {
+  to: Route;
+  className?: string;
+  children: ReactNode;
+  current?: boolean;
+}) {
+  return (
+    <a
+      href={pathOf(to)}
+      className={className}
+      aria-current={current ? "page" : undefined}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        navigate(to);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * A screen with its heading. Once the heading is known (`title` isn't null) focus moves to it, so it is read out, and
+ * the page takes its name. `notice`: what just happened, shown and read out.
+ */
+export function Screen({
+  heading: title,
+  page,
+  children,
+  notice,
+}: {
+  heading: string | null;
+  /** Which part of the thing named this is ("Students"): read with the heading, and in the page's name. */
+  page?: string;
+  children?: ReactNode;
+  notice?: string;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focused = useRef(false);
+  // What just happened on the screen before, shown here once.
+  const [carried] = useState(() => useNotice.getState().text);
+  useEffect(() => setNotice(""), []);
+  const said = notice || carried;
+  useEffect(() => {
+    if (title === null) return;
+    document.title = `${page ? `${page}: ` : ""}${title} · MathCanvas`;
+    if (focused.current) return;
+    focused.current = true;
+    heading.current?.focus();
+  }, [title, page]);
+  useEffect(() => {
+    if (said) announce(said);
+  }, [said]);
+  return (
+    <>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className={`m-0 mb-4 text-(length:--mc-text-xl) leading-tight ${WRAP} ${FOCUS_RING}`}
+      >
+        {title ?? "Loading…"}
+        {title !== null && page ? <span className="sr-only">: {page}</span> : null}
+      </h1>
+      {said ? (
+        <p className="mt-0 rounded-(--mc-radius) bg-ok-bg p-3 font-bold" role="note">
+          {said}
+        </p>
+      ) : null}
+      {children}
+    </>
+  );
+}
+
+/** A failure, in words, with a way to try again when there is one. */
+export function Problem({ failure, onRetry }: { failure: Failure | null | undefined; onRetry?(): void }) {
+  if (!failure) return null;
+  return (
+    <div role="alert" className="my-3 flex flex-wrap items-center gap-3 rounded-(--mc-radius) bg-warn-bg p-3">
+      <p className="m-0">{FAILURES[failure]}</p>
+      {onRetry ? <Button onClick={onRetry}>Try again</Button> : null}
+    </div>
+  );
+}
+
+/** A choice from a short list, with its name above it. */
+export function Select({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange(value: string): void;
+  options: { value: string; label: string }[];
+}) {
+  const id = useId();
+  return (
+    <div className="flex w-full max-w-md flex-col gap-1">
+      <label htmlFor={id} className="text-(length:--mc-text-sm) text-muted">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`w-full min-h-(--mc-size-target) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-3 font-sans text-(length:--mc-text-base) text-fg ${FOCUS_RING}`}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Asks before doing something that can't be undone, with what goes with it. No typing needed. */
+export function Confirm({
+  heading: title,
+  confirm,
+  keep = "Keep it",
+  onConfirm,
+  onClose,
+  busy,
+  children,
+  failure,
+}: {
+  heading: string;
+  /** The words on the button that does it. */
+  confirm: string;
+  keep?: string;
+  onConfirm(): void;
+  onClose(): void;
+  busy?: boolean;
+  children: ReactNode;
+  failure?: Failure | null;
+}) {
+  return (
+    <Dialog
+      open
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="primary" onClick={onClose}>
+            {keep}
+          </Button>
+          <Button variant="danger" onClick={onConfirm} aria-disabled={busy}>
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <div className={WRAP}>{children}</div>
+      <Problem failure={failure} />
+    </Dialog>
+  );
+}
