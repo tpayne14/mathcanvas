@@ -2,6 +2,7 @@ import { LocateFixed, Trash } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import type { WorkspaceActions } from "../doc/actions";
 import { describe, describeInDocument, graphLinkPhrase } from "../doc/describe";
+import { useQuestionWords } from "../doc/questionSlot";
 import { canLink } from "../doc/links";
 import { NOTE_COLOR_INFO, noteColor } from "../doc/palette";
 import { displayName, typeName } from "../doc/naming";
@@ -127,6 +128,7 @@ export function Inspector({
   onWrapInFrame,
   dark = false,
 }: InspectorProps) {
+  useQuestionWords();
   const only = objects.length === 1 ? objects[0]! : null;
   const linked = only && doc && only.type === "graph" ? graphLinkPhrase(doc, only) : "";
   const latex = only?.type === "equation" ? only.latex : only?.type === "system" ? solveLatex(only) : "";

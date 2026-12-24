@@ -2,7 +2,10 @@ import { solveLatex, systemLatex } from "../../doc/system";
 import { questionSlot, type PrintLine } from "../../doc/questionSlot";
 import { layoutText } from "./textLayout";
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
-import { hasInlineMath } from "../../doc/inlineMath";
+import { hasInlineMath, splitInlineMath } from "../../doc/inlineMath";
+import { DEFAULT_STYLE } from "../../doc/factories";
+import { trustedMath } from "../../security/trustedTypes";
+import { safeMarkup } from "../../ui/math/equationMarkup";
 import type { DocObject, GridMath, QuestionBox, TextBlock } from "../../doc/types";
 export { copiedObjects } from "../../doc/clipboard";
 import { boundsOfObjects, LINE_HEIGHT, localBox, rotationCenter } from "./drawing";
@@ -51,7 +54,7 @@ export async function boardPicture(
   const parts = await Promise.all(
     objects.map(async (obj) => {
       const lines = printQuestions && obj.type === "question" ? questionSlot()?.printLines(obj.questionId) : null;
-      if (obj.type === "question" && lines) return questionPrint(obj, lines);
+      if (obj.type === "question" && lines) return questionPrint(obj, lines, parent, fonts);
       if (obj.type === "equation" || obj.type === "system" || obj.type === "graph") return mathImage(obj, parent);
       if (obj.type === "gridMath") return gridMathCopy(obj, parent);
       if (obj.type === "text" && hasInlineMath(obj.text)) return textWithMathCopy(obj, parent, fonts);
@@ -164,35 +167,123 @@ const PRINT_ROOM = 12;
 const PRINT_GRID = 200;
 
 /** A question box as it prints: its lines wrapped to the box, made smaller if they would not fit in it. */
-function questionPrint(obj: QuestionBox, lines: readonly PrintLine[]): string {
+async function questionPrint(
+  obj: QuestionBox,
+  lines: readonly PrintLine[],
+  parent: HTMLElement,
+  fonts: FontsUsed,
+): Promise<string> {
   const { width, height } = obj.size;
   const { x, y } = obj.position;
   const room = width - PRINT_ROOM * 2;
   let at = PRINT_ROOM;
-  const parts = lines.map((line) => {
-    const top = at;
+  const parts: string[] = [];
+  for (const line of lines) {
     if ("grid" in line) {
-      at += PRINT_GRID + PRINT_ROOM;
       const steps = Array.from({ length: 11 }, (_, i) => (i * PRINT_GRID) / 10);
       const d = steps.map((s) => `M${s} 0V${PRINT_GRID}M0 ${s}H${PRINT_GRID}`).join("");
-      return `<path transform="translate(${num(x + PRINT_ROOM)} ${num(y + top)})" d="${d}" stroke="#5f6675" fill="none"/>`;
+      parts.push(
+        `<path transform="translate(${num(x + PRINT_ROOM)} ${num(y + at)})" d="${d}" stroke="#5f6675" fill="none"/>`,
+      );
+      at += PRINT_GRID + PRINT_ROOM;
+      continue;
+    }
+    if (hasInlineMath(line.text)) {
+      const laid = await mathLine(line.text, Boolean(line.bold), { x: x + PRINT_ROOM, y: y + at }, room, parent, fonts);
+      parts.push(laid.svg);
+      at += laid.height + PRINT_ROOM / 2;
+      continue;
     }
     const laid = layoutText({ text: line.text, fontSize: PRINT_TEXT, width: room, bold: line.bold }, LINE_HEIGHT);
-    at += laid.height + PRINT_ROOM / 2;
-    return laid.lines
-      .map(
+    parts.push(
+      ...laid.lines.map(
         (text, i) =>
-          `<text x="${num(x + PRINT_ROOM)}" y="${num(y + top + (i + 0.8) * PRINT_TEXT * LINE_HEIGHT)}" ` +
+          `<text x="${num(x + PRINT_ROOM)}" y="${num(y + at + (i + 0.8) * PRINT_TEXT * LINE_HEIGHT)}" ` +
           `font-size="${PRINT_TEXT}" font-weight="${line.bold ? 700 : 400}" fill="#16181d" ` +
           `font-family="sans-serif" style="white-space:pre">${escapeText(text)}</text>`,
-      )
-      .join("");
-  });
+      ),
+    );
+    at += laid.height + PRINT_ROOM / 2;
+  }
   const shrink = Math.min(1, (height - PRINT_ROOM) / at);
   return (
     `<rect x="${num(x)}" y="${num(y)}" width="${num(width)}" height="${num(height)}" fill="none" stroke="#5f6675"/>` +
     `<g transform="translate(${num(x * (1 - shrink))} ${num(y * (1 - shrink))}) scale(${shrink})">${parts.join("")}</g>`
   );
+}
+
+/**
+ * A line with formulas in it, laid out out of sight as the browser wraps it (a word or a formula at a time), then
+ * written as SVG: the words as text, each formula as a picture of itself.
+ */
+async function mathLine(
+  line: string,
+  bold: boolean,
+  from: { x: number; y: number },
+  room: number,
+  parent: HTMLElement,
+  fonts: FontsUsed,
+): Promise<{ svg: string; height: number }> {
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    `position:absolute;left:-10000px;top:0;width:${room}px;visibility:hidden;font-family:sans-serif;` +
+    `font-size:${PRINT_TEXT}px;font-weight:${bold ? 700 : 400};line-height:${LINE_HEIGHT}`;
+  for (const piece of splitInlineMath(line)) {
+    if (piece.kind === "math") {
+      const span = document.createElement("span");
+      span.className = "mc-equation inline-block whitespace-nowrap mc-inline-math";
+      span.dataset.latex = piece.latex;
+      span.style.fontSize = `${PRINT_TEXT}px`;
+      span.innerHTML = trustedMath(safeMarkup(piece.latex) || "&nbsp;") as string;
+      probe.append(span);
+      continue;
+    }
+    for (const word of piece.value.split(/(\s+)/)) {
+      if (!word) continue;
+      if (/^\s+$/.test(word)) {
+        probe.append(document.createTextNode(" "));
+        continue;
+      }
+      const span = document.createElement("span");
+      span.textContent = word;
+      probe.append(span);
+    }
+  }
+  parent.append(probe);
+  try {
+    const origin = probe.getBoundingClientRect();
+    // Screen pixels per board unit: the probe may be inside something scaled.
+    const zoom = probe.offsetWidth ? origin.width / probe.offsetWidth : 1;
+    fonts.add(getComputedStyle(probe));
+    const parts: string[] = [];
+    for (const span of probe.querySelectorAll<HTMLElement>(":scope > span")) {
+      const r = span.getBoundingClientRect();
+      const x = from.x + (r.left - origin.left) / zoom;
+      const y = from.y + (r.top - origin.top) / zoom;
+      const latex = span.dataset.latex;
+      if (latex === undefined) {
+        parts.push(
+          `<text x="${num(x)}" y="${num(y + r.height / zoom / 2 + PRINT_TEXT * 0.35)}" font-size="${PRINT_TEXT}" ` +
+            `font-weight="${bold ? 700 : 400}" font-family="sans-serif" fill="#16181d">` +
+            `${escapeText(span.textContent ?? "")}</text>`,
+        );
+        continue;
+      }
+      const w = r.width / zoom;
+      const h = r.height / zoom;
+      const picture = await contentPicture(
+        { type: "equation", latex, fontSize: PRINT_TEXT, style: DEFAULT_STYLE, solving: undefined },
+        w,
+        h,
+        parent,
+      );
+      if (picture)
+        parts.push(`<image x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" href="${picture}"/>`);
+    }
+    return { svg: parts.join(""), height: origin.height / zoom };
+  } finally {
+    probe.remove();
+  }
 }
 
 /** A formula's highlight in a copied picture: the light theme's (--mc-math-highlight), as the picture is on white. */

@@ -1,5 +1,6 @@
 /** A question as it prints (print.ts), for a page of questions: the form an assignment can also be made as. */
 import type { Question } from "../../../../shared/questions";
+import { Words } from "./parts";
 import { printLines } from "./print";
 
 const STEPS = Array.from({ length: 11 }, (_, i) => i * 20);
@@ -16,7 +17,7 @@ export function Printed({ question }: { question: Question }) {
           </svg>
         ) : (
           <p key={i} className={`m-0 whitespace-pre-wrap ${line.bold ? "font-bold" : ""}`}>
-            {line.text}
+            <Words text={line.text} />
           </p>
         ),
       )}

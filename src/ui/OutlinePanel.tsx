@@ -15,6 +15,7 @@ import { useObjectMenu } from "./shell/objectMenu";
 import { ObjectMenuButton } from "./shell/ObjectMenu";
 import { effectiveLinks } from "../doc/connections";
 import { describeInDocument } from "../doc/describe";
+import { useQuestionWords } from "../doc/questionSlot";
 import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
 import { groupName, groupStrokes, type StrokeGroup } from "../canvas/svg/strokeGroups";
 import { colorName } from "../doc/palette";
@@ -73,6 +74,8 @@ export function OutlinePanel({
   onShowOnBoard,
   moreFallback,
 }: OutlinePanelProps) {
+  // A question box's words come from outside the board: the list follows them.
+  useQuestionWords();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
   const [seenSelection, setSeenSelection] = useState(selection);

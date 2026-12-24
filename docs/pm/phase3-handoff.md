@@ -14,7 +14,8 @@ Keep this section true: it is changed in the same push as the work it describes.
 | F2. Joining                                 | Done        | Cards, codes, the class code, the student's pages at `/join`. Browser tests in `e2e-class/`. Nothing deployed.                                                 |
 | Q2a. The question box                       | Done        | On the device only; no screen of the app reaches it yet (Q2b). Try it with `npm run dev:class`, then `/e2e-class/page/questions.html?view=board&state=answer`. |
 | P1. On the preview, and a card correction   | In progress | Own-device cards ask "Is this your own device?"; a CI job that deploys the API for the preview.                                                                |
-| Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                                                                             |
+| F3. Boards online                           | In progress | Being built since 24 December.                                                                                                                                 |
+| Everything after them                       | Not started | Section 4, in order: Q2b.                                                                                                                                      |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
 
