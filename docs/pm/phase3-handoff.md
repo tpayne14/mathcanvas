@@ -17,7 +17,9 @@ Keep this section true: it is changed in the same push as the work it describes.
 | F3. Boards online                           | In progress | Being built since 24 December.                                                                                                                                 |
 | Everything after them                       | Not started | Section 4, in order: Q2b.                                                                                                                                      |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
+
+- **F3:** built and pushed: the queue of changes (`src/class/logic/sync/`, with unit tests and the property test on a stand-in server) and `?as=` on the server, which refuses a request under another person's sign-in. Nothing in the app uses them yet. **Next:** the property test against the real Worker (`server/test/sync.test.ts`), then opening a board at `/class/board/:id`, My boards, the device's old board, and tests in two browsers.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 
