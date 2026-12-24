@@ -37,8 +37,9 @@ export function JoinWays({
   };
 
   return (
-    <Dialog open title={`Ways to join for ${student.name}`} returnFocus={returnFocus} onClose={onClose}>
+    <Dialog open title="Ways to join" returnFocus={returnFocus} onClose={onClose}>
       <div className={STACK}>
+        <p className={`m-0 font-bold ${WRAP}`}>{student.name}</p>
         <p className="m-0">All three work the same. Making a new one stops the old one of that kind.</p>
         {CARD_KINDS.map(({ kind, words, about }) => (
           <section key={kind} aria-label={words} className={STACK}>
