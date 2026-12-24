@@ -45,7 +45,7 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
 
 ## Endpoints
 
-Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student).
+Changing requests send JSON and the site's `Origin`. A request that names a person (`?as=<id>`) is answered `signed_out` if the session is anyone else's: the app's queue of unsent changes always says whose they are. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student).
 
 | Path under `/api`                                                                                                 | What                                                                            |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |

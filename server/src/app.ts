@@ -169,6 +169,12 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
           const token = sessionToken(request);
           const session = token && (await findSession(env.DB, token, started));
           if (!session) throw new ApiError("signed_out");
+          // A request that says whose it is (the app's queue of changes, src/class/logic/sync) is refused under
+          // anyone else's sign-in: on a shared browser, the cookie can become another person's between two sends.
+          const as = url.searchParams.get("as");
+          const { actor } = session;
+          if (as !== null && as !== (actor.kind === "user" ? actor.userId : actor.studentId))
+            throw new ApiError("signed_out");
           return session;
         },
       });
