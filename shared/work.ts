@@ -99,9 +99,9 @@ const flag = (value: unknown, what: string) => (typeof value === "boolean" ? val
 const anId = (value: unknown, what: string) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : bad(`${what} is not an id.`);
 
-function ids(value: unknown, what: string, max: number, item = anId): string[] {
+function ids(value: unknown, what: string, max: number): string[] {
   if (!Array.isArray(value) || value.length > max) return bad(`${what} is not a list.`);
-  return [...new Set(value.map((v) => item(v, what)))];
+  return [...new Set(value.map((v) => anId(v, what)))];
 }
 
 export interface AssignmentContent {
@@ -216,8 +216,7 @@ export function parseHandIn(value: unknown) {
     round: Number.isSafeInteger(body.round) && (body.round as number) >= 1 ? (body.round as number) : bad("round."),
     deviceAt: time(body.deviceAt, "deviceAt"),
     sentAt: time(body.sentAt, "sentAt"),
-    /** The ids of everything handed in, sent before or along with this. */
-    list: ids(body.entries, "entries", ENTRIES_PER_WORK, clientId),
+    /** Every answer the device hasn't had confirmed. */
     answers: entries(body.answers ?? []),
   };
 }
