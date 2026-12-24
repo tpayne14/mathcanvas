@@ -46,6 +46,7 @@ function cloud({
   production = {} as Services,
   preview = {} as Services,
   patchTouchesProduction = false,
+  patchIgnored = false,
 } = {}) {
   const state = {
     database: database === null ? null : { uuid: "db-uuid", name: PREVIEW.database, jurisdiction: database },
@@ -69,7 +70,7 @@ function cloud({
     expect(headers.get("Authorization")).toBe("Bearer cf-token-secret");
 
     if (at === "/pages/projects/mathcanvas") {
-      if (method === "PATCH") {
+      if (method === "PATCH" && !patchIgnored) {
         Object.assign(state.preview, body.deployment_configs.preview.services);
         if (patchTouchesProduction) state.production.API = state.preview.API!;
       }
@@ -214,6 +215,10 @@ describe("deploying the preview's server", () => {
 
   it("says so if production has a server bound afterwards", async () => {
     await expect(run(cloud({ patchTouchesProduction: true }))).rejects.toThrow(/never touches production/);
+  });
+
+  it("says so if the preview's binding didn't take", async () => {
+    await expect(run(cloud({ patchIgnored: true }))).rejects.toThrow(/didn't take/);
   });
 
   it("leaves alone a preview bound to some other server", async () => {
