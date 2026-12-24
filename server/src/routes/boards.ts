@@ -176,12 +176,13 @@ export const boardRoutes: readonly Route[] = [
       if (!isClientId(id)) throw new ApiError("bad_request");
       const type = pictureType(bytes);
       if (!type) throw new ApiError("unsupported_type");
-      const known = () =>
-        env.DB.prepare("SELECT 1 AS there FROM board_pictures WHERE board_id = ?1 AND id = ?2")
+      // Known means stored: a row whose object isn't there yet may still be taken back.
+      const row = () =>
+        env.DB.prepare("SELECT stored, bytes, type FROM board_pictures WHERE board_id = ?1 AND id = ?2")
           .bind(boardId, id)
-          .first();
+          .first<{ stored: number; bytes: number; type: string }>();
       const done = async (status: number) => json({ id, ...(await usage(env.DB, userId, boardId)) }, status);
-      if (await known()) return done(200);
+      if ((await row())?.stored) return done(200);
       const added = await env.DB.prepare(
         `INSERT INTO board_pictures (board_id, id, type, bytes, created_at) SELECT ?1, ?2, ?3, ?4, ?5
          WHERE ${fits("?1", "?4")} AND (SELECT COUNT(*) FROM board_pictures WHERE board_id = ?1) < ?6
@@ -190,22 +191,33 @@ export const boardRoutes: readonly Route[] = [
         .bind(boardId, id, type, bytes.byteLength, now, PICTURES_PER_BOARD_MAX)
         .run();
       if (added.meta.changes === 0) {
-        if (await known()) return done(200);
-        throw new ApiError("full");
+        const there = await row();
+        if (!there) throw new ApiError("full");
+        if (there.stored) return done(200);
+        // Another request made the row and its object isn't in yet (or never got in): put it too, if it is the same.
+        if (there.bytes !== bytes.byteLength || there.type !== type) throw new ApiError("conflict");
       }
       const key = picturePrefix(boardId) + id;
       try {
         await env.PICTURES.put(key, bytes);
       } catch (error) {
-        await env.DB.prepare("DELETE FROM board_pictures WHERE board_id = ?1 AND id = ?2").bind(boardId, id).run();
+        // Only a row nobody has stored: a sibling request may have succeeded.
+        await env.DB.prepare("DELETE FROM board_pictures WHERE board_id = ?1 AND id = ?2 AND stored = 0")
+          .bind(boardId, id)
+          .run();
         throw error;
       }
-      // Deleted while this was on its way: the picture goes too.
-      if (!(await known())) {
+      const kept = await env.DB.prepare("UPDATE board_pictures SET stored = 1 WHERE board_id = ?1 AND id = ?2")
+        .bind(boardId, id)
+        .run();
+      if (kept.meta.changes === 0) {
+        // The board was deleted while this was on its way, or a sibling request failed and took the row back. The
+        // object goes; in the second case the device sends it again.
         await env.PICTURES.delete(key);
-        return errorResponse("not_found");
+        const board = await env.DB.prepare("SELECT 1 AS there FROM boards WHERE id = ?1").bind(boardId).first();
+        return errorResponse(board ? "conflict" : "not_found");
       }
-      return done(201);
+      return done(added.meta.changes === 0 ? 200 : 201);
     },
   },
   {
@@ -214,7 +226,9 @@ export const boardRoutes: readonly Route[] = [
     async handler(context) {
       const { boardId } = await ownBoard(context, "board.see");
       const { env, params } = context;
-      const type = await env.DB.prepare("SELECT type FROM board_pictures WHERE board_id = ?1 AND id = ?2")
+      const type = await env.DB.prepare(
+        "SELECT type FROM board_pictures WHERE board_id = ?1 AND id = ?2 AND stored = 1",
+      )
         .bind(boardId, params.pictureId)
         .first<string>("type");
       const object = type && (await env.PICTURES.get(picturePrefix(boardId) + params.pictureId));
