@@ -373,7 +373,7 @@ export function pressTextKey(key: BigKey, box: HTMLElement): void {
 export function keyboardTarget(el: Element | null): { kind: "math" | "text"; el: HTMLElement } | null {
   const math = el?.closest("math-field");
   if (math instanceof HTMLElement) return { kind: "math", el: math };
-  const text = el?.closest(".mc-text-editor");
+  const text = el?.closest(".mc-text-editor,[data-text-entry]");
   if (text instanceof HTMLElement) return { kind: "text", el: text };
   return null;
 }

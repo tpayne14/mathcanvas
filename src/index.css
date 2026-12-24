@@ -360,6 +360,16 @@ input[type="range"].mc-range::-moz-range-thumb {
   [data-print="hide"] {
     display: none !important;
   }
+  /* Cards to print: nothing but the sheet, two to a row, none split across pages. */
+  [data-class-area]:has([data-card-sheet]) *:not(:has([data-card-sheet]), [data-card-sheet], [data-card-sheet] *) {
+    display: none !important;
+  }
+  [data-card-sheet] .mc-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  [data-card-sheet] .mc-cards svg {
+    width: 45mm;
+  }
   #print-root {
     display: block;
   }

@@ -153,3 +153,33 @@ export async function choose(page: Page, trigger: Locator, item: string) {
   await press(page, trigger);
   await press(page, page.getByRole("dialog").getByRole("button", { name: item, exact: true }));
 }
+
+/** A student's own browser: not signed in, at an address of its own. */
+export async function studentBrowser(browser: Browser, page: Page, set: BenchSet) {
+  const context = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+    extraHTTPHeaders: { "x-bench-set": String(set.set), "x-bench-address": `10.88.${set.set}.${++addresses}` },
+  });
+  return { student: await context.newPage(), context };
+}
+
+export const newCard = async (page: Page, classId: string, studentId: string, kind: "own" | "shared") =>
+  (await api<{ secret: string }>(page, "POST", `classes/${classId}/students/${studentId}/card`, { kind })).secret;
+export const newCode = async (page: Page, classId: string, studentId: string) =>
+  (await api<{ code: string }>(page, "POST", `classes/${classId}/students/${studentId}/code`)).code;
+export const classCode = async (page: Page, classId: string) =>
+  (await api<{ code: string }>(page, "POST", `classes/${classId}/code`)).code;
+
+/** Opens the joining page as a student would, typing their code. */
+export async function joinByCode(student: Page, code: string, { own = false } = {}) {
+  await student.goto("/join");
+  await expect(heading(student, "Join your class")).toBeFocused();
+  if (own) await press(student, student.getByRole("radio", { name: "Shared device" }), "ArrowRight");
+  await type(student, student.getByLabel("Your personal code"), code);
+  await student.keyboard.press("Enter");
+}
+
+export async function confirmNotice(student: Page) {
+  await expect(heading(student, "Before you start")).toBeFocused();
+  await press(student, button(student, "I understand"));
+}

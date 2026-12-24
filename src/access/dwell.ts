@@ -32,6 +32,8 @@ export const PRESSABLE = [
   "summary",
   "a[href]",
   "[data-dwell]",
+  // A box marked for it (the joining page's): pressing it puts the cursor there.
+  "[data-text-entry]",
 ].join(",");
 
 /** What dwell needs from the board, so this file stays clear of it. */
@@ -96,7 +98,10 @@ export function startDwell(options: DwellOptions): Dwell {
       return {
         key: pressable,
         rect: () => pressable.getBoundingClientRect(),
-        press: () => pressable.click(),
+        press: () => {
+          if (pressable.matches("[data-text-entry]")) pressable.focus();
+          pressable.click();
+        },
         connected: () => pressable.isConnected && !unavailable(pressable),
       };
     }

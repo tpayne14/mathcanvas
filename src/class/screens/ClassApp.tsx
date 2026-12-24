@@ -3,6 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { LiveRegions } from "../../a11y/LiveRegions";
 import { useApplySettings, useResolvedSettings } from "../../settings/settings";
 import { Button, Dialog } from "../../ui/base";
+import { BigKeyboard } from "../../ui/math/BigKeyboard";
+import { DwellKeyboardPanel, ScanPanel } from "../../ui/shell/ScanPanel";
 import type { MeBody } from "../../../shared/auth";
 import { clearSearch, currentPath, parsePath, refusalFrom, subscribe, type Route } from "../logic/router";
 import { loadSession, signOut, useSession, type Session } from "../logic/session";
@@ -11,6 +13,8 @@ import { Classes, NewClass } from "./Classes";
 import { ClassPage } from "./ClassPage";
 import { Display } from "./Display";
 import { Failed, SignIn, Unavailable } from "./Entry";
+import { StudentPages } from "./student/StudentPages";
+import { useAccess } from "./access";
 import { useAction } from "./hooks";
 import { Invitations, School } from "./School";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
@@ -20,20 +24,27 @@ export function ClassApp() {
   const path = useSyncExternalStore(subscribe, currentPath);
   const route = parsePath(path);
   useApplySettings(useResolvedSettings());
+  useAccess();
   const [refusal] = useState(() => refusalFrom(window.location.search));
+  // The joining page is a student's: who the teacher is there is its own question.
+  const joining = route.name === "join";
   useEffect(() => {
+    if (joining) return;
     clearSearch();
     void loadSession();
-  }, []);
+  }, [joining]);
   return (
     <div
       data-class-area
       className="flex min-h-dvh flex-col bg-bg font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg"
     >
-      <Header session={session} route={route} />
-      <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path}>
-        <Content session={session} route={route} refusal={refusal} />
+      <Header session={joining ? null : session} route={route} />
+      <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path} data-scan-region="page" aria-label="Page">
+        {joining ? <StudentPages /> : <Content session={session} route={route} refusal={refusal} />}
       </main>
+      <ScanPanel />
+      <DwellKeyboardPanel />
+      <BigKeyboard />
       <LiveRegions />
     </div>
   );
@@ -51,18 +62,6 @@ function Content({
   if (session.status === "loading") return <Screen heading={null} />;
   if (session.status === "unavailable") return <Unavailable />;
   if (session.status === "failed") return <Failed session={session} />;
-  if (route.name === "join") {
-    return (
-      <Screen heading="Joining a class isn't ready yet">
-        <p>Your teacher will tell you when it is.</p>
-        <p>
-          <a href="/" className={LINK}>
-            Back to the board
-          </a>
-        </p>
-      </Screen>
-    );
-  }
   if (session.status === "signed-out") return <SignIn session={session} refusal={refusal} />;
   const { me } = session;
   switch (route.name) {
@@ -77,6 +76,7 @@ function Content({
     case "students":
     case "add-students":
     case "people":
+    case "joining":
     case "class-settings":
       return <ClassPage me={me} page={route.name} classId={route.classId} />;
     case "school":
@@ -92,11 +92,13 @@ function Content({
   }
 }
 
-function Header({ session, route }: { session: Session; route: Route }) {
-  const me = session.status === "signed-in" ? session.me : null;
+function Header({ session, route }: { session: Session | null; route: Route }) {
+  const me = session?.status === "signed-in" ? session.me : null;
   return (
     <header
       data-print="hide"
+      data-scan-region="page"
+      aria-label="MathCanvas"
       className="flex flex-wrap items-center justify-between gap-(--mc-size-gap) border-0 border-b border-solid border-line p-2"
     >
       <nav aria-label="MathCanvas" className="flex flex-wrap items-center gap-(--mc-size-gap)">

@@ -15,7 +15,9 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q2a. The question box                       | In progress | Being built since 24 December.                                                                    |
 | Everything after them                       | Not started | Section 4, in order: F3, then Q2b.                                                                |
 
-**Unfinished pieces** (what is half done, on which files, and the very next thing to do): none.
+**Unfinished pieces** (what is half done, on which files, and the very next thing to do):
+
+- **F2:** built and pushed: the joining pages (`src/class/screens/student/`, `logic/student.ts`), the Joining tab and cards (`screens/JoiningTab.tsx`, `JoinWays.tsx`, `CardSheet.tsx`), device wiping (`src/persistence/studentDevice.ts`), browser tests of joining (`e2e-class/join.spec.ts`). **Next:** browser tests of the camera, wiping, dwell and switch, and the teacher's cards; unit tests; the status lines.
 
 **Waiting on the owner:** nothing that holds up work. See the [board](board.md).
 

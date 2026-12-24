@@ -46,6 +46,9 @@ const GROUPING = "nav,header,footer,fieldset,[role=group],[role=radiogroup],[rol
 
 /** The shell's regions, in the order they are scanned. */
 const SHELL_REGIONS: readonly { label: string; find(root: ParentNode): Element[] }[] = [
+  // Pages without a board (the class area): the header, then the page.
+  { label: "Page top", find: (root) => [...root.querySelectorAll("header[data-scan-region=page]")] },
+  { label: "Page", find: (root) => [...root.querySelectorAll("main[data-scan-region=page]")] },
   { label: "Top corners", find: (root) => [...root.querySelectorAll("[data-canvas-bar=top]")] },
   // The reading strip and the focus banner, while they are showing (they have no place in the corners).
   { label: "Reading and focus", find: (root) => [...root.querySelectorAll("[data-scan-region=reading]")] },
@@ -150,7 +153,10 @@ const itemNode = (el: HTMLElement): ScanNode => ({
   kind: "item",
   box: () => (el.isConnected ? boxOf(el) : null),
   press: () => {
-    if (el.isConnected && !unavailable(el)) el.click();
+    if (!el.isConnected || unavailable(el)) return;
+    // A box marked for it (the joining page's) takes the cursor, so it can be typed in.
+    if (el.matches("[data-text-entry]")) el.focus();
+    el.click();
   },
 });
 

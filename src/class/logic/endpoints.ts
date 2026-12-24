@@ -1,22 +1,33 @@
 /** The server's sign-in, class and people endpoints (server/README.md), typed. */
 import type { NewInvitation } from "../../../shared/auth";
 import type { ClassDetails } from "../../../shared/classes";
+import { NOTICE_VERSION, type CardKind } from "../../../shared/join";
 import {
+  parseAsked,
+  parseCard,
+  parseCards,
   parseCaseManagers,
   parseClass,
+  parseClassCodeMade,
+  parseClassCodeOpen,
   parseClasses,
   parseInvitation,
   parseInvitations,
+  parseJoins,
   parseMatches,
   parseMe,
   parseMembers,
+  parsePersonalCodeMade,
   parseProviders,
   parseStaffAdded,
   parseStaffList,
   parseStatus,
   parseStudent,
+  parseStudentMe,
   parseStudents,
   parseUserId,
+  parseWaiting,
+  parseWaitingAnswer,
 } from "../../../shared/replies";
 import { call, fetchText } from "./api";
 
@@ -68,4 +79,36 @@ export const api = {
     call("GET", organizationId ? `invitations?organization=${id(organizationId)}` : "invitations", parseInvitations),
   invite: (invitation: NewInvitation) => call("POST", "invitations", parseInvitation, invitation),
   withdraw: (invitationId: string) => call("POST", `invitations/${id(invitationId)}/withdraw`, parseStatus),
+
+  // A teacher, so students can join.
+  makeCard: (classId: string, studentId: string, kind: CardKind) =>
+    call("POST", `classes/${id(classId)}/students/${id(studentId)}/card`, parseCard, { kind }),
+  cancelCard: (classId: string, studentId: string, kind: CardKind) =>
+    call("DELETE", `classes/${id(classId)}/students/${id(studentId)}/card/${kind}`, parseStatus),
+  classCards: (classId: string, kind: CardKind) => call("POST", `classes/${id(classId)}/cards`, parseCards, { kind }),
+  makeCode: (classId: string, studentId: string) =>
+    call("POST", `classes/${id(classId)}/students/${id(studentId)}/code`, parsePersonalCodeMade),
+  cancelCode: (classId: string, studentId: string) =>
+    call("DELETE", `classes/${id(classId)}/students/${id(studentId)}/code`, parseStatus),
+  signOutStudent: (studentId: string) => call("POST", `students/${id(studentId)}/sign-out`, parseStatus),
+  classCode: (classId: string) => call("GET", `classes/${id(classId)}/code`, parseClassCodeOpen),
+  openClassCode: (classId: string) => call("POST", `classes/${id(classId)}/code`, parseClassCodeMade),
+  closeClassCode: (classId: string) => call("DELETE", `classes/${id(classId)}/code`, parseStatus),
+  waiting: (classId: string) => call("GET", `classes/${id(classId)}/waiting`, parseWaiting),
+  answer: (classId: string, requestId: string, admit: boolean, studentId?: string) =>
+    call("POST", `classes/${id(classId)}/waiting/${id(requestId)}`, parseStatus, {
+      admit,
+      ...(studentId && { studentId }),
+    }),
+  joins: (classId: string) => call("GET", `classes/${id(classId)}/joins`, parseJoins),
+
+  // A student.
+  joinWithCard: (secret: string) => call("POST", "join/card", parseStatus, { secret }),
+  joinWithCode: (code: string, shared: boolean) => call("POST", "join/code", parseStatus, { code, shared }),
+  askToJoin: (code: string, shared: boolean, name?: string) =>
+    call("POST", "join/class", parseAsked, { code, shared, ...(name !== undefined && { name }) }),
+  waitingAnswer: () => call("POST", "join/waiting", parseWaitingAnswer),
+  stopWaiting: () => call("POST", "join/cancel", parseStatus),
+  studentMe: () => call("GET", "student/me", parseStudentMe),
+  confirmNotice: () => call("POST", "student/notice", parseStatus, { version: NOTICE_VERSION }),
 };

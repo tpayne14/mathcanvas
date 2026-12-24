@@ -9,6 +9,7 @@ import { App } from "./App";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { workspace } from "./doc/workspace";
 import { MathCanvasDB } from "./persistence/autosave";
+import { watchStudentDevice } from "./persistence/studentDevice";
 import { enforceTrustedTypes, trustedTypesReport } from "./security/trustedTypes";
 
 function openDatabase(): MathCanvasDB | null {
@@ -26,6 +27,8 @@ if (import.meta.env.VITE_E2E) {
 
 // Trusted Types are required (canvas plan step 16; the owner's decision D3).
 enforceTrustedTypes();
+// A student's things on a shared device whose time is over are cleared, whatever page is opened next.
+watchStudentDevice();
 
 const root = document.getElementById("root")!;
 

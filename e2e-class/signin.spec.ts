@@ -1,5 +1,5 @@
 // Signing in and out (handoff step F1): every refusal explained, by keyboard, under the site's real security policy.
-import { button, checkScreen, expect, heading, link, newPeople, press, signedIn, signIn, test } from "./helpers";
+import { button, checkScreen, expect, heading, link, press, signedIn, signIn, test } from "./helpers";
 
 test("a teacher signs in from the board's menu, and signs out", async ({ page, people }, testInfo) => {
   await page.goto("/");
@@ -114,7 +114,7 @@ test.describe("with no server behind the site", () => {
           route.fulfill({ contentType: "text/html", body: "<!doctype html><title>x</title>" }),
         );
       }
-      for (const path of ["/class", "/class/abc/people", "/join"]) {
+      for (const path of ["/class", "/class/abc/people"]) {
         await page.goto(path);
         await expect(heading(page, "Classes aren't available here yet")).toBeFocused();
       }
@@ -123,13 +123,6 @@ test.describe("with no server behind the site", () => {
       await expect(button(page, "Shapes")).toBeEnabled({ timeout: 30_000 });
     });
   }
-});
-
-test("the joining address says it isn't ready", async ({ page }, testInfo) => {
-  await newPeople(page, testInfo);
-  await page.goto("/join");
-  await expect(heading(page, "Joining a class isn't ready yet")).toBeFocused();
-  await checkScreen(page, testInfo, "join");
 });
 
 test("the board's settings hold in the class area, and the other way round", async ({ page, people }, testInfo) => {

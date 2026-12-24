@@ -10,6 +10,7 @@ const routes: Route[] = [
   { name: "add-students", classId: "abc" },
   { name: "people", classId: "abc" },
   { name: "class-settings", classId: "abc" },
+  { name: "joining", classId: "abc" },
   { name: "school", organizationId: "org_1" },
   { name: "invitations" },
   { name: "join" },

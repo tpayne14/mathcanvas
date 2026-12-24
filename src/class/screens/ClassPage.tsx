@@ -11,6 +11,7 @@ import { saveFile } from "../logic/download";
 import { isOpen, may } from "../logic/permissions";
 import { navigate, type Route } from "../logic/router";
 import { AddStudents } from "./AddStudents";
+import { JoiningTab } from "./JoiningTab";
 import { ClassFields } from "./Classes";
 import { useAction, useLoad, type Loaded } from "./hooks";
 import { setNotice } from "./notice";
@@ -19,12 +20,13 @@ import { Students } from "./Students";
 import { Confirm, Go, Problem, Screen, STACK } from "./ui";
 import { day, FAILURES } from "./words";
 
-export type ClassPageName = "students" | "add-students" | "people" | "class-settings";
+export type ClassPageName = "students" | "add-students" | "joining" | "people" | "class-settings";
 
 const PAGE_TITLES: Record<ClassPageName, string> = {
   students: "Students",
   "add-students": "Add students",
   people: "Teachers and helpers",
+  joining: "Joining",
   "class-settings": "Class settings",
 };
 
@@ -57,12 +59,14 @@ export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageNa
       <nav aria-label="Class">
         <ul className="m-0 mb-4 flex list-none flex-wrap gap-(--mc-size-gap) border-0 border-b border-solid border-line p-0 pb-2">
           {tab("students", "Students")}
+          {may(c).change ? tab("joining", "Joining") : null}
           {tab("people", "People")}
           {c.role && c.role !== "aide" ? tab("class-settings", "Class settings") : null}
         </ul>
       </nav>
       {page === "students" ? <Students c={c} /> : null}
       {page === "add-students" ? <AddStudents c={c} /> : null}
+      {page === "joining" ? <JoiningTab c={c} /> : null}
       {page === "people" ? <People c={c} school={school} /> : null}
       {page === "class-settings" ? <Settings loaded={loaded} c={c} /> : null}
     </Screen>

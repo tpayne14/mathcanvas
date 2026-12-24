@@ -61,6 +61,12 @@ export function SignIn({
         ) : (
           <p>Signing in isn't set up on this site yet.</p>
         )}
+        <p className="m-0">
+          Students join here:{" "}
+          <a href="/join" className={LINK}>
+            Join your class
+          </a>
+        </p>
         <a href="/" className={LINK}>
           Back to the board
         </a>
