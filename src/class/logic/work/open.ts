@@ -4,7 +4,8 @@
  * what is returned here.
  *
  * Things worth knowing
- * - The view (what the server says about this work) comes from the server. With no internet, the last one is read
+ * - The view (what the server says about this work) comes from the server. Work not opened yet is "not found" to
+ *   a student until it is opened, so a "not found" for the view is followed by opening it. With no internet, the last one is read
  *   from a copy kept on the device under `studentStorageName(studentId, "work:<id>")`: not under UNSENT, so it goes
  *   when a shared device is cleared (it holds the questions; the answers' outbox is what must stay). With neither, the
  *   opening fails with the failure.
@@ -150,7 +151,14 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   let view: StudentWorkBody;
   let fromServer = true;
   try {
-    view = await api.work(studentId, workId);
+    try {
+      view = await api.work(studentId, workId);
+    } catch (caught) {
+      // The server shows a student the inside of a piece of work only once it has been opened (which also starts a
+      // test's clock): "not found" before that means "open it first". If it still isn't found, it isn't theirs.
+      if (failureOf(caught) !== "not_found") throw caught;
+      view = await api.openWork(studentId, workId);
+    }
     keep(copyKey, view);
   } catch (caught) {
     const failure = failureOf(caught);

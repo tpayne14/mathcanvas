@@ -71,12 +71,20 @@ class StudentServer {
     };
   }
 
+  /** The real server's rule: nothing of the work is read before it is opened. */
+  hiddenUntilOpened = true;
+
   private need() {
     if (!this.online) throw new ApiFailure("offline");
   }
 
   api: NonNullable<WorkParts["api"]> = {
-    work: async () => (this.need(), this.view()),
+    work: async () => {
+      this.need();
+      // As the server does: a student reaches the inside of the work once it has been opened.
+      if (this.hiddenUntilOpened && this.opened === 0) throw new ApiFailure("not_found");
+      return this.view();
+    },
     openWork: async () => {
       this.need();
       this.opened++;
@@ -259,6 +267,21 @@ describe("no internet", () => {
     expect(names.some((n) => n.includes(`work:${WORK}`) && !n.includes(":unsent:"))).toBe(true);
   });
 
+  it("opens work the server hides until it is opened, and fails when it isn't theirs", async () => {
+    const server = new StudentServer();
+    const { work } = await start(server);
+    expect(server.opened).toBeGreaterThan(0);
+    expect(work.state().view.questions.length).toBeGreaterThan(0);
+    const other = {
+      ...server.api,
+      work: async () => Promise.reject(new ApiFailure("not_found")),
+      openWork: async () => Promise.reject(new ApiFailure("not_found")),
+    };
+    await expect(openWork(STUDENT, WORK, { api: other, senders: server.senders })).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+
   it("fails when there is neither the server nor a copy", async () => {
     const server = new StudentServer();
     server.online = false;
@@ -270,6 +293,7 @@ describe("no internet", () => {
   it("starts a test's own clock from its minutes and extra time when the server can't be asked", async () => {
     const server = new StudentServer();
     server.status = "not_started";
+    server.hiddenUntilOpened = false;
     server.settings = { ...DEFAULT_SETTINGS, test: { shuffle: false, numbers: false, minutes: 10 } };
     // The copy of the view is there, but the server can't be asked to start the clock.
     const api = { ...server.api, openWork: async () => Promise.reject(new ApiFailure("offline")) };

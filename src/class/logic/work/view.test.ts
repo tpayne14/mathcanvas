@@ -6,7 +6,7 @@ import { createActions } from "../../../doc/actions";
 import { createQuestionBox } from "../../../doc/factories";
 import { createWorkspaceStore } from "../../../doc/store";
 import { createQuestionSet } from "../questions/set";
-import { inReadingOrder, mergeView, oneAtATime, position, setStart, step, whatShows } from "./view";
+import { inReadingOrder, mergeView, oneAtATime, objectOfQuestion, position, setStart, step, whatShows } from "./view";
 
 const q = (id: string): Question => ({ id, type: "number", prompt: `What is ${id}?`, points: 1 }) as Question;
 const questions = [q("question-a"), q("question-b"), q("question-c")];
@@ -96,6 +96,16 @@ describe("reading order", () => {
       createQuestionBox({ position: { x: 0, y: 300 }, questionId: "question-gone" }),
     ]);
     expect(inReadingOrder(workspace.getState().doc, questions)).toEqual(["question-b", "question-c", "question-a"]);
+  });
+});
+
+describe("the object of a question", () => {
+  it("finds the box on the board, or none", () => {
+    const workspace = createWorkspaceStore();
+    const actions = createActions(workspace);
+    const [box] = actions.addObjects([createQuestionBox({ position: { x: 0, y: 0 }, questionId: "question-b" })]);
+    expect(objectOfQuestion(workspace.getState().doc, "question-b")).toBe(box!.id);
+    expect(objectOfQuestion(workspace.getState().doc, "question-a")).toBeNull();
   });
 });
 

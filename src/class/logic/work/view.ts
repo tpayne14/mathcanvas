@@ -130,3 +130,12 @@ export function whatShows(view: StudentWorkBody, now: number = Date.now()): What
     mark: view.mark !== null && view.key !== "held",
   };
 }
+
+/** The board object that holds this question's box, or null when it has none on the board. */
+export function objectOfQuestion(doc: WorkspaceDocument, questionId: string): string | null {
+  for (const id of doc.order) {
+    const obj = doc.objects[id];
+    if (obj?.type === "question" && obj.questionId === questionId) return id;
+  }
+  return null;
+}
