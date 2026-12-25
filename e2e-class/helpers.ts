@@ -189,4 +189,7 @@ export async function joinByCode(student: Page, code: string, { own = false } = 
 export async function confirmNotice(student: Page) {
   await expect(heading(student, "Before you start")).toBeFocused();
   await press(student, button(student, "I understand"));
+  // The notice has a Sign out of its own, and the student's page takes the focus when it arrives. A key pressed
+  // before then lands on neither, so wait until it is there.
+  await expect(heading(student, /^Hello, /)).toBeFocused();
 }
