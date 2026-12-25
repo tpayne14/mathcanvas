@@ -16,7 +16,18 @@ import { Verdict, Words } from "./parts";
 import { NOT_HERE, pointsWords, TYPE_NAMES, VERDICTS } from "./words";
 
 /** The question's words and what goes with them, without the box round it. */
-export function QuestionContent({ set: store, id, name }: { set: QuestionSetStore; id: string; name: string }) {
+export function QuestionContent({
+  set: store,
+  id,
+  name,
+  theirs,
+}: {
+  set: QuestionSetStore;
+  id: string;
+  name: string;
+  /** Looked at by a teacher: the answer is the student's. */
+  theirs?: boolean;
+}) {
   const state = useStore(store);
   const question = state.questions[id];
   if (!question) return <p className="m-0">{NOT_HERE}</p>;
@@ -41,6 +52,7 @@ export function QuestionContent({ set: store, id, name }: { set: QuestionSetStor
             name={name}
             answer={state.answers[id]}
             result={result}
+            theirs={theirs}
             onAnswer={answering ? (answer) => store.getState().answer(id, answer) : undefined}
           />
           {answering && state.check && question.type !== "open" && state.keys[id] ? (

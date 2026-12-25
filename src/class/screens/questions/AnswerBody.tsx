@@ -31,6 +31,8 @@ export interface BodyProps {
   result: Checked | undefined;
   /** Missing: the answer is only shown. */
   onAnswer?(answer: Answer): void;
+  /** A teacher is looking at a student's answer: it is "Their answer", not "Your answer". */
+  theirs?: boolean;
 }
 
 const CHOICES = "m-0 flex list-none flex-col items-start gap-(--mc-size-gap) p-0";
@@ -92,12 +94,12 @@ function MathBox({ label, value, onChange }: { label: string; value: string; onC
   );
 }
 
-function Writing({ answer, onAnswer }: Pick<BodyProps, "answer" | "onAnswer">) {
+function Writing({ answer, onAnswer, theirs }: Pick<BodyProps, "answer" | "onAnswer" | "theirs">) {
   const box = useRef<HTMLTextAreaElement>(null);
   if (!onAnswer)
     return (
       <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-        Your answer: {textOf(answer).trim() ? textOf(answer) : "nothing written"}
+        {theirs ? "Their" : "Your"} answer: {textOf(answer).trim() ? textOf(answer) : "nothing written"}
       </p>
     );
   return (
@@ -130,12 +132,17 @@ function Writing({ answer, onAnswer }: Pick<BodyProps, "answer" | "onAnswer">) {
   );
 }
 
-export function AnswerBody({ question, name, answer, result, onAnswer }: BodyProps) {
+export function AnswerBody({ question, name, answer, result, onAnswer, theirs }: BodyProps) {
   const parts = result?.parts;
+  const whose = theirs ? "Their" : "Your";
   switch (question.type) {
     case "number":
       return (
-        <MathBox label="Your answer" value={textOf(answer)} onChange={onAnswer && ((text) => onAnswer({ text }))} />
+        <MathBox
+          label={`${whose} answer`}
+          value={textOf(answer)}
+          onChange={onAnswer && ((text) => onAnswer({ text }))}
+        />
       );
     case "choice":
       return (
@@ -157,7 +164,11 @@ export function AnswerBody({ question, name, answer, result, onAnswer }: BodyPro
           onPick={onAnswer && ((id) => onAnswer(toggleChosen(answer, id, true)))}
         />
       ) : (
-        <MathBox label="Your measure" value={textOf(answer)} onChange={onAnswer && ((text) => onAnswer({ text }))} />
+        <MathBox
+          label={`${whose} measure`}
+          value={textOf(answer)}
+          onChange={onAnswer && ((text) => onAnswer({ text }))}
+        />
       );
     case "steps": {
       const lines = linesOf(answer);
@@ -276,11 +287,12 @@ export function AnswerBody({ question, name, answer, result, onAnswer }: BodyPro
           window={question.window}
           points={pointsOf(answer)}
           parts={parts}
+          theirs={theirs}
           onAdd={onAnswer && ((point) => onAnswer(addPoint(answer, point)))}
           onRemove={onAnswer && ((at) => onAnswer(removePoint(answer, at)))}
         />
       );
     case "open":
-      return <Writing answer={answer} onAnswer={onAnswer} />;
+      return <Writing answer={answer} onAnswer={onAnswer} theirs={theirs} />;
   }
 }

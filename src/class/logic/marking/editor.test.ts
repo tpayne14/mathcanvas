@@ -3,7 +3,7 @@ import type { StaffWork } from "../../../../shared/replies";
 import type { NewMark } from "../../../../shared/work";
 import { ApiFailure, type Failure } from "../api";
 import { clearDrafts, type DraftStorage } from "./drafts";
-import { createMarking, hasPoints, readPoints, WHOLE, type MarkingApi } from "./editor";
+import { createMarking, hasPoints, offers, readPoints, WHOLE, type MarkingApi } from "./editor";
 
 function memory(): DraftStorage {
   const kept = new Map<string, string>();
@@ -93,6 +93,27 @@ describe("points", () => {
     expect(hasPoints(work(), "q2")).toBe(false);
     expect(hasPoints(work(), WHOLE)).toBe(true);
     expect(hasPoints(work({ settings: { points: false } as StaffWork["settings"] }), "q1")).toBe(false);
+  });
+});
+
+describe("what is offered about a work", () => {
+  const teacher = { mark: true, change: true };
+  const handed = work({ handedInAt: 5 });
+
+  it("is sending back only for handed-in work that isn't a test, and only to who may", () => {
+    expect(offers(handed, teacher)).toEqual({ mark: true, sendBack: true, late: null });
+    expect(offers(work({ handedInAt: null }), teacher).sendBack).toBe(false);
+    expect(offers(handed, { mark: true, change: false }).sendBack).toBe(false);
+    expect(offers(handed, { mark: false, change: false }).mark).toBe(false);
+  });
+
+  it("is counting what came late only for a test that has some", () => {
+    const test = { points: true, test: { minutes: 5 } } as unknown as StaffWork["settings"];
+    const late = work({ settings: test, afterTime: true, acceptLate: false, handedInAt: 1 });
+    expect(offers(late, teacher)).toMatchObject({ sendBack: false, late: "count" });
+    expect(offers({ ...late, acceptLate: true }, teacher).late).toBe("stop");
+    expect(offers({ ...late, afterTime: false }, teacher).late).toBeNull();
+    expect(offers(late, { mark: true, change: false }).late).toBeNull();
   });
 });
 

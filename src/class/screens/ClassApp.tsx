@@ -29,6 +29,7 @@ import { WorkBoard } from "./student/WorkBoard";
 import { BoardScreen } from "./boards/BoardScreen";
 import { MyBoards } from "./boards/MyBoards";
 import { useAction } from "./hooks";
+import { MarkingPage } from "./marking/Marking";
 import { Invitations, School } from "./School";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
 
@@ -180,6 +181,8 @@ function Content({
     case "class-settings":
     case "work":
       return <ClassPage me={me} page={route.name} classId={route.classId} />;
+    case "marking":
+      return <MarkingPage me={me} classId={route.classId} workId={route.workId} />;
     case "school":
       return <School me={me} organizationId={route.organizationId} />;
     case "invitations":

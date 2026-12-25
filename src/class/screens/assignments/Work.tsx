@@ -1,5 +1,5 @@
-/** A class's Work tab: what was given, and what can still be done about it. The marking grid is a later step. */
-import { useState } from "react";
+/** A class's Work tab: the grid of marks, then what was given and what can still be done about it. */
+import { useEffect, useState } from "react";
 import type { MeBody } from "../../../../shared/auth";
 import type { ClassBody } from "../../../../shared/classes";
 import type { Question } from "../../../../shared/questions";
@@ -9,8 +9,10 @@ import { Button, Dialog, Switch } from "../../../ui/base";
 import { dateOf, endOf } from "../../logic/assignments/dates";
 import { api } from "../../logic/endpoints";
 import { may } from "../../logic/permissions";
+import { watchGrid } from "../../logic/marking/watch";
 import { createQuestionSet } from "../../logic/questions/set";
 import { useAction, useLoad } from "../hooks";
+import { Grid } from "../marking/Grid";
 import { Editor } from "../questions/Editor";
 import { CHECK, CHECKBOX, Confirm, Go, LIST, Problem, ROW, WRAP } from "../ui";
 import { dayOf } from "../words";
@@ -138,6 +140,10 @@ export function Work({ me, c }: { me: MeBody; c: ClassBody }) {
   const [notice, setNotice] = useState("");
   const [locks, setLocks] = useState(false);
   const action = useAction();
+  const [watch] = useState(() =>
+    watchGrid({ students: () => api.students(c.id), given: () => api.given(c.id), detail: api.givenDetail }),
+  );
+  useEffect(() => watch.start(), [watch]);
   const close = () => {
     setOpen(null);
     action.clear();
@@ -147,6 +153,7 @@ export function Work({ me, c }: { me: MeBody; c: ClassBody }) {
     setNotice(said);
     announce(said);
     void reload();
+    void watch.reload();
   };
   const withDetail = (given: GivenSummary, what: "release" | "add" | "correct") =>
     void action.run(async () => setOpen({ what, given, detail: await api.givenDetail(given.id) }));
@@ -166,6 +173,7 @@ export function Work({ me, c }: { me: MeBody; c: ClassBody }) {
           <Go to={{ name: "assignments" }}>Your assignments</Go>
         </p>
       ) : null}
+      <Grid classId={c.id} watch={watch} />
       <ul className={LIST} aria-label="Given to this class">
         {data?.given.map((g) => (
           <li key={g.id} className={ROW}>

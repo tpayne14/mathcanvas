@@ -88,6 +88,24 @@ export function readPoints(text: string, max: number | null): number | null | un
   return points <= (max ?? POINTS_LIMIT) ? points : undefined;
 }
 
+export interface Offers {
+  /** Type marks and comments. */
+  mark: boolean;
+  /** Sent back to fix: not a test, and only work that is handed in. */
+  sendBack: boolean;
+  /** What came after a test's time ran out: count it, or stop counting it. */
+  late: "count" | "stop" | null;
+}
+
+/** What to offer this viewer about this work (the server decides; `may` is permissions.ts). */
+export function offers(work: StaffWork, may: { mark: boolean; change: boolean }): Offers {
+  return {
+    mark: may.mark,
+    sendBack: may.change && !work.settings.test && work.handedInAt !== null,
+    late: may.change && work.settings.test && work.afterTime ? (work.acceptLate ? "stop" : "count") : null,
+  };
+}
+
 const idsOf = (work: StaffWork) => [...work.questions.map((q) => q.id), WHOLE];
 
 export function createMarking(options: MarkingOptions) {
@@ -218,7 +236,10 @@ export function createMarking(options: MarkingOptions) {
       );
     },
     /** Resolves to what went wrong, or null once the server has everything typed. */
-    save,
+    save() {
+      stopped = false;
+      return save();
+    },
     /** Saves what is typed first, so the student reads it with the work sent back. Throws an ApiFailure. */
     async sendBack() {
       if (store.getState().dirty) {

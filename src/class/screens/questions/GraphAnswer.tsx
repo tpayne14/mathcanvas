@@ -28,6 +28,7 @@ export function GraphAnswer({
   parts,
   onAdd,
   onRemove,
+  theirs,
 }: {
   window: GridWindow;
   points: readonly [number, number][];
@@ -35,6 +36,8 @@ export function GraphAnswer({
   /** Missing: the points are only shown. */
   onAdd?(point: [number, number]): void;
   onRemove?(at: number): void;
+  /** A teacher is looking at them. */
+  theirs?: boolean;
 }) {
   const [cursor, setCursor] = useState(() => startAt(window));
   const sx = SIZE / (window.xMax - window.xMin);
@@ -149,7 +152,10 @@ export function GraphAnswer({
         </>
       ) : null}
       {points.length ? (
-        <ul className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0" aria-label="Your points">
+        <ul
+          className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0"
+          aria-label={theirs ? "Their points" : "Your points"}
+        >
           {points.map((p, i) => (
             <li key={i} className="flex flex-wrap items-center gap-(--mc-size-gap)">
               <span>{pointWords(p)}</span>
