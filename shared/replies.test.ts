@@ -5,6 +5,7 @@ import {
   parseAssignments,
   parseGivenDetail,
   parseGivenList,
+  parseHistory,
   parseStaffWork,
   parseKeys,
   parseCaseManagers,
@@ -318,5 +319,20 @@ describe("what a teacher reads about students' work", () => {
       { handedInAt: "now" },
     ])
       expect(() => parseStaffWork({ ...work, ...change }), JSON.stringify(change)).toThrow();
+  });
+});
+
+describe("a board's history", () => {
+  const entry = { seq: 3, at: 10, until: 12, deviceAt: 9, deviceUntil: 11, by: "s1", late: false, update: "AAB-_w" };
+
+  it("reads a page of changes", () => {
+    const page = { latest: 3, more: true, entries: [entry] };
+    expect(parseHistory(page)).toEqual(page);
+  });
+
+  it("is refused when any part is wrong", () => {
+    for (const change of [{ seq: "3" }, { at: null }, { late: 0 }, { by: 1 }, { update: "a+b=" }])
+      expect(() => parseHistory({ latest: 3, more: false, entries: [{ ...entry, ...change }] })).toThrow();
+    expect(() => parseHistory({ latest: 3, entries: [] })).toThrow();
   });
 });

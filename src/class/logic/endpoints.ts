@@ -8,6 +8,7 @@ import {
   parseAssignments,
   parseGivenDetail,
   parseGivenList,
+  parseHistory,
   parseGiveResult,
   parseKeys,
   parseBoard,
@@ -168,6 +169,9 @@ export const api = {
   takeBack: (as: string, givenId: string) => call("DELETE", `given/${id(givenId)}?as=${id(as)}`, parseStatus),
   // One student's work, for the teacher: what the computer made of it, and the teacher's marks.
   staffWork: (as: string, workId: string) => call("GET", `work/${id(workId)}?as=${id(as)}`, parseStaffWork),
+  /** Every change kept on a student's board (or the teacher's marks) after number `after`, a page at a time. */
+  workHistory: (as: string, workId: string, layer: "work" | "marks", after = 0) =>
+    call("GET", `work/${id(workId)}/history?as=${id(as)}&layer=${layer}&after=${after}`, parseHistory),
   saveMarks: (as: string, workId: string, marks: NewMark[]) =>
     call("PUT", `work/${id(workId)}/marks?as=${id(as)}`, parseStatus, { marks }),
   sendBack: (as: string, workId: string) => call("POST", `work/${id(workId)}/return?as=${id(as)}`, parseStatus),

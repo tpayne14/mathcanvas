@@ -563,3 +563,48 @@ export function parseSupports(value: unknown): Supports {
   if (extraTime < 1 || extraTime > EXTRA_TIME_MAX) throw new ApiFormatError("extraTime is out of range.");
   return { extraTime, hints: flag(item.hints), calculator: flag(item.calculator) };
 }
+
+/** One change kept in the history of a student's board (server/README.md, "History"). */
+export interface HistoryChange {
+  seq: number;
+  /** The first and last arrival (server's clock) and the same by the device's, of what is joined here. */
+  at: number;
+  until: number;
+  deviceAt: number;
+  deviceUntil: number;
+  /** A user's id, the student's id, or "start" for what the board began with. */
+  by: string;
+  /** Made after the work was locked. */
+  late: boolean;
+  /** The Yjs update, base64url. */
+  update: string;
+}
+
+export interface HistoryPage {
+  latest: number;
+  more: boolean;
+  entries: HistoryChange[];
+}
+
+export function parseHistory(value: unknown): HistoryPage {
+  const body = record(value);
+  return {
+    latest: count(body.latest),
+    more: flag(body.more),
+    entries: list(body.entries, (entry) => {
+      const item = record(entry);
+      const update = text(item.update);
+      if (!/^[A-Za-z0-9_-]*$/.test(update)) throw new ApiFormatError("should be base64url.");
+      return {
+        seq: count(item.seq),
+        at: time(item.at),
+        until: time(item.until),
+        deviceAt: time(item.deviceAt),
+        deviceUntil: time(item.deviceUntil),
+        by: text(item.by),
+        late: flag(item.late),
+        update,
+      };
+    }),
+  };
+}
