@@ -64,7 +64,7 @@ function Pages() {
   useAccess();
   const [refusal] = useState(() => refusalFrom(window.location.search));
   // The joining page is a student's: who the teacher is there is its own question.
-  const joining = route.name === "join";
+  const joining = route.name === "join" || route.name === "student-work";
   useEffect(() => {
     if (joining) return;
     clearSearch();
@@ -83,7 +83,11 @@ function Pages() {
         </p>
       ) : null}
       <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path} data-scan-region="page" aria-label="Page">
-        {joining ? <StudentPages /> : <Content session={session} route={route} refusal={refusal} />}
+        {joining ? (
+          <StudentPages workId={route.name === "student-work" ? route.workId : undefined} />
+        ) : (
+          <Content session={session} route={route} refusal={refusal} />
+        )}
       </main>
       <ScanPanel />
       <DwellKeyboardPanel />

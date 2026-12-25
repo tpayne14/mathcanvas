@@ -1,6 +1,8 @@
 /** What students read. Short, everyday words: a middle schooler's. */
 import type { CameraProblem } from "../../logic/camera";
 import type { JoinProblem } from "../../logic/student";
+import type { Mark } from "../../../../shared/marking";
+import type { WorkStatus } from "../../../../shared/work";
 import { FAILURES, NAME_PROBLEMS } from "../words";
 
 export function joinWords(problem: JoinProblem): string {
@@ -32,3 +34,39 @@ export const CAMERA_PROBLEMS: Record<CameraProblem, string> = {
   busy: "Another program is using the camera. Close it and try again, or type a code instead.",
   failed: "The camera didn't start. Try again, or type a code instead.",
 };
+
+/** "Due Friday, January 9", in the student's own time zone. */
+export const dueWords = (due: number) =>
+  `Due ${new Date(due).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`;
+
+/** A test's time is already this student's own, extra time included. */
+export const testWords = (minutes: number | null) =>
+  minutes === null ? "No time limit" : `${minutes} ${minutes === 1 ? "minute" : "minutes"}, with your extra time`;
+
+export const WORK_STATUS: Record<WorkStatus, string> = {
+  not_started: "Not started",
+  started: "Started",
+  handed_in: "Handed in",
+  returned: "Sent back to fix",
+};
+
+export const WORK_BUTTON: Record<WorkStatus, string> = {
+  not_started: "Open",
+  started: "Keep working",
+  handed_in: "Open",
+  returned: "Fix and hand in",
+};
+
+/** The button's name says which work: "Keep working on Fractions". */
+export const workButtonName = (status: WorkStatus, title: string) =>
+  `${WORK_BUTTON[status]}${status === "started" ? " on" : ""} ${title}`;
+
+export const markWords = (mark: Mark): string =>
+  mark.points !== null && mark.outOf !== null
+    ? `${mark.points} of ${mark.outOf} points`
+    : mark.done
+      ? "Done"
+      : "Not yet";
+
+export const NO_WORK = "You don't have any work yet. When your teacher gives you some, it will be here.";
+export const WORK_OFFLINE = "You're offline. This list may be out of date.";

@@ -24,15 +24,19 @@ export function Go({
   className = LINK,
   children,
   current,
+  label,
 }: {
   to: Route;
   className?: string;
   children: ReactNode;
   current?: boolean;
+  /** A name for the link when its words alone don't say enough ("Open Fractions"); it starts with them. */
+  label?: string;
 }) {
   return (
     <a
       href={pathOf(to)}
+      aria-label={label}
       className={className}
       aria-current={current ? "page" : undefined}
       onClick={(event) => {

@@ -22,9 +22,10 @@ import {
 } from "../../logic/student";
 import type { Failure } from "../../logic/api";
 import { useAction } from "../hooks";
-import { LINK, Problem, Screen, STACK, WRAP } from "../ui";
+import { Go, LINK, Problem, Screen, STACK, WRAP } from "../ui";
 import { ClassCodeForm, PersonalCodeForm } from "./forms";
 import { Scanner } from "./Scanner";
+import { WorkList } from "./WorkList";
 import { joinWords } from "./words";
 
 const SAID: Record<NonNullable<Joining["said"]>, string> = {
@@ -34,7 +35,8 @@ const SAID: Record<NonNullable<Joining["said"]>, string> = {
   "unreadable-card": "That card link isn't right. Scan your card again, or type a code.",
 };
 
-export function StudentPages() {
+/** `workId`: the address names a piece of work (/join/work/:id). */
+export function StudentPages({ workId }: { workId?: string }) {
   const { state, card, said } = useStudent();
   useEffect(() => {
     void loadStudent();
@@ -82,7 +84,8 @@ export function StudentPages() {
       return <Waiting key="waiting" me={state.me} />;
     case "in":
       if (card) return <UseCard key="card" card={card} signedInAs={state.me.student.name} />;
-      return state.me.notice.needed ? <Notice key="notice" /> : <Home key="home" me={state.me} words={words} />;
+      if (state.me.notice.needed) return <Notice key="notice" />;
+      return workId ? <OpeningWork key="work" /> : <Home key="home" me={state.me} words={words} />;
   }
 }
 
@@ -296,7 +299,7 @@ function Home({ me, words }: { me: StudentMe; words: string }) {
         <h2 id="work-heading" className="text-(length:--mc-text-lg)">
           Your work
         </h2>
-        <p>You don't have any work yet. When your teacher gives you some, it will be here.</p>
+        <WorkList studentId={me.student.id} />
       </section>
       {joining ? (
         <section aria-labelledby="another-heading" className={STACK}>
@@ -311,7 +314,21 @@ function Home({ me, words }: { me: StudentMe; words: string }) {
           <Button onClick={() => setJoining(true)}>Join another class</Button>
         </p>
       )}
-      <Board />
+      <p className="m-0">
+        <a href="/" className={LINK}>
+          My own boards
+        </a>
+      </p>
+    </Screen>
+  );
+}
+
+/** Where a piece of work opens: for now only the way back, until the board for it is here. */
+function OpeningWork() {
+  useEffect(() => watchSignedIn(), []);
+  return (
+    <Screen heading="Opening your work…">
+      <Go to={{ name: "join" }}>My work</Go>
     </Screen>
   );
 }

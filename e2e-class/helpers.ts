@@ -193,3 +193,81 @@ export async function confirmNotice(student: Page) {
   // before then lands on neither, so wait until it is there.
   await expect(heading(student, /^Hello, /)).toBeFocused();
 }
+
+export interface GivenWork {
+  /** The assignment (the teacher's), and the work each student of the class was given from it. */
+  assignmentId: string;
+  givenId: string;
+}
+
+/**
+ * Makes an assignment with number questions (each with its right answer) and gives it to a class, as the signed-in
+ * teacher, without the board. `test` makes it a test (minutes null: no limit). `studentIds` leaves others out.
+ */
+export async function giveWork(
+  page: Page,
+  set: BenchSet,
+  classId: string,
+  {
+    title,
+    due = null,
+    test = null,
+    points = false,
+    questions = [{ prompt: "What is two and three?", answer: "5" }],
+    studentIds,
+  }: {
+    title: string;
+    due?: number | null;
+    test?: { minutes: number | null } | null;
+    points?: boolean;
+    questions?: { prompt: string; answer: string }[];
+    studentIds?: string[];
+  },
+): Promise<GivenWork> {
+  const made = questions.map((q, i) => ({ id: `question-${i + 1}-abcd`, ...q }));
+  const assignment = await api<{ id: string }>(page, "POST", "assignments", {
+    organizationId: set.school.id,
+    title,
+    settings: {
+      check: test ? "later" : "now",
+      tries: null,
+      points,
+      partial: false,
+      due: null,
+      lockAfterDue: false,
+      changeAfterHandIn: true,
+      oneAtATime: false,
+      test: test ? { shuffle: false, numbers: false, minutes: test.minutes } : null,
+    },
+    questions: made.map((q) => ({ id: q.id, type: "number", prompt: q.prompt, points: points ? 2 : null })),
+    keys: Object.fromEntries(made.map((q) => [q.id, { answer: q.answer }])),
+  });
+  await api(page, "POST", `assignments/${assignment.id}/give`, {
+    classId,
+    ...(studentIds && { studentIds }),
+    leaveOut: {},
+    due,
+  });
+  const given = (await api<{ given: { id: string; title: string }[] }>(page, "GET", `classes/${classId}/given`)).given;
+  return { assignmentId: assignment.id, givenId: given.find((g) => g.title === title)!.id };
+}
+
+/** Sets a student's supports (extra time as a multiple: 1.5 is half as long again) as the signed-in teacher. */
+export async function setSupports(page: Page, studentId: string, extraTime: number) {
+  const profile = await api<{ version: number }>(page, "GET", `students/${studentId}/profile`);
+  await api(page, "PUT", `students/${studentId}/profile`, {
+    extraTime,
+    hints: false,
+    calculator: false,
+    fewerQuestions: false,
+    version: profile.version,
+  });
+}
+
+/** A student with a made-up name signed in on their own browser, past the notice, on /join. */
+export async function signedInStudent(browser: Browser, page: Page, set: BenchSet, classId: string, studentId: string) {
+  const { student, context } = await studentBrowser(browser, page, set);
+  await joinByCode(student, await newCode(page, classId, studentId));
+  await confirmNotice(student);
+  return { student, context };
+}
