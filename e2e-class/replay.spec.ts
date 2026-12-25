@@ -132,6 +132,9 @@ test("a student's work is replayed change by change, by the buttons, playing, an
   await outlineItems(page).last().click();
   await page.keyboard.press("Delete");
   await expect(outlineItems(page)).toHaveCount(4);
+  // Nothing chosen: a chosen object's bar floats by the object, wherever that is, over whatever is there.
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Delete")).toHaveCount(0);
   await replayFits(page, testInfo);
 
   // The student's board is as it was.
