@@ -650,3 +650,49 @@ describe("color commands by voice and the command box (owner follow-up, 17 Decem
     expect(say("make it red")).toEqual({ ok: true, message: "Already red", announce: false });
   });
 });
+
+describe("a student's test that turns the calculator and hints off", () => {
+  const setup = (rules: { noCalculator?: boolean; noHints?: boolean }, workspace = createWorkspace()) => {
+    const ctx = { workspace, canvas: null, ...rules } as unknown as BoardContext;
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    const count = (type: string) =>
+      Object.values(workspace.store.getState().doc.objects).filter((o) => o.type === type).length;
+    return { say, count };
+  };
+
+  it("refuses a calculator, said or typed, and a sum that would add one", () => {
+    const { say, count } = setup({ noCalculator: true });
+    const off = { ok: false, message: "Your teacher turned the calculator off for this test." };
+    expect(say("add a calculator")).toEqual(off);
+    expect(say("calculate 3 times 4")).toEqual(off);
+    expect(count("calculator")).toBe(0);
+  });
+
+  it("still works a calculator the teacher put on the board", () => {
+    const workspace = createWorkspace();
+    setup({}, workspace).say("add a calculator");
+    const { say, count } = setup({ noCalculator: true }, workspace);
+    expect(count("calculator")).toBe(1);
+    expect(say("calculate 3 times 4")).toMatchObject({ ok: true });
+    expect(count("calculator")).toBe(1);
+  });
+
+  it("gives no X-box hint, and says so", () => {
+    const { say } = setup({ noHints: true });
+    expect(say("make an x box for x squared plus 5x plus 6")).toMatchObject({
+      ok: true,
+      message: expect.not.stringContaining("Multiply"),
+    });
+    expect(say("x box hint")).toEqual({ ok: false, message: "Your teacher turned hints off for this test." });
+  });
+
+  it("changes nothing without a keeper", () => {
+    const { say } = setup({});
+    expect(say("make an x box for x squared plus 5x plus 6")).toMatchObject({ ok: true });
+    expect(say("x box hint")).toMatchObject({ ok: true, message: expect.stringContaining("Multiply") });
+  });
+});

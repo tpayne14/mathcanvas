@@ -26,6 +26,7 @@ import { speakLatex } from "../../math/speech";
 import { SYSTEM_VARIABLE, eliminationStepFor, substituteStepFor } from "../../math/systems";
 import { joinRows, rowsOf } from "../../math/systemRows";
 import { useSettings } from "../../settings/settings";
+import { HINTS_OFF, useHintsAllowed } from "../classRules";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import {
   SOLVE_CLOSE_EVENT,
@@ -110,7 +111,8 @@ type Mark = "ok" | "wrong" | null;
 export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveStepsProps) {
   const latex0 = equation.type === "system" ? solveLatex(equation) : equation.latex;
   const marksOn = useSettings((s) => s.solveMarks);
-  const hintsOn = useSettings((s) => s.solveHints);
+  const hintsAllowed = useHintsAllowed();
+  const hintsOn = useSettings((s) => s.solveHints) && hintsAllowed;
   const zoom = useCanvasZoom((s) => s.zoom);
   const name = displayName(equation);
   // The board's handles and attachment ports are hidden while the steps are open over the equation, as in the
@@ -540,7 +542,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         read.stop();
         return said("Stopped");
       case "hint":
-        if (!hintsOn) return { ok: false, message: "Hints are off in Settings.", heard };
+        if (!hintsOn) return { ok: false, message: hintsAllowed ? "Hints are off in Settings." : HINTS_OFF, heard };
         nextHint();
         return said("Hint");
       case "check":

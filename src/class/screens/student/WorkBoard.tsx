@@ -96,6 +96,7 @@ function Kept({ open }: { open: OpenWork }) {
     work: true,
     show,
     hideAdd: test && !supports?.calculator ? ["calculator"] : [],
+    hints: !(test && !supports?.hints),
     note: (
       <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
         <span className="font-bold">{view.title}</span>

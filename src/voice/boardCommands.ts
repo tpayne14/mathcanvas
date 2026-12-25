@@ -76,6 +76,7 @@ import { TOOL_INFO, type AppTool } from "../ui/tools";
 import { focusRegion, regionName } from "../ui/regions";
 import { pressButton } from "./pressCommands";
 import { editChosenColor, resetColors } from "./colorSlotCommands";
+import { HINTS_OFF } from "../ui/classRules";
 import { spokenToLatex } from "./spokenMath";
 
 export interface BoardContext {
@@ -110,7 +111,14 @@ export interface BoardContext {
   openGlossaryCardPicker(target: { kind: "new" } | { kind: "change"; id: string }, query: string): void;
   /** Chooses a tool, as pressing it in the dock does. */
   chooseTool(tool: AppTool): void;
+  /** A test that doesn't allow a calculator: none is added (one already on the board can still be used). */
+  readonly noCalculator?: boolean;
+  /** A test whose teacher turned hints off: no X-box hint is given. */
+  readonly noHints?: boolean;
 }
+
+/** What is said when a calculator is asked for in a test that doesn't allow one. */
+export const CALCULATOR_OFF = "Your teacher turned the calculator off for this test.";
 
 export type BoardOutcome =
   | {
@@ -848,7 +856,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       return {
         ok: true,
-        message: `${lastChange(ctx, "Made an X-box")}. ${xboxHint({ ...made, entries: {} })}`,
+        message: `${lastChange(ctx, "Made an X-box")}.${ctx.noHints ? "" : ` ${xboxHint({ ...made, entries: {} })}`}`,
         announce: false,
       };
     }
@@ -871,10 +879,11 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
             ? "Select the X-box first, like “select X-box 1”."
             : "There is no X-box on the board. Say “make an x box”.",
         };
-      if (command.kind === "xboxHint") return { ok: true, message: xboxHint(box), announce: true };
+      if (command.kind === "xboxHint")
+        return ctx.noHints ? { ok: false, message: HINTS_OFF } : { ok: true, message: xboxHint(box), announce: true };
       if (command.kind === "xboxWrite") {
         const factored = xboxFactored(box);
-        if (!factored) return { ok: false, message: `Not yet. ${xboxHint(box)}` };
+        if (!factored) return { ok: false, message: ctx.noHints ? "Not yet." : `Not yet. ${xboxHint(box)}` };
         const latex = `${factored}=0`;
         const eq = box.equation ? doc.objects[box.equation] : undefined;
         if (eq?.type === "equation") {
@@ -1049,6 +1058,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (calc?.type !== "calculator") {
         if (command.kind !== "calculate")
           return { ok: false, message: "There is no calculator on the board. Say “add a calculator”." };
+        if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
         const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);
         [calc] = actions.addObjects([createCalculator({ position: centred(ctx, size) })], "Added a calculator");
       }
@@ -1070,6 +1080,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return { ok: true, message: done.message, announce: true };
     }
     case "addCalculator": {
+      if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
       const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);
       const [added] = actions.addObjects([createCalculator({ position: centred(ctx, size) })], "Added a calculator");
       actions.select([added!.id]);

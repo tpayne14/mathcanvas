@@ -46,6 +46,7 @@ import {
   type RefObject,
 } from "react";
 import { useSettings } from "../../settings/settings";
+import { useHintsAllowed } from "../classRules";
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
 import { typeName } from "../../doc/naming";
@@ -151,6 +152,7 @@ export function ContextBar({
   const floater = useRef<HTMLDivElement>(null);
   const styleButton = useRef<HTMLButtonElement>(null);
   const simple = useSettings((s) => s.view) === "simple";
+  const hintsAllowed = useHintsAllowed();
   // Accessible sizes (or Largest) put words on every action; Compact keeps them for the primary action only.
   const names = useSettings((s) => s.buttonSize) !== "compact";
   // On a phone the bar is one row that scrolls sideways, not several that cover the board (the owner's report).
@@ -629,6 +631,7 @@ export function ContextBar({
   const moveShown = useSettings((s) => showsMoveAndResize(s));
   const barContext: BarContext = {
     objects,
+    hintsOff: !hintsAllowed,
     simple,
     can: {
       edit: Boolean(onEdit),

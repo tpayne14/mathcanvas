@@ -4,6 +4,7 @@ import { XBOX_MAX, type XBox, type XBoxEntries } from "../../doc/types";
 import { BOX_LABELS, BOX_NAMES, quadraticSpoken, xboxChecks, xboxDone, xboxFactored, xboxHint } from "../../doc/xbox";
 import { runTypedCommand } from "../../voice/voice";
 import { Button } from "../base/Button";
+import { useHintsAllowed } from "../classRules";
 import { TextField } from "../fields";
 
 const MARKS = { right: "✓ Right", wrong: "✗ Not yet", empty: "? Empty" } as const;
@@ -23,6 +24,7 @@ export function XBoxDetails({
   registerFirstField(el: HTMLElement | null): void;
 }) {
   const [hint, setHint] = useState("");
+  const hintsAllowed = useHintsAllowed();
   const checks = xboxChecks(box);
   const factored = xboxFactored(box);
   const commit = (name: keyof XBoxEntries, text: string) => {
@@ -76,7 +78,7 @@ export function XBoxDetails({
         </div>
       ))}
       <div className="flex flex-wrap gap-(--mc-size-gap)">
-        <Button onClick={() => setHint(xboxHint(box))}>Hint</Button>
+        {hintsAllowed ? <Button onClick={() => setHint(xboxHint(box))}>Hint</Button> : null}
         <Button
           onClick={() => {
             runTypedCommand("write the factored form");

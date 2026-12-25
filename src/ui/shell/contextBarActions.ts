@@ -65,6 +65,8 @@ export interface BarContext {
   readonly objects: readonly DocObject[];
   /** The Simple view: fewer actions. */
   readonly simple: boolean;
+  /** A test whose teacher turned hints off: no Hint action on an X-box. */
+  readonly hintsOff?: boolean;
   readonly can: {
     readonly edit: boolean;
     readonly command: boolean;
@@ -138,7 +140,7 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("textFormat", can.command && objects.every((o) => o.type === "glossaryCard"));
   add("fillBoxes", only?.type === "xbox");
   add("boxMenu", only?.type === "xbox" && can.command);
-  add("boxHint", only?.type === "xbox" && can.command);
+  add("boxHint", only?.type === "xbox" && can.command && !ctx.hintsOff);
   add("factoredForm", only?.type === "xbox" && can.command);
   add("editTable", only?.type === "table");
   // What fills a question box opens from its own button: here too, for switch scanning and dwell.
