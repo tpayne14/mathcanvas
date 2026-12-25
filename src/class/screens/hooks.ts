@@ -32,16 +32,6 @@ export function useLoad<T>(key: string, load: () => Promise<T>): Loaded<T> {
   return { ...state, reload };
 }
 
-/** While `unsaved`, the browser asks before the page is closed, reloaded or left for another site. */
-export function useLeaveWarning(unsaved: boolean): void {
-  useEffect(() => {
-    if (!unsaved) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [unsaved]);
-}
-
 /** One thing at a time: while it runs the button says so, and a failure is kept to show. */
 export function useAction() {
   const [busy, setBusy] = useState(false);

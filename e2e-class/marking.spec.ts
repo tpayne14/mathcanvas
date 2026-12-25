@@ -209,6 +209,87 @@ test("leaving the page right after typing still saves", async ({ page, people, b
   await expect(comment).toHaveValue("Quick one.");
 });
 
+const question = (page: Page) => page.getByRole("dialog", { name: "Leave without saving?" });
+
+test("leaving with marks that can't be sent asks first: a link, and the browser's Back", async ({
+  page,
+  people,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ana R."));
+  const comment = page.getByRole("region", { name: "Question 1" }).getByRole("textbox", { name: "Comment" });
+  await expect(comment).toBeVisible();
+  const address = page.url();
+  await page.context().setOffline(true);
+  await comment.fill("Not sent yet.");
+  const back = link(page, "Back to the class's work");
+  const dialog = question(page);
+  const stay = dialog.getByRole("button", { name: "Stay" });
+
+  await press(page, back);
+  await expect(dialog).toContainText("Some marks aren't saved: No internet.");
+  await expect(stay).toBeFocused();
+  await checkScreen(page, testInfo, "marking-leave");
+  await press(page, stay);
+  await expect(dialog).toHaveCount(0);
+  await expect(comment).toHaveValue("Not sent yet.");
+
+  // A link of the header that loads another page asks the same.
+  await press(page, link(page, "Back to the board"));
+  await press(page, stay);
+  await expect(comment).toHaveValue("Not sent yet.");
+
+  await page.evaluate(() => history.back());
+  await expect(dialog).toBeVisible();
+  await press(page, stay);
+  expect(page.url()).toBe(address);
+  await expect(comment).toHaveValue("Not sent yet.");
+
+  await page.context().setOffline(false);
+  await expect(page.getByRole("status").filter({ hasText: "All marks saved." })).toBeVisible({ timeout: 30_000 });
+  // Nothing to lose now: no question.
+  await page.evaluate(() => history.back());
+  await expect(cell(page, "Ana R.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Leaving without them does leave, by Back too.
+  await press(page, cell(page, "Ana R."));
+  await expect(comment).toHaveValue("Not sent yet.");
+  await page.context().setOffline(true);
+  await comment.fill("Given up.");
+  await page.evaluate(() => history.back());
+  await press(page, dialog.getByRole("button", { name: "Leave without them" }));
+  await expect(cell(page, "Ana R.")).toHaveCount(0);
+  await expect(comment).toHaveCount(0);
+});
+
+test("signing out with points that can't be read asks first", async ({ page, people, browser }) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ana R."));
+  const points = page.getByRole("region", { name: "Question 1" }).getByRole("textbox", { name: "Points (0 to 2)" });
+  await expect(points).toBeVisible();
+  await type(page, points, "9");
+  await press(page, button(page, "Your account"));
+  const account = page.getByRole("dialog", { name: "Your account" });
+  await press(page, account.getByRole("button", { name: "Sign out", exact: true }));
+  const dialog = question(page);
+  await expect(dialog).toContainText("the points for Question 1 can't be read.");
+  await press(page, dialog.getByRole("button", { name: "Stay" }));
+  await expect(dialog).toHaveCount(0);
+  await press(page, account.getByRole("button", { name: "Close" }));
+  await expect(points).toHaveValue("9");
+
+  await press(page, button(page, "Your account"));
+  await press(page, account.getByRole("button", { name: "Sign out", exact: true }));
+  await press(page, dialog.getByRole("button", { name: "Leave without them" }));
+  await expect(heading(page, "Sign in to MathCanvas classes")).toBeVisible();
+});
+
 test("signed out while marking, the page stays with what was typed until they sign in again", async ({
   page,
   people,

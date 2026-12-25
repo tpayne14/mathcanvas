@@ -7,10 +7,11 @@ import { COMMENT_MAX } from "../../../../shared/work";
 import { Button, Field } from "../../../ui/base";
 import { FIELD_LOOK } from "../../../ui/fields";
 import { hasPoints, offers, pointsMax, WHOLE, type Marking } from "../../logic/marking/editor";
+import { hold } from "../../logic/leave";
 import { lookSet, openMarking } from "../../logic/marking/open";
 import { shownMark } from "../../logic/marking/grid";
 import { may } from "../../logic/permissions";
-import { useAction, useLeaveWarning, useLoad } from "../hooks";
+import { useAction, useLoad } from "../hooks";
 import { QuestionContent } from "../questions/QuestionCard";
 import { CHECK, CHECKBOX, Confirm, Go, Problem, Screen, STACK, WRAP } from "../ui";
 import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, when } from "./words";
@@ -121,8 +122,25 @@ function Marked({
   studentName: string;
   can: ReturnType<typeof may>;
 }) {
-  const { work, dirty, save, problems } = useStore(marking.store);
-  useLeaveWarning(dirty);
+  const { work, save, problems } = useStore(marking.store);
+  // Leaving with marks the server doesn't have asks first (LeaveGuard).
+  useEffect(
+    () =>
+      hold({
+        what: () => (marking.store.getState().dirty ? marking.store.getState().drafts : null),
+        save: () => marking.save(),
+        why: () => {
+          const now = marking.store.getState();
+          return saveWords(
+            now.save,
+            now.problems,
+            now.work.questions.map((q) => q.id),
+          );
+        },
+        subscribe: (listener) => marking.store.subscribe(listener),
+      }),
+    [marking],
+  );
   const set = useMemo(() => lookSet(work), [work]);
   const offered = offers(work, can);
   const [asking, setAsking] = useState<"back" | "late" | null>(null);

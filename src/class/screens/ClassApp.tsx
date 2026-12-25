@@ -29,6 +29,7 @@ import { WorkBoard } from "./student/WorkBoard";
 import { BoardScreen } from "./boards/BoardScreen";
 import { MyBoards } from "./boards/MyBoards";
 import { useAction } from "./hooks";
+import { LeaveGuard } from "./LeaveGuard";
 import { MarkingPage } from "./marking/Marking";
 import { Invitations, School } from "./School";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
@@ -101,6 +102,7 @@ function Pages() {
           <Content session={session} route={route} refusal={refusal} />
         )}
       </main>
+      <LeaveGuard />
       <ScanPanel />
       <DwellKeyboardPanel />
       <BigKeyboard />
