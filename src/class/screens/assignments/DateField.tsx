@@ -8,7 +8,7 @@ export function DateField({ label, value, onChange }: { label: string; value: st
         type="date"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full min-h-(--mc-size-target) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-3 font-sans text-(length:--mc-text-base) text-fg ${FOCUS_RING}`}
+        className={`w-full min-h-(--mc-size-target) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-1 font-sans text-(length:--mc-text-base) text-fg ${FOCUS_RING}`}
       />
     </label>
   );

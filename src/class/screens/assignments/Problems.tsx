@@ -115,11 +115,7 @@ export function Problems({ open }: { open: OpenAssignment }) {
           <h3 className="m-0 text-(length:--mc-text-base)">Boxes with no question</h3>
           <p className="m-0">Their question hasn't arrived on this device, or was deleted.</p>
           {empty.map((box) => (
-            <Button
-              key={box.id}
-              aria-label={`Remove the box ${box.label}`}
-              onClick={() => open.board.workspace.actions.remove([box.id])}
-            >
+            <Button key={box.id} onClick={() => open.board.workspace.actions.remove([box.id])}>
               Remove {box.label || "the box"}
             </Button>
           ))}

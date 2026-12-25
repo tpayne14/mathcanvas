@@ -55,11 +55,13 @@ export function freeSpot(doc: WorkspaceDocument, page: ObjectId): { x: number; y
   return { x: LEFT, y: bounds ? bounds.maxY + GAP : LEFT };
 }
 
-/** Two boxes change places (and pages): the question moves one up or down in reading order. */
+/**
+ * Two questions change places, names and all: each box stays where it is (and on its page) and shows the other one.
+ */
 export function swap(a: Box, b: Box): ObjectChange[] {
   return [
-    { kind: "update", id: a.id, patch: { position: b.position, page: b.page ?? null } },
-    { kind: "update", id: b.id, patch: { position: a.position, page: a.page ?? null } },
+    { kind: "update", id: a.id, patch: { questionId: b.questionId, label: b.label } },
+    { kind: "update", id: b.id, patch: { questionId: a.questionId, label: a.label } },
   ] as ObjectChange[];
 }
 

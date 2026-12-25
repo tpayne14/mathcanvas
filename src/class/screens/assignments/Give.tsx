@@ -7,7 +7,7 @@ import { useStore } from "zustand";
 import type { MeBody } from "../../../../shared/auth";
 import type { ClassBody, StudentBody } from "../../../../shared/classes";
 import type { Question } from "../../../../shared/questions";
-import { Button, Dialog, SegmentedControl, ToggleButton } from "../../../ui/base";
+import { Button, Dialog, ToggleButton } from "../../../ui/base";
 import { announce } from "../../../a11y/announcer";
 import { everyOther, leaveOut, notReady, previewFor, type NotReady } from "../../logic/assignments/give";
 import type { OpenAssignment } from "../../logic/assignments/open";
@@ -33,7 +33,7 @@ const WHY: Record<NotReady, string> = {
 };
 
 const CARD =
-  "flex flex-col items-start gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-3";
+  "flex flex-col items-start gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-2";
 
 /** Questions as one student might see them: no key is here to show. */
 function Example({ questions, showPoints }: { questions: Question[]; showPoints: boolean }) {
@@ -130,15 +130,14 @@ export function Give({ me, open }: { me: MeBody; open: OpenAssignment }) {
           }}
           options={classes.data.map((c) => ({ value: c.id, label: c.name }))}
         />
-        <SegmentedControl
-          className="seg self-start"
+        <Select
           label="To"
           value={who}
+          onChange={(value) => setWho(value as "all" | "some")}
           options={[
             { value: "all", label: "The whole class" },
             { value: "some", label: "Some students" },
           ]}
-          onValueChange={setWho}
         />
         {who === "some" ? (
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">

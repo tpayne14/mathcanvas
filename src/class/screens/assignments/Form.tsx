@@ -76,18 +76,14 @@ export function Form({ open }: { open: OpenAssignment }) {
                     Edit
                   </Button>
                 ) : null}
-                <Button aria-label={`Move ${box.label} up`} aria-disabled={i === 0} onClick={() => move(i, -1)}>
-                  Move up
+                <Button aria-disabled={i === 0} onClick={() => move(i, -1)}>
+                  Move up<span className="sr-only">: {box.label}</span>
                 </Button>
-                <Button
-                  aria-label={`Move ${box.label} down`}
-                  aria-disabled={i === all.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  Move down
+                <Button aria-disabled={i === all.length - 1} onClick={() => move(i, 1)}>
+                  Move down<span className="sr-only">: {box.label}</span>
                 </Button>
-                <Button variant="danger" aria-label={`Remove ${box.label}`} onClick={() => setRemoving(box)}>
-                  Remove
+                <Button variant="danger" onClick={() => setRemoving(box)}>
+                  Remove<span className="sr-only"> {box.label}</span>
                 </Button>
               </div>
             </li>

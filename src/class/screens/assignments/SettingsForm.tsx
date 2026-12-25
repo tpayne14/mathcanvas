@@ -10,7 +10,7 @@ import { NUMBERS_ONLY_IN_BOXES, SEEN_BY_STUDENTS } from "./words";
 
 const WRAPS = "[&>span:first-child]:min-w-0 [&>span:first-child]:[overflow-wrap:anywhere]";
 const CARD =
-  "flex flex-col items-start gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-3";
+  "flex flex-col items-start gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-2";
 
 /** A whole number or nothing; what isn't one is said and not saved. */
 function Count({
