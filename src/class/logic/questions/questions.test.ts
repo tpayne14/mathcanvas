@@ -180,3 +180,43 @@ describe("changing an answer", () => {
     expect(move(window, [10, 0], 1, -1)).toEqual([10, 0]);
   });
 });
+
+describe("taking in what the server says", () => {
+  const first = number.id;
+  const typed = { text: "typing" } as unknown as Answer;
+
+  it("brings in results, tries, keys, mode and check, and leaves every answer as it is", () => {
+    const store = createQuestionSet({ mode: "answer", questions: all, answers: { [first]: typed } });
+    store.getState().takeIn({
+      mode: "look",
+      keys: EXAMPLES.keys,
+      results: { [first]: { verdict: "right", share: 1 } },
+      used: { [first]: 2 },
+      check: true,
+    });
+    const state = store.getState();
+    expect(state.answers[first]).toBe(typed);
+    expect(state.results[first]?.verdict).toBe("right");
+    expect(state.used[first]).toBe(2);
+    expect(state.keys[first]).toEqual(EXAMPLES.keys[first]);
+    expect(state.mode).toBe("look");
+    expect(state.check).toBe(true);
+  });
+
+  it("never lowers the tries used, keeps a result for an answer changed since, and takes nothing away", () => {
+    const store = createQuestionSet({ mode: "answer", questions: all, keys: EXAMPLES.keys, used: { [first]: 3 } });
+    store
+      .getState()
+      .takeIn({ used: { [first]: 1 }, results: { [first]: { verdict: "wrong", share: 0 } }, except: [first] });
+    expect(store.getState().used[first]).toBe(3);
+    expect(store.getState().results[first]).toBeUndefined();
+    store.getState().takeIn({});
+    expect(store.getState().keys[first]).toBeDefined();
+  });
+
+  it("does nothing to a set being made", () => {
+    const store = createQuestionSet({ mode: "make", questions: all });
+    store.getState().takeIn({ mode: "look", check: true });
+    expect(store.getState().mode).toBe("make");
+  });
+});

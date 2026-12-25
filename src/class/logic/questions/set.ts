@@ -74,6 +74,24 @@ export interface QuestionSet {
   answer(id: string, answer: Answer): void;
   /** Checks the answer to this question now, where that is allowed and the key is here. */
   checkNow(id: string): void;
+  /**
+   * Takes in what the server now says (results, tries used, released keys, the mode, whether checking is allowed)
+   * without touching any answer, so what the student is typing stays. Tries used never go down. Only for a student's
+   * set; a set being made takes nothing in.
+   */
+  takeIn(news: TakeIn): void;
+}
+
+/** What a student's set takes from a new view of their work (see `QuestionSet.takeIn`). */
+export interface TakeIn {
+  mode?: Mode;
+  /** Keys that have been released. Never takes any away: what was shown stays shown. */
+  keys?: Keys;
+  results?: Readonly<Record<string, Checked>>;
+  used?: Readonly<Record<string, number>>;
+  check?: boolean;
+  /** Questions whose answer the student has changed since: their results are about an older answer, so they stay. */
+  except?: Iterable<string>;
 }
 
 export type QuestionSetStore = StoreApi<QuestionSet>;
@@ -195,6 +213,25 @@ export function createQuestionSet(start: QuestionSetStart): QuestionSetStore {
         return {
           answers: { ...state.answers, [id]: answer },
           results: was?.verdict === "right" ? state.results : results,
+        };
+      });
+    },
+
+    takeIn(news) {
+      if (get().mode === "make") return;
+      const except = new Set(news.except ?? []);
+      set((state) => {
+        const results = { ...state.results };
+        for (const [id, result] of Object.entries(news.results ?? {}))
+          if (!except.has(id) && Object.hasOwn(state.questions, id)) results[id] = result;
+        const used = { ...state.used };
+        for (const [id, n] of Object.entries(news.used ?? {})) used[id] = Math.max(used[id] ?? 0, n);
+        return {
+          results,
+          used,
+          keys: { ...state.keys, ...news.keys },
+          mode: news.mode && news.mode !== "make" ? news.mode : state.mode,
+          check: news.check ?? state.check,
         };
       });
     },
