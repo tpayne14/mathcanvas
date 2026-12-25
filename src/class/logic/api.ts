@@ -56,17 +56,32 @@ async function refusal(response: Response, type: string): Promise<ApiFailure> {
   return new ApiFailure(response.status === 404 ? "unavailable" : "bad_response");
 }
 
-async function answer(method: Method, path: string, body?: unknown): Promise<{ response: Response; type: string }> {
+async function answer(
+  method: Method,
+  path: string,
+  body?: unknown,
+  quiet?: boolean,
+): Promise<{ response: Response; type: string }> {
   const response = await send(method, path, body);
   const type = response.headers.get("Content-Type") ?? "";
   if (response.ok) return { response, type };
   const failure = await refusal(response, type);
-  if (failure.code === "signed_out") for (const listener of signedOutListeners) listener();
+  if (failure.code === "signed_out" && !quiet) for (const listener of signedOutListeners) listener();
   throw failure;
 }
 
-export async function call<T>(method: Method, path: string, parse: (value: unknown) => T, body?: unknown): Promise<T> {
-  const { response, type } = await answer(method, path, body);
+/**
+ * `quiet`: a "signed out" answer is the caller's to show; the screen is not swapped for the sign-in page, which would
+ * lose what is typed and not yet saved.
+ */
+export async function call<T>(
+  method: Method,
+  path: string,
+  parse: (value: unknown) => T,
+  body?: unknown,
+  { quiet }: { quiet?: boolean } = {},
+): Promise<T> {
+  const { response, type } = await answer(method, path, body, quiet);
   // The site's own page in place of an answer: nothing is behind /api.
   if (!type.includes("application/json"))
     throw new ApiFailure(type.includes("text/html") ? "unavailable" : "bad_response");

@@ -35,22 +35,31 @@ export function cellName(student: string, title: string, cell: Cell): string {
   return `${student}, ${title}: ${parts.join(", ")}`;
 }
 
-export function saveWords(save: SaveState): string {
+const list = (words: string[]) =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
+/** `unreadable`: the ids whose points can't be read; one that is no question's is the whole work. */
+export function saveWords(save: SaveState, unreadable: string[], questionIds: string[]): string {
   switch (save.kind) {
     case "idle":
       return "";
     case "saving":
       return "Saving…";
     case "saved":
-      return "Marks saved.";
+      return "All marks saved.";
     case "offline":
-      return "No internet. What you typed is kept here and is sent when you're back online.";
+      return "No internet. Your marks aren't saved yet; they're sent when you're back online. Don't close this page.";
     case "signed_out":
-      return "You've been signed out. What you typed is kept in this tab: sign in again and open this work.";
+      return "You've been signed out. Your marks aren't saved: sign in again in another tab, then come back to this page.";
     case "refused":
       return `Not saved. ${FAILURES[save.failure]}`;
-    case "invalid":
-      return "Not saved. Check the points marked below.";
+    case "invalid": {
+      const names = unreadable.map((id) => {
+        const at = questionIds.indexOf(id);
+        return at < 0 ? "the whole work" : `Question ${at + 1}`;
+      });
+      return `Not saved: the points for ${list(names)} can't be read.`;
+    }
   }
 }
 
