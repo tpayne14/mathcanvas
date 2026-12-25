@@ -32,13 +32,16 @@ import {
   parseStatus,
   parseStudent,
   parseStudentMe,
+  parseStudentWork,
+  parseStudentWorkList,
+  parseSupports,
   parseStudents,
   parseUserId,
   parseWaiting,
   parseWaitingAnswer,
 } from "../../../shared/replies";
 import type { Keys, Question, Settings } from "../../../shared/questions";
-import { parseProfile, type GivenChange, type LeaveOut, type ProfileBody } from "../../../shared/work";
+import { parseProfile, type GivenChange, type LeaveOut, type NewEntry, type ProfileBody } from "../../../shared/work";
 import { call, fetchText } from "./api";
 
 const id = encodeURIComponent;
@@ -168,4 +171,17 @@ export const api = {
   stopWaiting: () => call("POST", "join/cancel", parseStatus),
   studentMe: () => call("GET", "student/me", parseStudentMe),
   confirmNotice: () => call("POST", "student/notice", parseStatus, { version: NOTICE_VERSION }),
+  // A student's own work. Each request says whose it is (`as`): the server refuses another sign-in's as signed_out.
+  studentWork: (as: string) => call("GET", `student/work?as=${id(as)}`, parseStudentWorkList),
+  work: (as: string, workId: string) => call("GET", `work/${id(workId)}?as=${id(as)}`, parseStudentWork),
+  /** The first call starts a test's clock; later ones only read. */
+  openWork: (as: string, workId: string) => call("POST", `work/${id(workId)}/open?as=${id(as)}`, parseStudentWork),
+  sendAnswers: (as: string, workId: string, entries: NewEntry[], sentAt: number) =>
+    call("POST", `work/${id(workId)}/answers?as=${id(as)}`, parseStudentWork, { entries, sentAt }),
+  handIn: (
+    as: string,
+    workId: string,
+    body: { id: string; round: number; deviceAt: number; sentAt: number; answers: NewEntry[] },
+  ) => call("POST", `work/${id(workId)}/hand-in?as=${id(as)}`, parseStudentWork, body),
+  studentSupports: (as: string) => call("GET", `student/supports?as=${id(as)}`, parseSupports),
 };
