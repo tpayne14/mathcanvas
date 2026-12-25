@@ -53,8 +53,11 @@ test("the work given shows on the home with what applies, and opens at its own a
   expect(at).toMatch(/^\/join\/work\/[A-Za-z0-9_-]+$/);
   await open.click();
   await expect(student).toHaveURL(at!);
-  await expect(heading(student, "Opening your work…")).toBeFocused();
-  await link(student, "My work").click();
+  // The work's own board takes the page; the way back is in its menu.
+  await expect(button(student, "Add object")).toBeEnabled({ timeout: 30_000 });
+  await expect(student.getByRole("group", { name: "Your work" })).toContainText(LONG_TITLE);
+  await button(student, "Menu").click();
+  await button(student, "My work").click();
   await expect(student).toHaveURL(/\/join$/);
   await expect(heading(student, /^Hello, /)).toBeVisible();
   await expect(button(student, "Sign out")).toBeVisible();

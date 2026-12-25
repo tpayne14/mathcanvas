@@ -8,6 +8,7 @@ import { DwellKeyboardPanel, ScanPanel } from "../../ui/shell/ScanPanel";
 import type { MeBody } from "../../../shared/auth";
 import { clearSearch, currentPath, parsePath, refusalFrom, subscribe, type Route } from "../logic/router";
 import { loadSession, signOut, useSession, type Session } from "../logic/session";
+import { useStudent } from "../logic/student";
 import { Approval, ApprovalDocument } from "./Approval";
 import { AssignmentBoard } from "./assignments/AssignmentBoard";
 import { AssignmentList } from "./assignments/AssignmentList";
@@ -24,6 +25,7 @@ import { useAccess } from "./access";
 import { namesFor } from "../logic/boards/device";
 import { sendAll } from "../logic/boards/library";
 import { waitingBoards } from "../logic/boards/outbox";
+import { WorkBoard } from "./student/WorkBoard";
 import { BoardScreen } from "./boards/BoardScreen";
 import { MyBoards } from "./boards/MyBoards";
 import { useAction } from "./hooks";
@@ -42,6 +44,15 @@ export function ClassApp() {
         {(userId) => <AssignmentBoard userId={userId} assignmentId={route.assignmentId} />}
       </Signed>
     );
+  // A student's work is the whole page too, once they are signed in and past the notice.
+  if (route.name === "student-work") return <StudentWork key={route.workId} workId={route.workId} />;
+  return <Pages />;
+}
+
+function StudentWork({ workId }: { workId: string }) {
+  const { state, card } = useStudent();
+  if (state.status === "in" && !card && !state.me.notice.needed)
+    return <WorkBoard studentId={state.me.student.id} workId={workId} />;
   return <Pages />;
 }
 

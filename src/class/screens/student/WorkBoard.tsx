@@ -1,0 +1,193 @@
+/** /join/work/:id: a student's piece of work, the app's own board with the work's questions in its boxes. */
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useStore } from "zustand";
+import { ArrowLeft, ArrowRight, ClipboardList, Clock, Send } from "lucide-react";
+import { App, type BoardKeeper } from "../../../App";
+import { announce } from "../../../a11y/announcer";
+import { LiveRegions } from "../../../a11y/LiveRegions";
+import { useApplySettings, useResolvedSettings } from "../../../settings/settings";
+import { setQuestionSlot } from "../../../doc/questionSlot";
+import { Button, Dialog, ToggleButton } from "../../../ui/base";
+import { changesLocked } from "../../../../shared/marking";
+import { objectOfQuestion } from "../../logic/work/view";
+import { worthSaying } from "../../logic/work/timer";
+import type { OpenWork } from "../../logic/work/open";
+import { watchSignedIn } from "../../logic/student";
+import { createQuestionSlot } from "../questions/slot";
+import { Go, Problem, Screen, WRAP } from "../ui";
+import { useTimeLeft, useWork, useWorkState } from "./useWork";
+import { TIMES_UP, timeSaid, timeWords, workWords } from "./workWords";
+
+function Kept({ open }: { open: OpenWork }) {
+  const state = useWorkState(open);
+  const board = useSyncExternalStore(open.board.sync.subscribe, open.board.sync.status);
+  const doc = useStore(open.board.workspace.store, (s) => s.doc);
+  const { time, ranOut } = useTimeLeft(open);
+  const [asking, setAsking] = useState(false);
+  const [handing, setHanding] = useState(false);
+  const [timeShown, setTimeShown] = useState(true);
+  const [show, setShow] = useState<{ id: string; seq: number } | null>(null);
+  const goes = useRef(0);
+
+  useEffect(() => {
+    setQuestionSlot(createQuestionSlot(open.set));
+    return () => setQuestionSlot(null);
+  }, [open]);
+
+  // "Back online. Sent." once what waited has gone, until something is sent again.
+  const offline = state.offline || board.server === "offline";
+  const sending = state.sending.pending.entries > 0 || state.sending.pending.handIn || board.unsent > 0;
+  const [phase, setPhase] = useState<"ok" | "off" | "back">("ok");
+  if (offline && phase !== "off") setPhase("off");
+  else if (!offline && phase === "off" && !sending) setPhase("back");
+  else if (phase === "back" && sending) setPhase("ok");
+  const back = phase === "back";
+
+  const { shows, supports, view } = state;
+  const test = view.settings.test !== null;
+  const said = workWords(state, board, back);
+  const words = ranOut ? TIMES_UP : said.words;
+
+  // What the screen reader hears: each change of the words, politely, but not the first.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    announce(words, said.warn ? "assertive" : "polite");
+  }, [words, said.warn]);
+
+  // The time: now and then, not every second.
+  useEffect(() => {
+    if (time && worthSaying(time.total)) announce(timeSaid(time));
+  }, [time]);
+
+  // Going to a question when one at a time (and not on opening).
+  useEffect(() => {
+    if (!goes.current) return;
+    const id = state.at === null ? null : objectOfQuestion(doc, state.at);
+    if (id) setShow({ id, seq: goes.current });
+    // `doc` is read when the place moves, not each time the board changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.at, state.one]);
+
+  const move = (delta: number) => {
+    goes.current += 1;
+    open.go(delta);
+  };
+
+  const extra = (supports?.extraTime ?? 1) > 1;
+  const handLabel = test ? "Hand in the test" : shows.handInAgain ? "Hand in again" : "Hand in";
+  const locks = changesLocked(view.settings);
+  const may = shows.handIn || shows.handInAgain;
+
+  const hand = async () => {
+    setHanding(true);
+    try {
+      await open.handIn();
+    } finally {
+      setHanding(false);
+      setAsking(false);
+    }
+  };
+
+  const keeper: BoardKeeper = {
+    work: true,
+    show,
+    hideAdd: test && !supports?.calculator ? ["calculator"] : [],
+    note: (
+      <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
+        <span className="font-bold">{view.title}</span>
+        <span>{words}</span>
+        {time && !ranOut && timeShown ? <span>{timeWords(time, extra)}</span> : null}
+      </div>
+    ),
+    warning: (
+      <div
+        role="group"
+        aria-label="Your work"
+        className="flex min-w-0 max-w-full flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius) bg-bg p-1"
+      >
+        <span className={`min-w-0 font-bold ${WRAP}`}>{view.title}</span>
+        <span className={`min-w-0 ${WRAP}`}>{words}</span>
+        {time && !ranOut ? (
+          <>
+            {timeShown ? <span>{timeWords(time, extra)}</span> : <span>Time hidden</span>}
+            <Button icon={<Clock size={20} />} onClick={() => setTimeShown(!timeShown)}>
+              {timeShown ? "Hide the time" : "Show the time"}
+            </Button>
+          </>
+        ) : null}
+        {state.order.length > 1 ? (
+          <ToggleButton pressed={state.one} onPressedChange={(on) => open.setOne(on)}>
+            One at a time
+          </ToggleButton>
+        ) : null}
+        {state.one && state.order.length > 1 ? (
+          <>
+            <Button icon={<ArrowLeft size={20} />} disabled={state.place.n <= 1} onClick={() => move(-1)}>
+              Previous question
+            </Button>
+            <span>
+              Question {state.place.n} of {state.place.of}
+            </span>
+            <Button icon={<ArrowRight size={20} />} disabled={state.place.n >= state.place.of} onClick={() => move(1)}>
+              Next question
+            </Button>
+          </>
+        ) : null}
+        {may && !ranOut ? (
+          <Button variant="primary" icon={<Send size={20} />} aria-haspopup="dialog" onClick={() => setAsking(true)}>
+            {handLabel}
+          </Button>
+        ) : null}
+      </div>
+    ),
+    menuItems: [
+      { label: "My work", icon: <ClipboardList size={20} />, onSelect: () => window.location.assign("/join") },
+    ],
+  };
+
+  return (
+    <>
+      <App workspace={open.board.workspace} keeper={keeper} />
+      <Dialog
+        open={asking}
+        title="Hand in now?"
+        onClose={() => !handing && setAsking(false)}
+        footer={
+          <>
+            <Button onClick={() => setAsking(false)} disabled={handing}>
+              Not yet
+            </Button>
+            <Button variant="primary" onClick={() => void hand()} disabled={handing}>
+              {handing ? "Handing in…" : "Yes, hand in"}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="m-0">{locks ? "You can't change it after." : "You can still change it after."}</p>
+          <p className={`m-0 ${WRAP}`}>{view.title}</p>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+export function WorkBoard({ studentId, workId }: { studentId: string; workId: string }) {
+  useApplySettings(useResolvedSettings());
+  const { open, failure, retry } = useWork(studentId, workId);
+  useEffect(() => watchSignedIn(), []);
+  if (open) return <Kept open={open} />;
+  return (
+    <main className="flex min-h-dvh flex-col items-start gap-(--mc-size-gap) bg-bg p-4 font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg">
+      <Screen heading={failure ? "This work couldn't be opened" : "Opening your work…"}>
+        <Problem failure={failure} onRetry={failure ? retry : undefined} />
+        <Go to={{ name: "join" }}>My work</Go>
+      </Screen>
+      <LiveRegions />
+    </main>
+  );
+}

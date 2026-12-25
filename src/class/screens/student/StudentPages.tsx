@@ -323,7 +323,7 @@ function Home({ me, words }: { me: StudentMe; words: string }) {
   );
 }
 
-/** Where a piece of work opens: for now only the way back, until the board for it is here. */
+/** Where a piece of work opens, for the moment before its board takes the whole page (`StudentWork`). */
 function OpeningWork() {
   useEffect(() => watchSignedIn(), []);
   return (
