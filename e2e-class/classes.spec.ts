@@ -7,6 +7,7 @@ import {
   heading,
   link,
   LONG_CLASS,
+  onTestSite,
   press,
   schoolClass,
   signedIn,
@@ -29,6 +30,8 @@ test("a teacher on their own confirms their school's approval, then makes a clas
   await press(page, button(page, "Make the class"));
 
   await expect(heading(page, "Before students use a class")).toBeFocused();
+  // Not a test site: no test-site words.
+  await expect(page.getByText(/test site|made-up students/i)).toHaveCount(0);
   await press(page, button(page, "Confirm and go on"));
   await expect(page.getByRole("alert")).toContainText("Tick the box first.");
   await checkScreen(page, testInfo, "approval");
@@ -49,6 +52,24 @@ test("a teacher on their own confirms their school's approval, then makes a clas
   await expect(page.getByRole("note")).toContainText("Your class is made.");
   await expect(page).toHaveTitle(`Students: ${LONG_CLASS} · MathCanvas`);
   await checkScreen(page, testInfo, "empty-class");
+});
+
+test("the preview says it is a test site, and asks only for made-up students", async ({ page, people }, testInfo) => {
+  await onTestSite(page);
+  await signedIn(page, people, "teacher");
+  await expect(page.getByText("Test site: made-up students only")).toBeVisible();
+  await press(page, link(page, "New class"));
+  await type(page, page.getByLabel("Class name"), "Algebra 1");
+  await press(page, button(page, "Make the class"));
+  await expect(heading(page, "Before students use a class")).toBeFocused();
+  await expect(page.getByText("This is a test site, for made-up students only.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /has approved MathCanvas/ })).toHaveCount(0);
+  await checkScreen(page, testInfo, "approval-test-site");
+  await press(page, page.getByRole("checkbox", { name: "I will use only made-up students here" }), "Space");
+  await press(page, button(page, "Confirm and go on"));
+  await expect(heading(page, "Algebra 1: Students")).toBeFocused();
+  await page.goto("/join");
+  await expect(page.getByText("Test site: made-up students only")).toBeVisible();
 });
 
 test("back, forward and reload keep their place", async ({ page, people }) => {

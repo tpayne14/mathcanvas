@@ -53,6 +53,8 @@
       "name": "mathcanvas-api-preview",
       "workers_dev": false,
       "preview_urls": false,
+      // A test site, for made-up students only: its approval step and pages say so (server/src/env.ts).
+      "vars": { "TEST_SITE": "on" },
       "ratelimits": [
         { "name": "SIGN_IN_LIMIT", "namespace_id": "4302", "simple": { "limit": 30, "period": 60 } },
         { "name": "JOIN_LIMIT", "namespace_id": "4305", "simple": { "limit": 120, "period": 60 } },

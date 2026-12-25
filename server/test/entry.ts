@@ -36,6 +36,9 @@ const testRoutes: Route[] = [
 
 const app = createApp([...routes, ...testRoutes], () => {});
 
-export default { fetch: app } satisfies ExportedHandler<Env>;
+// One bench serves both kinds of site: a test asks for the preview's with a header of its own.
+export default {
+  fetch: (request, env) => app(request, request.headers.has("x-bench-test-site") ? { ...env, TEST_SITE: "on" } : env),
+} satisfies ExportedHandler<Env>;
 
 export { BoardRoom } from "../src/boardRoom";

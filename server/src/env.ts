@@ -18,7 +18,11 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** The app's owner: email addresses, comma separated, who may invite anyone (during the pilot, only they can). */
   OWNER_EMAILS?: string;
+  /** "on" on the preview alone (wrangler.jsonc): a site for made-up students, with its own approval statement. */
+  TEST_SITE?: string;
 }
+
+export const isTestSite = (env: Env) => env.TEST_SITE === "on";
 
 export function ownerEmails(env: Env): string[] {
   return (env.OWNER_EMAILS ?? "")

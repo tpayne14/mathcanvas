@@ -47,6 +47,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 
 **The steps, in order, with what each one is and how to pick up unfinished work, are in [`phase3-handoff.md`](phase3-handoff.md).** The owner's decision of 24 December 2026: everything working and tested first, the new look later with Claude Design.
 
+**Later, not now (the owner, 24 December 2026): trim browser tests that only repeat others.** It needs doing, but nothing waits on it, so don't start it until the owner says so or the building steps are done. Look first at the end-of-stage checks (`e2e/track-*.spec.ts`, about 70 tests) and at tests run once per theme. Remove one only when another test is shown to catch the same mistake (break it on purpose and see the other fail). Keep the accessibility, saving and privacy tests, and the ones that solve a whole problem by voice, switches or dwell alone, unless they are exact repeats. List what was removed and why for the owner.
+
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---

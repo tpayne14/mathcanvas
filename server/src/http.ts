@@ -2,7 +2,8 @@
 import { NOTICE_VERSION } from "../../shared/join";
 import { authorize, type AccessRequest, type Actor } from "./access";
 import { ApiError, type RouteContext } from "./app";
-import { ownerEmails } from "./env";
+import { isTestSite, ownerEmails } from "./env";
+import { approvalVersion } from "../../shared/classes";
 import { findSession, sessionToken } from "./sessions";
 
 /** The signed-in teacher or aide. A student's session is answered as a refusal is. */
@@ -17,7 +18,14 @@ export async function requireAccess(context: RouteContext, request: AccessReques
   const { actor } = await context.requireSession();
   // A student who hasn't confirmed what teachers can see reaches nothing.
   if (actor.kind === "student" && !(await studentOf(context))?.noticeConfirmed) throw new ApiError("not_found");
-  const decision = await authorize(context.env.DB, actor, request, context.now, ownerEmails(context.env));
+  const decision = await authorize(
+    context.env.DB,
+    actor,
+    request,
+    context.now,
+    ownerEmails(context.env),
+    approvalVersion(isTestSite(context.env)),
+  );
   if (!decision.allowed) throw new ApiError("not_found");
   return actor;
 }

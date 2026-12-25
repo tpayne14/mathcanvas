@@ -9,7 +9,7 @@ import { ApiError, errorResponse, json, type Route, type RouteContext } from "..
 import { accountFor } from "../auth/accounts";
 import { finishFlow, SignInDenied, startFlow } from "../auth/oidc";
 import { offeredProvider, PROVIDERS } from "../auth/providers";
-import { ownerEmails } from "../env";
+import { isTestSite, ownerEmails } from "../env";
 import { requireUser } from "../http";
 import { dropWaiting } from "./join";
 import { newToken } from "../ids";
@@ -71,6 +71,7 @@ export const authRoutes: readonly Route[] = [
     handler: ({ env }) =>
       json({
         providers: PROVIDERS.filter((p) => p.credentials(env)).map(({ id, name }) => ({ id, name })),
+        ...(isTestSite(env) && { testSite: true as const }),
       } satisfies ProvidersBody),
   },
   {

@@ -6,8 +6,9 @@ import { sessionFor, type Browser } from "./client";
 import { startWorker } from "./d1";
 import { emailOf } from "./world";
 
-export async function startSchool() {
-  const worker = await startWorker({ script: (await bundleWorker("server/src/index.ts")).code });
+export async function startSchool(bindings?: Record<string, string>) {
+  const script = (await bundleWorker("server/src/index.ts")).code;
+  const worker = await startWorker({ script, bindings });
   const { mf, db } = worker;
 
   async function organization(kind: "school" | "individual" = "school") {

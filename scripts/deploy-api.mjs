@@ -279,7 +279,7 @@ export function previewConfig(source, databaseId, clientId) {
   const config = {
     ...Object.fromEntries(SHARED.filter((key) => key in source).map((key) => [key, source[key]])),
     ...preview,
-    vars: { GOOGLE_CLIENT_ID: clientId },
+    vars: { ...preview.vars, GOOGLE_CLIENT_ID: clientId },
   };
   config.d1_databases = config.d1_databases?.map((d) => ({
     ...d,
@@ -288,6 +288,7 @@ export function previewConfig(source, databaseId, clientId) {
   }));
   const wrong =
     config.name !== PREVIEW.worker ||
+    config.vars.TEST_SITE !== "on" ||
     config.env !== undefined ||
     config.routes !== undefined ||
     config.route !== undefined ||
@@ -408,6 +409,10 @@ export async function check({ env, fetch, log, tries = 12, wait = (ms) => new Pr
         const reply = await get("/api/health");
         return reply.status === 200 && (await json(reply))?.status === "ok";
       },
+    ],
+    [
+      "it says it is a test site, for made-up students only",
+      async () => (await json(await get("/api/auth/providers")))?.testSite === true,
     ],
     [
       "signing in with Google is offered",

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseErrorBody } from "../../shared/api";
 import type { Browser, Reply } from "./client";
+import { TEST_SITE_APPROVAL_VERSION } from "../../shared/classes";
 import { addStudents, APPROVAL_VERSION, makeClass, startSchool, type School } from "./school";
 
 let school: School;
@@ -49,6 +50,8 @@ describe("classes", () => {
     expect(code(await ask())).toEqual([409, "approval_needed"]);
     const approve = (who: Browser, version: string) => who.post(`/api/organizations/${own}/approval`, { version });
     expect(code(await approve(tess.browser, "old words"))).toEqual([409, "conflict"]);
+    // The statement of a test site is not this site's: the page can't choose it.
+    expect(code(await approve(tess.browser, TEST_SITE_APPROVAL_VERSION))).toEqual([409, "conflict"]);
     expect(code(await approve(ada.browser, APPROVAL_VERSION))).toEqual([404, "not_found"]);
     expect(code(await approve(cole.browser, APPROVAL_VERSION))).toEqual([404, "not_found"]);
     expect((await approve(tess.browser, APPROVAL_VERSION)).status).toBe(200);
@@ -209,5 +212,44 @@ describe("people", () => {
     expect((await tess.browser.get(links)).json).toMatchObject({ caseManagers: [{ userId: ada.id }] });
     expect((await tess.browser.send("DELETE", `${links}/${ada.id}`)).status).toBe(200);
     expect(code(await ada.browser.get(`/api/classes/${made.id}/students`))).toEqual([404, "not_found"]);
+  });
+});
+
+describe("the approval step on a test site", () => {
+  let preview: School;
+  beforeAll(async () => {
+    preview = await startSchool({ TEST_SITE: "on" });
+  });
+  afterAll(() => preview?.mf.dispose());
+
+  it("asks for its own statement, and records which was confirmed", async () => {
+    const own = await preview.organization("individual");
+    const teacher = await preview.teacher(own, "tess", { admin: true });
+    const ask = () => teacher.browser.post("/api/classes", { organizationId: own, name: "Mine" });
+    const approve = (version: string) => teacher.browser.post(`/api/organizations/${own}/approval`, { version });
+    expect((await teacher.browser.get("/api/auth/providers")).json).toMatchObject({ testSite: true });
+    // A school's approval recorded before (say, by another site on this storage) doesn't stand in for this one.
+    await preview.db
+      .prepare("INSERT INTO approvals VALUES (?1, ?2, ?3, 1)")
+      .bind(own, teacher.id, APPROVAL_VERSION)
+      .run();
+    expect(code(await ask())).toEqual([409, "approval_needed"]);
+    expect(code(await approve(APPROVAL_VERSION))).toEqual([409, "conflict"]);
+    expect((await approve(TEST_SITE_APPROVAL_VERSION)).status).toBe(200);
+    expect((await ask()).status).toBe(201);
+    const { results } = await preview.db.prepare("SELECT version FROM approvals ORDER BY confirmed_at").all();
+    expect(results).toEqual([{ version: APPROVAL_VERSION }, { version: TEST_SITE_APPROVAL_VERSION }]);
+  });
+
+  it("is not a school's approval anywhere else", async () => {
+    const own = await school.organization("individual");
+    await school.join(own, tess.id, true);
+    await school.db
+      .prepare("INSERT INTO approvals VALUES (?1, ?2, ?3, 1)")
+      .bind(own, tess.id, TEST_SITE_APPROVAL_VERSION)
+      .run();
+    const reply = await tess.browser.post("/api/classes", { organizationId: own, name: "Real" });
+    expect(code(reply)).toEqual([409, "approval_needed"]);
+    expect((await tess.browser.get("/api/auth/providers")).json).not.toHaveProperty("testSite");
   });
 });

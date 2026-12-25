@@ -1,6 +1,6 @@
 /** Classes (docs/phase3-plan.md, step B3). */
 import {
-  APPROVAL_VERSION,
+  approvalVersion,
   parseApproval,
   parseClassDetails,
   parseNewClass,
@@ -15,6 +15,7 @@ import { logStatement } from "../accessLog";
 import { ApiError, json, type Route, type RouteContext } from "../app";
 import { retryCleanups } from "../boards";
 import { deleteClass } from "../deletion";
+import { isTestSite } from "../env";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
 
@@ -97,6 +98,8 @@ export const classRoutes: readonly Route[] = [
         { kind: "user", userId },
         { action: "class.create", organizationId: wanted.organizationId },
         now,
+        [],
+        approvalVersion(isTestSite(env)),
       );
       if (!decision.allowed) throw new ApiError(decision.needsApproval ? "approval_needed" : "not_found");
       const teaching = await env.DB.prepare(
@@ -126,8 +129,9 @@ export const classRoutes: readonly Route[] = [
       const { version } = parseApproval(context.body);
       const organizationId = context.params.organizationId!;
       const actor = await requireAccess(context, { action: "approval.confirm", organizationId });
-      // Confirming words that have since changed counts for nothing.
-      if (version !== APPROVAL_VERSION) throw new ApiError("conflict");
+      // Confirming words that have since changed counts for nothing, and neither do the words of another kind of site:
+      // the server's own setting says which these are.
+      if (version !== approvalVersion(isTestSite(context.env))) throw new ApiError("conflict");
       await context.env.DB.prepare("INSERT OR IGNORE INTO approvals VALUES (?1, ?2, ?3, ?4)")
         .bind(organizationId, actor.kind === "user" ? actor.userId : "", version, context.now)
         .run();

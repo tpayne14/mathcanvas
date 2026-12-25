@@ -39,6 +39,9 @@ describe("what the server answers", () => {
     expect(parseStudents({ students: [{ id: "s", name: "Maya R.", version: 1 }] }).students).toHaveLength(1);
     expect(parseStatus({ status: "ok" })).toEqual({ status: "ok" });
     expect(parseProviders({ providers: [{ id: "google", name: "Google" }] }).providers[0]!.name).toBe("Google");
+    expect(parseProviders({ providers: [], testSite: true }).testSite).toBe(true);
+    for (const testSite of [false, "on", 1, undefined])
+      expect(parseProviders({ providers: [], testSite })).not.toHaveProperty("testSite");
     expect(parseMatches({ matches: [{ name: "M", students: [{ id: "s", name: "M" }] }] }).matches).toEqual([
       { name: "M", students: [{ id: "s" }] },
     ]);

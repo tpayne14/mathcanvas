@@ -27,6 +27,13 @@ export const test = base.extend<{ people: BenchSet }>({
   },
 });
 
+/** From here on this page's requests are answered as the preview answers them (server/test/entry.ts). */
+export async function onTestSite(page: Page) {
+  await page.route("**/api/**", (route) =>
+    route.continue({ headers: { ...route.request().headers(), "x-bench-test-site": "on" } }),
+  );
+}
+
 export const heading = (page: Page, name: string | RegExp) => page.getByRole("heading", { level: 1, name });
 
 /** Tabs forward to a control, as someone with only a keyboard would. */
