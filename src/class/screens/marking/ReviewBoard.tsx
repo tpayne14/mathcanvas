@@ -3,7 +3,7 @@
  * that is drawn on. The questions show what was answered, what the computer made of it and the marks typed.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ClipboardCheck, CloudOff } from "lucide-react";
+import { ClipboardCheck, CloudOff, History } from "lucide-react";
 import { App, type BoardKeeper } from "../../../App";
 import { announce } from "../../../a11y/announcer";
 import { LiveRegions } from "../../../a11y/LiveRegions";
@@ -69,6 +69,11 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
         </p>
       ) : null,
     menuItems: [
+      {
+        label: "Replay their work",
+        icon: <History size={20} />,
+        onSelect: () => window.location.assign(pathOf({ name: "work-replay", classId, workId: board.work.id })),
+      },
       {
         label: "Marking",
         icon: <ClipboardCheck size={20} />,

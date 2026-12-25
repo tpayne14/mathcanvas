@@ -249,6 +249,8 @@ export interface BoardKeeper {
   work?: boolean;
   /** A teacher marking a student's work: the board holds the marks, and the key hint says so. */
   marks?: boolean;
+  /** A board that is only watched (replay of a student's work): no tool dock, and the key hint says how to replay. */
+  viewOnly?: boolean;
   /** Drawn under the board and out of reach: the student's work a teacher is marking. */
   under?: WorkspaceDocument | null;
   /** Drawn over the board and out of reach: a teacher's marks on a student's work. */
@@ -1764,50 +1766,52 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   // What the key hint at the top says (src/ui/hints.ts): the editor, else the tool, else the selection.
   const hintContext: HintContext | null = covered
     ? null
-    : listFocused
-      ? { kind: "list" }
-      : solving
-        ? { kind: "mode", mode: "solving" }
-        : calcEdit
-          ? { kind: "editing", editor: "calculator" }
-          : inlineEdit
-            ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
-            : graphEdit
-              ? { kind: "editing", editor: "graph" }
-              : boardEditing
-                ? { kind: "editing", editor: boardEditing }
-                : shownTool === "select" &&
-                    selection.length === 1 &&
-                    doc.objects[selection[0]!]?.type === "question" &&
-                    filled
-                  ? { kind: "editing", editor: "question" }
-                  : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
-                    ? { kind: "editing", editor: "tiles" }
-                    : shownTool === "select" &&
-                        selection.length === 1 &&
-                        doc.objects[selection[0]!]?.type === "glossaryCard"
-                      ? { kind: "editing", editor: "glossaryCard" }
+    : keeper?.viewOnly && !listFocused
+      ? { kind: "mode", mode: "replay" }
+      : listFocused
+        ? { kind: "list" }
+        : solving
+          ? { kind: "mode", mode: "solving" }
+          : calcEdit
+            ? { kind: "editing", editor: "calculator" }
+            : inlineEdit
+              ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
+              : graphEdit
+                ? { kind: "editing", editor: "graph" }
+                : boardEditing
+                  ? { kind: "editing", editor: boardEditing }
+                  : shownTool === "select" &&
+                      selection.length === 1 &&
+                      doc.objects[selection[0]!]?.type === "question" &&
+                      filled
+                    ? { kind: "editing", editor: "question" }
+                    : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
+                      ? { kind: "editing", editor: "tiles" }
                       : shownTool === "select" &&
                           selection.length === 1 &&
-                          (doc.objects[selection[0]!]?.type === "xbox" ||
-                            doc.objects[selection[0]!]?.type === "calculator")
-                        ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                        : shownTool === "select" && selection.length
-                          ? { kind: "selection" }
-                          : editBackground && shownTool === "select"
-                            ? { kind: "mode", mode: "background" }
-                            : keeper?.work && shownTool === "select"
-                              ? { kind: "mode", mode: "work" }
-                              : keeper?.marks && shownTool === "select"
-                                ? { kind: "mode", mode: "marks" }
-                                : { kind: "tool", tool: shownTool };
+                          doc.objects[selection[0]!]?.type === "glossaryCard"
+                        ? { kind: "editing", editor: "glossaryCard" }
+                        : shownTool === "select" &&
+                            selection.length === 1 &&
+                            (doc.objects[selection[0]!]?.type === "xbox" ||
+                              doc.objects[selection[0]!]?.type === "calculator")
+                          ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                          : shownTool === "select" && selection.length
+                            ? { kind: "selection" }
+                            : editBackground && shownTool === "select"
+                              ? { kind: "mode", mode: "background" }
+                              : keeper?.work && shownTool === "select"
+                                ? { kind: "mode", mode: "work" }
+                                : keeper?.marks && shownTool === "select"
+                                  ? { kind: "mode", mode: "marks" }
+                                  : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;
   // The Board panel floats over the board and moves nothing, so it doesn't change where the corners sit.
   const cornersBesideDock = wideScreen && buttonSize === "compact";
   const panelButton = useRef<HTMLButtonElement>(null);
-  const dock = (
+  const dock = keeper?.viewOnly ? null : (
     <ToolDock
       tool={shownTool}
       onTool={chooseTool}

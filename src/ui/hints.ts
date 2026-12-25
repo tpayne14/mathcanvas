@@ -31,7 +31,7 @@ export const EDITORS = [
   "question",
 ] as const;
 export type EditorKind = (typeof EDITORS)[number];
-export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work", "marks"] as const;
+export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work", "marks", "replay"] as const;
 export type ModeKind = (typeof MODES)[number];
 
 export type HintContext =
@@ -160,6 +160,8 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   // A student's class work (Q3d): the questions are reached in order with Tab.
   work: [key("Tab", "from question to question")],
   // A teacher over a student's work (Phase 3, Q4b).
+  // Replay of a student's work (Q4c): the controls are at the bottom; the slider has its own keys.
+  replay: [words("Play or step through"), key("Arrows", "move the slider")],
   marks: [words("Draw or add a note to mark"), words("their work underneath can't be changed")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
@@ -237,6 +239,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   ],
   "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
   "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
+  "mode:replay": [words("Tap Play, or step through")],
   "mode:work": [words("Tap a question to answer it")],
   "mode:tiles": [words("Drag a tile from the tray onto the mat"), words("tap Done when finished")],
   "tool:select": [words("Tap to select"), words("Drag to move")],

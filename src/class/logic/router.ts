@@ -25,6 +25,7 @@ export type Route =
   | { name: "work"; classId: string }
   | { name: "marking"; classId: string; workId: string }
   | { name: "work-board"; classId: string; workId: string }
+  | { name: "work-replay"; classId: string; workId: string }
   | { name: "not-found" };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -38,6 +39,8 @@ const CLASS_PAGES = {
   settings: "class-settings",
   work: "work",
 } as const;
+
+const WORK_PAGES = { board: "work-board", replay: "work-replay" } as const;
 
 const ASSIGNMENT_PAGES = {
   "": "assignment",
@@ -60,11 +63,12 @@ export function parsePath(pathname: string): Route {
       ? { name: ASSIGNMENT_PAGES[page as keyof typeof ASSIGNMENT_PAGES], assignmentId: second }
       : { name: "not-found" };
   }
-  // /class/:classId/work/:workId, one student's work being marked, and /board under it, their board with the marks.
-  const onBoard = rest.length === 4 && rest[3] === "board";
-  if (area === "class" && first && second === "work" && extra && (rest.length === 3 || onBoard)) {
+  // /class/:classId/work/:workId, one student's work being marked; under it /board, their board with the marks, and
+  // /replay, their board change by change.
+  const under = rest.length === 4 && Object.hasOwn(WORK_PAGES, rest[3]!) ? rest[3] : undefined;
+  if (area === "class" && first && second === "work" && extra && (rest.length === 3 || under)) {
     if (!ID.test(first) || !ID.test(extra) || RESERVED.includes(first)) return { name: "not-found" };
-    return { name: onBoard ? "work-board" : "marking", classId: first, workId: extra };
+    return { name: under ? WORK_PAGES[under as keyof typeof WORK_PAGES] : "marking", classId: first, workId: extra };
   }
   if (area !== "class" || extra !== undefined) return { name: "not-found" };
   if (!first) return { name: "classes" };
@@ -131,6 +135,8 @@ export function pathOf(route: Route): string {
       return `/class/${route.classId}/work/${route.workId}`;
     case "work-board":
       return `/class/${route.classId}/work/${route.workId}/board`;
+    case "work-replay":
+      return `/class/${route.classId}/work/${route.workId}/replay`;
     case "not-found":
       return "/class";
   }
