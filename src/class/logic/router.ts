@@ -14,6 +14,7 @@ export type Route =
   | { name: "school"; organizationId: string }
   | { name: "invitations" }
   | { name: "join" }
+  | { name: "student-work"; workId: string }
   | { name: "boards" }
   | { name: "board"; boardId: string }
   | { name: "assignments" }
@@ -45,6 +46,9 @@ export function parsePath(pathname: string): Route {
   const [area, first, second, extra] = pathname.split("/").slice(1);
   const rest = pathname.split("/").slice(2).filter(Boolean);
   if (area === "join" && rest.length === 0) return { name: "join" };
+  // /join/work/:id, a student's piece of work: only that address, nothing deeper.
+  if (area === "join" && first === "work" && second && ID.test(second) && rest.length === 2)
+    return { name: "student-work", workId: second };
   // /class/assignment/:id and the pages of one assignment.
   if (area === "class" && first === "assignment") {
     const page = extra ?? "";
@@ -99,6 +103,8 @@ export function pathOf(route: Route): string {
       return "/class/invite";
     case "join":
       return "/join";
+    case "student-work":
+      return `/join/work/${route.workId}`;
     case "boards":
       return "/class/boards";
     case "board":

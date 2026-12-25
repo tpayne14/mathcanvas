@@ -14,6 +14,7 @@ const routes: Route[] = [
   { name: "school", organizationId: "org_1" },
   { name: "invitations" },
   { name: "join" },
+  { name: "student-work", workId: "w_1" },
   { name: "boards" },
   { name: "board", boardId: "b1" },
   { name: "assignments" },
@@ -39,9 +40,19 @@ describe("the class area's addresses", () => {
       "/classes",
       "/class/assignment",
       "/class/assignment/a1/keys",
+      "/join/work",
+      "/join/work/w1/x",
+      "/join/work/a%20b",
+      "/join/other",
     ])
       expect(parsePath(path), path).toEqual({ name: "not-found" });
     expect(parsePath("/class/")).toEqual({ name: "classes" });
+  });
+
+  it("keeps a student's work under /join", () => {
+    expect(pathOf({ name: "student-work", workId: "w1" })).toBe("/join/work/w1");
+    expect(parsePath("/join/work/w1/")).toEqual({ name: "student-work", workId: "w1" });
+    expect(parsePath("/class/work/w1")).toEqual({ name: "not-found" });
   });
 
   it("knows the reasons a sign-in can fail, and nothing else", () => {
