@@ -281,7 +281,8 @@ export interface GivenNote {
   givenAt: number;
 }
 
-export function parseAssignment(value: unknown): AssignmentBody & { given: GivenNote[] } {
+/** `shared`: a share link to it works (only answers to reading one say). */
+export function parseAssignment(value: unknown): AssignmentBody & { given: GivenNote[]; shared: boolean } {
   const item = record(value);
   return {
     id: text(item.id),
@@ -300,8 +301,15 @@ export function parseAssignment(value: unknown): AssignmentBody & { given: Given
             const given = record(entry);
             return { id: text(given.id), classId: text(given.classId), givenAt: number(given.givenAt) };
           }),
+    shared: item.shared === true,
   };
 }
+
+/** A new share link's token, told this once. */
+export const parseShareToken = (value: unknown) => ({ token: text(record(value).token) });
+
+/** The copy made from a share link. */
+export const parseCopied = (value: unknown) => ({ id: text(record(value).id) });
 
 /** The keys, checked against the questions they answer (parseQuestions throws where one is missing or wrong). */
 export function parseKeys(questions: readonly Question[], value: unknown): Keys {

@@ -1,12 +1,13 @@
 /** Who is using the class area: found out once on arrival, and again whenever the server says the session is over. */
 import { create } from "zustand";
-import type { MeBody, ProvidersBody } from "../../../shared/auth";
+import type { MeBody, ProvidersBody, RETURN_PATHS } from "../../../shared/auth";
 import { ApiFailure, failureOf, onSignedOut, type Failure } from "./api";
 import { clearSaved } from "./assignments/record";
 import { forgetMe, rememberedMe, rememberMe } from "./boards/identity";
 import { clearCopies } from "./boards/library";
 import { api } from "./endpoints";
 import { mayLeave, stayed, unsaved, whenNothingUnsaved } from "./leave";
+import { forgetShareLink } from "./shareLink";
 
 export type Session =
   | { status: "loading" }
@@ -101,6 +102,7 @@ export async function signOut(everywhere: boolean): Promise<void> {
     throw caught;
   }
   forgetMe();
+  forgetShareLink();
   // Copies of boards and assignments that are all online go with the sign-in; anything not sent yet stays.
   if (session.status === "signed-in") {
     clearSaved(session.me.user.id);
@@ -111,7 +113,11 @@ export async function signOut(everywhere: boolean): Promise<void> {
 }
 
 /** Where signing in starts: an address to go to, not one to fetch. */
-export function signInAddress(provider: string, sharedDevice: boolean): string {
-  const query = new URLSearchParams({ provider, return: "/class", ...(sharedDevice && { shared: "1" }) });
+export function signInAddress(
+  provider: string,
+  sharedDevice: boolean,
+  returnTo: (typeof RETURN_PATHS)[number] = "/class",
+): string {
+  const query = new URLSearchParams({ provider, return: returnTo, ...(sharedDevice && { shared: "1" }) });
   return `/api/auth/start?${query}`;
 }

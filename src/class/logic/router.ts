@@ -19,6 +19,8 @@ export type Route =
   | { name: "boards" }
   | { name: "board"; boardId: string }
   | { name: "assignments" }
+  /** Where a share link leads; its token is after the `#`. */
+  | { name: "shared-copy" }
   | { name: "assignment"; assignmentId: string }
   | { name: "assignment-form"; assignmentId: string }
   | { name: "assignment-settings"; assignmentId: string }
@@ -30,7 +32,7 @@ export type Route =
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** First words under /class that are never a class's id. */
-const RESERVED = ["new", "invite", "approval", "school", "boards", "board", "assignments", "assignment"];
+const RESERVED = ["new", "invite", "approval", "school", "boards", "board", "assignments", "assignment", "copy"];
 const CLASS_PAGES = {
   "": "students",
   add: "add-students",
@@ -73,6 +75,7 @@ export function parsePath(pathname: string): Route {
   if (first === "invite" && !second) return { name: "invitations" };
   if (first === "boards" && !second) return { name: "boards" };
   if (first === "assignments" && !second) return { name: "assignments" };
+  if (first === "copy" && !second) return { name: "shared-copy" };
   if (first === "board" && second && ID.test(second)) return { name: "board", boardId: second };
   if (first === "approval" && second === "document") return { name: "approval-document" };
   if (first === "approval" && second && ID.test(second)) return { name: "approval", organizationId: second };
@@ -118,6 +121,8 @@ export function pathOf(route: Route): string {
       return `/class/board/${route.boardId}`;
     case "assignments":
       return "/class/assignments";
+    case "shared-copy":
+      return "/class/copy";
     case "assignment":
       return `/class/assignment/${route.assignmentId}`;
     case "assignment-form":

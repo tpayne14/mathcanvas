@@ -16,6 +16,7 @@ import { AssignmentScreen } from "./assignments/AssignmentScreen";
 import { Form } from "./assignments/Form";
 import { Give } from "./assignments/Give";
 import { SettingsForm } from "./assignments/SettingsForm";
+import { SharedCopy } from "./assignments/SharedCopy";
 import { Classes, NewClass } from "./Classes";
 import { ClassPage } from "./ClassPage";
 import { Display } from "./Display";
@@ -141,7 +142,10 @@ function Content({
   if (session.status === "loading") return <Screen heading={null} />;
   if (session.status === "unavailable") return <Unavailable />;
   if (session.status === "failed") return <Failed session={session} />;
-  if (session.status === "signed-out") return <SignIn session={session} refusal={refusal} />;
+  if (session.status === "signed-out")
+    return (
+      <SignIn session={session} refusal={refusal} returnTo={route.name === "shared-copy" ? "/class/copy" : "/class"} />
+    );
   const { me } = session;
   switch (route.name) {
     case "classes":
@@ -150,6 +154,8 @@ function Content({
       return <MyBoards me={me} />;
     case "assignments":
       return <AssignmentList me={me} />;
+    case "shared-copy":
+      return <SharedCopy me={me} />;
     case "assignment-form":
     case "assignment-settings":
     case "assignment-give":
@@ -170,7 +176,7 @@ function Content({
             route.name === "assignment-form" ? (
               <Form open={open} />
             ) : route.name === "assignment-settings" ? (
-              <SettingsForm open={open} />
+              <SettingsForm userId={me.user.id} assignmentId={route.assignmentId} open={open} />
             ) : (
               <Give me={me} open={open} />
             )
