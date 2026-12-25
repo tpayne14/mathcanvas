@@ -6,8 +6,27 @@ import { ApiFormatError, record } from "./api";
 import type { BoardBody, BoardList } from "./boards";
 import type { InvitationBody, InvitationsBody, MeBody, ProvidersBody } from "./auth";
 import type { ClassBody, StaffBody, StudentBody } from "./classes";
-import { parseQuestion, parseQuestions, parseSettings, type Keys, type Question, type Settings } from "./questions";
-import { isTime, type AssignmentBody, type WorkStatus } from "./work";
+import type { Part, Verdict } from "./checking";
+import type { Mark, NotCounted, QuestionResult, TeacherMark } from "./marking";
+import {
+  parseAnswerValue,
+  parseQuestion,
+  parseQuestions,
+  parseSettings,
+  type Answer,
+  type Keys,
+  type Question,
+  type Settings,
+} from "./questions";
+import {
+  EXTRA_TIME_MAX,
+  isTime,
+  type AssignmentBody,
+  type StudentWorkBody,
+  type StudentWorkItem,
+  type Supports,
+  type WorkStatus,
+} from "./work";
 
 function text(value: unknown): string {
   if (typeof value !== "string") throw new ApiFormatError("should be text.");
@@ -347,4 +366,111 @@ export function parseGivenDetail(value: unknown): GivenDetail {
       };
     }),
   };
+}
+
+const STATUSES = ["not_started", "started", "handed_in", "returned"] as const;
+const VERDICTS = ["right", "wrong", "partly", "look", "none"] as const satisfies readonly Verdict[];
+const PARTS = ["right", "wrong", "look", "form", "none"] as const satisfies readonly Part[];
+const NOT_COUNTED = [
+  "after_hand_in",
+  "after_time",
+  "after_due",
+  "after_release",
+  "no_tries",
+] as const satisfies readonly NotCounted[];
+
+/** An object whose values are each read, by name. */
+function byName<T>(value: unknown, read: (entry: unknown) => T): Record<string, T> {
+  return Object.fromEntries(Object.entries(record(value)).map(([name, entry]) => [name, read(entry)]));
+}
+
+const count = (value: unknown): number => {
+  if (!Number.isSafeInteger(value) || (value as number) < 0) throw new ApiFormatError("should be a count.");
+  return value as number;
+};
+
+function parseMark(value: unknown): Mark {
+  const item = record(value);
+  return {
+    done: flag(item.done),
+    points: maybe(item.points, number),
+    outOf: maybe(item.outOf, number),
+    needsLook: flag(item.needsLook),
+  };
+}
+
+function parseQuestionResult(value: unknown): QuestionResult {
+  const item = record(value);
+  return {
+    verdict: among(item.verdict, VERDICTS),
+    share: number(item.share),
+    ...(item.parts !== undefined && { parts: byName(item.parts, (part) => among(part, PARTS)) }),
+    ...(item.form !== undefined && { form: flag(item.form) }),
+    answer: maybe(item.answer, parseAnswerValue),
+    entryId: maybe(item.entryId, text),
+    triesUsed: count(item.triesUsed),
+    notCounted: byName(item.notCounted, (why) => among(why, NOT_COUNTED)),
+  };
+}
+
+function parseTeacherMark(value: unknown): TeacherMark {
+  const item = record(value);
+  return {
+    done: maybe(item.done, flag),
+    points: maybe(item.points, number),
+    comment: maybe(item.comment, text),
+    by: text(item.by),
+    at: time(item.at),
+  };
+}
+
+/** A student's list of work: titles and where each stands, never the questions. */
+export function parseStudentWorkList(value: unknown): StudentWorkItem[] {
+  return list(record(value).work, (entry) => {
+    const item = record(entry);
+    const test = maybe(item.test, (t) => ({ minutes: maybe(record(t).minutes, number) }));
+    return {
+      id: text(item.id),
+      title: text(item.title),
+      due: maybe(item.due, time),
+      test,
+      status: among(item.status, STATUSES),
+      mark: maybe(item.mark, parseMark),
+    };
+  });
+}
+
+/**
+ * A student's view of one piece of work. After `answers` and `hand-in` the server adds `unknown`: the ids of the
+ * entries it did not keep because their question isn't in this work (so asking again would change nothing).
+ */
+export function parseStudentWork(value: unknown): StudentWorkBody & { unknown?: string[] } {
+  const item = record(value);
+  const questions = list(item.questions, parseQuestion);
+  const key = item.key === "held" ? ("held" as const) : record(item.key);
+  return {
+    id: text(item.id),
+    title: text(item.title),
+    status: among(item.status, STATUSES),
+    settings: parseSettings(item.settings),
+    questions,
+    answers: byName(item.answers, (answer): Answer => parseAnswerValue(answer)),
+    triesUsed: byName(item.triesUsed, count),
+    notCounted: byName(item.notCounted, (why) => among(why, NOT_COUNTED)),
+    round: count(item.round),
+    handedInAt: maybe(item.handedInAt, time),
+    locked: flag(item.locked),
+    timeLeft: maybe(item.timeLeft, count),
+    key: key === "held" ? key : { keys: parseKeys(questions, key), results: byName(key.results, parseQuestionResult) },
+    mark: maybe(item.mark, parseMark),
+    teacher: byName(item.teacher, parseTeacherMark),
+    ...(item.unknown !== undefined && { unknown: list(item.unknown, text) }),
+  };
+}
+
+export function parseSupports(value: unknown): Supports {
+  const item = record(value);
+  const extraTime = number(item.extraTime);
+  if (extraTime < 1 || extraTime > EXTRA_TIME_MAX) throw new ApiFormatError("extraTime is out of range.");
+  return { extraTime, hints: flag(item.hints), calculator: flag(item.calculator) };
 }

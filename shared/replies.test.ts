@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StudentWorkBody } from "./work";
 import {
   parseAssignment,
   parseAssignments,
@@ -15,6 +16,9 @@ import {
   parseProviders,
   parseStaffList,
   parseStudentMe,
+  parseStudentWork,
+  parseStudentWorkList,
+  parseSupports,
   parseStatus,
   parseStudents,
   parseWaiting,
@@ -115,5 +119,97 @@ describe("assignments and what was given", () => {
   it("refuses a list or a given work that isn't what was asked for", () => {
     expect(() => parseGivenList({ given: [{ id: "g1" }] })).toThrow();
     expect(() => parseAssignments({ assignments: {} })).toThrow();
+  });
+});
+
+describe("a student's work", () => {
+  const question = { id: "question-one-1234", type: "number", prompt: "2 + 2", points: 2 };
+  const settings = { check: "later" };
+  // The shape server/src/work.ts `studentView` returns (that function is typed as this).
+  const held: StudentWorkBody = {
+    id: "w1",
+    title: "Lines",
+    status: "started",
+    settings: parseAssignment({
+      id: "a",
+      organizationId: "o",
+      boardId: "b",
+      title: "t",
+      settings,
+      questions: [question],
+      version: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    }).settings,
+    questions: [{ id: question.id, type: "number", prompt: "2 + 2", points: 2 }],
+    answers: { [question.id]: { text: "4" } },
+    triesUsed: { [question.id]: 1 },
+    notCounted: { e2: "after_hand_in" },
+    round: 1,
+    handedInAt: null,
+    locked: false,
+    timeLeft: 120_000,
+    key: "held",
+    mark: null,
+    teacher: {},
+  };
+  const known: typeof held = {
+    ...held,
+    key: {
+      keys: { [question.id]: { answer: "4", form: "equal", tolerance: 0 } },
+      results: {
+        [question.id]: {
+          verdict: "right",
+          share: 1,
+          answer: { text: "4" },
+          entryId: "e1",
+          triesUsed: 1,
+          notCounted: { e2: "after_hand_in" },
+        },
+      },
+    },
+    mark: { done: true, points: 2, outOf: 2, needsLook: false },
+    teacher: { [question.id]: { done: true, points: 2, comment: "Good", by: "u1", at: 5 } },
+  };
+
+  it("reads the list", () => {
+    const item = { id: "w1", title: "Lines", due: null, test: { minutes: 45 }, status: "started", mark: null };
+    expect(parseStudentWorkList({ work: [item] })).toEqual([item]);
+    const done = { ...item, due: 5, test: null, mark: { done: true, points: 1, outOf: 2, needsLook: false } };
+    expect(parseStudentWorkList({ work: [done] })).toEqual([done]);
+    expect(parseStudentWorkList({ work: [] })).toEqual([]);
+  });
+
+  it("reads a view as the server builds it, held back or known, with what it names back", () => {
+    expect(parseStudentWork(held)).toEqual(held);
+    expect(parseStudentWork(known)).toEqual(known);
+    expect(parseStudentWork({ ...held, unknown: ["e9"] }).unknown).toEqual(["e9"]);
+    expect(parseStudentWork(held)).not.toHaveProperty("unknown");
+  });
+
+  it("reads the supports", () => {
+    expect(parseSupports({ extraTime: 1.5, hints: true, calculator: false })).toEqual({
+      extraTime: 1.5,
+      hints: true,
+      calculator: false,
+    });
+  });
+
+  it("is refused when any part is wrong", () => {
+    expect(() => parseStudentWorkList({ work: [{ id: "w1" }] })).toThrow();
+    expect(() =>
+      parseStudentWorkList({ work: [{ id: "w", title: "t", due: null, test: null, status: "late", mark: null }] }),
+    ).toThrow();
+    expect(() => parseStudentWorkList({})).toThrow();
+    expect(() => parseStudentWork({ ...held, status: "gone" })).toThrow();
+    expect(() => parseStudentWork({ ...held, locked: "no" })).toThrow();
+    expect(() => parseStudentWork({ ...held, answers: { [question.id]: { text: 4 } } })).toThrow();
+    expect(() => parseStudentWork({ ...held, key: "open" })).toThrow();
+    expect(() => parseStudentWork({ ...held, key: { keys: {}, results: {} } })).toThrow();
+    expect(() => parseStudentWork({ ...held, timeLeft: -1 })).toThrow();
+    expect(() => parseStudentWork({ ...held, notCounted: { e: "because" } })).toThrow();
+    expect(() => parseStudentWork({ ...held, unknown: "e9" })).toThrow();
+    expect(() => parseSupports({ extraTime: 9, hints: true, calculator: true })).toThrow();
+    expect(() => parseSupports({ extraTime: 1, hints: "yes", calculator: true })).toThrow();
   });
 });
