@@ -16,7 +16,8 @@ Keep this section true: it is changed in the same push as the work it describes.
 | P1. On the preview, and a card correction   | Built; waits for the owner | Nothing is deployed until the owner does the steps in [`hosting.md`](../hosting.md), "Classes on the preview".                                                 |
 | F3. Boards online                           | Done                       | My boards and boards saved online at `/class/board/:id`. Pictures stay inside the board. Nothing deployed.                                                     |
 | Q2b. Making and giving an assignment        | Done                       | `/class/assignments`, the assignment's board and form, settings, giving, the class's Work tab, supports. Nothing deployed.                                     |
-| Everything after them                       | Not started                | Section 4, in order: Q3.                                                                                                                                       |
+| Q3. Doing an assignment                     | In progress                | Claimed 25 December 2026 (session_01DrsTcgVg3kd89gcrtD5GRr). See "Unfinished pieces".                                                                          |
+| Everything after them                       | Not started                | Section 4, in order: Q4.                                                                                                                                       |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 

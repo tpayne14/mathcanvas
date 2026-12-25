@@ -36,6 +36,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
+- **Phase 3, Q3: doing an assignment** (the student's home, the board with its questions, checking, tries, handing in, offline, tests, supports): claimed 25 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr.
 - **Phase 3, three follow-ups to P1** (CI finishes again with the browser tests in shards; the approval step on the preview; the board at the largest sizes): claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
