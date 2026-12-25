@@ -24,6 +24,8 @@ export interface World {
 
 const step = fc.oneof(
   { weight: 6, arbitrary: fc.record({ what: fc.constant("set" as const), at: fc.nat(3) }) },
+  // Two edits, the second made while the first is being written.
+  { weight: 3, arbitrary: fc.record({ what: fc.constant("burst" as const), at: fc.nat(3), after: fc.nat(3) }) },
   { weight: 2, arbitrary: fc.record({ what: fc.constant("delete" as const), at: fc.nat(3), which: fc.nat(20) }) },
   { weight: 4, arbitrary: fc.record({ what: fc.constant("send" as const), at: fc.nat(3) }) },
   { weight: 3, arbitrary: fc.record({ what: fc.constant("pull" as const), at: fc.nat(3) }) },
@@ -101,6 +103,15 @@ export async function holdsThroughAnything(world: () => Promise<World>, runs: nu
           const key = `k${++n}`;
           tab.map.set(key, `v${n}`);
           if (await tab.sync.kept()) set.set(key, `v${n}`);
+        } else if (action.what === "burst") {
+          const [first, second] = [`k${++n}`, `k${++n}`];
+          tab.map.set(first, "a");
+          for (let i = 0; i < action.after; i++) await new Promise((done) => setTimeout(done, 0));
+          tab.map.set(second, "b");
+          if (await tab.sync.kept()) {
+            set.set(first, "a");
+            set.set(second, "b");
+          }
         } else if (action.what === "delete") {
           const keys = [...tab.map.keys()].sort();
           const key = keys[action.which % (keys.length || 1)];

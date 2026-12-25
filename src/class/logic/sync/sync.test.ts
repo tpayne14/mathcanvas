@@ -312,3 +312,26 @@ describe("how long a request is given", () => {
     expect(timeLimit("GET", 0)).toBe(300_000);
   });
 });
+
+describe("a change made while an earlier one is being written", () => {
+  it("is written and sent too, not dropped with the earlier one", async () => {
+    const server = new FakeServer("tess");
+    const names = namesFor();
+    const a = tab(server, names);
+    await a.sync.ready;
+    const add = IDBObjectStore.prototype.add;
+    let during = 0;
+    const spy = vi.spyOn(IDBObjectStore.prototype, "add").mockImplementation(function (this: IDBObjectStore, ...args) {
+      // The first write is under way: the next edit lands now.
+      if (during++ === 0) a.map.set("two", "made during the write");
+      return add.apply(this, args);
+    });
+    a.map.set("one", "1");
+    expect(await a.sync.kept()).toBe(true);
+    spy.mockRestore();
+    await a.sync.send();
+    expect(during).toBeGreaterThan(0);
+    expect(a.sync.status()).toMatchObject({ server: "synced", unsent: 0 });
+    expect(server.doc().getMap("m").toJSON()).toEqual({ one: "1", two: "made during the write" });
+  });
+});

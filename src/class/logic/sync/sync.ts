@@ -192,7 +192,8 @@ export function createSync(options: SyncOptions): Sync {
   function write(): Promise<void> {
     writing = writing.then(async () => {
       if (!waiting.length) return;
-      const taken = waiting;
+      // A copy: edits made while this is written are added to `waiting`, and are the next write's.
+      const taken = [...waiting];
       const change = {
         board,
         id: taken[0]!.id,
