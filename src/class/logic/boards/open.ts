@@ -6,6 +6,7 @@
 import { createWorkspace, type Workspace } from "../../../doc/workspace";
 import { useSaveStatus } from "../../../persistence/autosave";
 import { createSync, type Status, type Sync } from "../sync/sync";
+import type { Transport } from "../sync/transport";
 import { boardTransport, browserParts, namesFor } from "./device";
 
 /** How often an open board is checked for changes made elsewhere, while it is in view (ms). */
@@ -23,13 +24,18 @@ export interface OpenBoard {
 const forApp = (status: Status) =>
   status.device === "failed" ? "unavailable" : status.device === "saving" ? "saving" : "saved";
 
-export function openBoard(userId: string, boardId: string, workspace: Workspace = createWorkspace()): OpenBoard {
+export function openBoard(
+  userId: string,
+  boardId: string,
+  workspace: Workspace = createWorkspace(),
+  transport: Transport = boardTransport(userId, boardId),
+): OpenBoard {
   const sync = createSync({
     ...browserParts(),
     board: boardId,
     names: namesFor(userId),
     doc: workspace.store.getState().ydoc,
-    transport: boardTransport(userId, boardId),
+    transport,
   });
   const say = () => useSaveStatus.setState({ status: forApp(sync.status()) });
   sync.subscribe(say);

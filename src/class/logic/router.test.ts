@@ -24,6 +24,7 @@ const routes: Route[] = [
   { name: "assignment-give", assignmentId: "a1" },
   { name: "work", classId: "abc" },
   { name: "marking", classId: "abc", workId: "w_1" },
+  { name: "work-board", classId: "abc", workId: "w_1" },
 ];
 
 describe("the class area's addresses", () => {
@@ -46,6 +47,8 @@ describe("the class area's addresses", () => {
       "/join/work/a%20b",
       "/join/other",
       "/class/abc/work/w1/x",
+      "/class/abc/work/w1/board/x",
+      "/class/boards/work/w1/board",
       "/class/abc/work/a%20b",
       "/class/boards/work/w1",
       "/class/abc/people/w1",

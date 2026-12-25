@@ -4,13 +4,13 @@ import { splitInlineMath } from "../../../doc/inlineMath";
 import { speakLatex } from "../../../math/speech";
 import type { QuestionSetStore } from "../../logic/questions/set";
 import { printLines } from "./print";
-import { QuestionCard } from "./QuestionCard";
+import { QuestionCard, type Looking } from "./QuestionCard";
 
-export function createQuestionSlot(set: QuestionSetStore): QuestionSlot {
+export function createQuestionSlot(set: QuestionSetStore, looking: Looking = {}): QuestionSlot {
   set.subscribe((now, before) => now.questions !== before.questions && questionWordsChanged());
   return {
     Card: function Card(props) {
-      return <QuestionCard set={set} {...props} />;
+      return <QuestionCard set={set} {...looking} {...props} />;
     },
     // Formulas in the words are said, not spelled.
     words: (id) =>

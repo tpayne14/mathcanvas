@@ -1,11 +1,12 @@
 // A student's work opened: the view, the questions, the board, the clock and the outbox working together.
 import "fake-indexeddb/auto";
+import * as Y from "yjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkAnswer } from "../../../../shared/checking";
 import { changesLocked } from "../../../../shared/marking";
 import { DEFAULT_SETTINGS, type Answer, type Settings } from "../../../../shared/questions";
 import type { NewEntry, StudentWorkBody } from "../../../../shared/work";
-import { createShape } from "../../../doc/factories";
+import { createNote, createShape } from "../../../doc/factories";
 import { createWorkspace } from "../../../doc/workspace";
 import { noteStudent, studentRecord, wipeStudent } from "../../../persistence/studentDevice";
 import { ApiFailure } from "../api";
@@ -393,5 +394,55 @@ describe("the board's unsent changes", () => {
     open.length = 0;
     await wipeStudent(studentRecord()!);
     expect((await waitingBoards(studentNames(STUDENT))).has(WORK)).toBe(true);
+  });
+});
+
+describe("the teacher's marks", () => {
+  /** A layer as a student reads it: the whole of it, rebuilt, at its latest number; nothing while it is held back. */
+  function marksLayer() {
+    const workspace = createWorkspace(() => false);
+    const layer = {
+      held: true,
+      latest: 1,
+      transport: {
+        send: () => Promise.reject(new Error("a student never writes marks")),
+        pull: async (after: number) => ({
+          kind: "updates" as const,
+          updates: {
+            latest: layer.held ? 0 : layer.latest,
+            more: false,
+            updates:
+              layer.held || after >= layer.latest
+                ? []
+                : [{ seq: layer.latest, data: Y.encodeStateAsUpdate(workspace.store.getState().ydoc) }],
+          },
+        }),
+      },
+    };
+    return { layer, workspace };
+  }
+
+  it("are none until the server has some to give, then are shown and follow it", async () => {
+    const { layer, workspace } = marksLayer();
+    const [note] = workspace.actions.addObjects([createNote({ text: "Check line 2", position: { x: 0, y: 0 } })]);
+    const { work, board } = await start(new StudentServer(), new FakeServer(STUDENT), {
+      marksTransport: layer.transport,
+    });
+    await work.refresh();
+    expect(work.state().marks).toBeNull();
+
+    layer.held = false;
+    await work.refresh();
+    await vi.waitFor(() => expect(work.state().marks?.order).toEqual([note!.id]));
+    // The student's own board doesn't have it, and nothing of it is sent.
+    expect(work.board.workspace.store.getState().doc.objects[note!.id]).toBeUndefined();
+    await work.board.sync.send();
+    expect([...board.doc().getMap("objects").keys()]).not.toContain(note!.id);
+
+    // Erased by the teacher: the rebuilt layer is empty, and so are the marks.
+    workspace.actions.remove([note!.id]);
+    layer.latest = 2;
+    await work.refresh();
+    await vi.waitFor(() => expect(work.state().marks).toBeNull());
   });
 });

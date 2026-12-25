@@ -30,6 +30,7 @@ import { BoardScreen } from "./boards/BoardScreen";
 import { MyBoards } from "./boards/MyBoards";
 import { useAction } from "./hooks";
 import { MarkingPage } from "./marking/Marking";
+import { ReviewBoard } from "./marking/ReviewBoard";
 import { Invitations, School } from "./School";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
 
@@ -43,6 +44,12 @@ export function ClassApp() {
     return (
       <Signed key={route.assignmentId}>
         {(userId) => <AssignmentBoard userId={userId} assignmentId={route.assignmentId} />}
+      </Signed>
+    );
+  if (route.name === "work-board")
+    return (
+      <Signed key={route.workId}>
+        {(userId) => <ReviewBoard userId={userId} classId={route.classId} workId={route.workId} />}
       </Signed>
     );
   // A student's work is the whole page too, once they are signed in and past the notice.

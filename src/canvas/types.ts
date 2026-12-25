@@ -55,6 +55,14 @@ export interface CanvasViewProps {
    * or reached by Tab. Null or missing: none, or a teacher has unlocked it (then it is in `document`).
    */
   readonly backdrop?: WorkspaceDocument | null;
+  /**
+   * A second document drawn above everything in `document` (a teacher's marks over a student's work), never picked,
+   * selected or reached by Tab, and hidden from the pointer. Its ids must not be those of `document`'s objects.
+   * The canvas draws what it is given: the page to show is the caller's to choose.
+   */
+  readonly overlay?: WorkspaceDocument | null;
+  /** Fit to content fits the backdrop too: it is someone's work being looked at, not the page's decoration. */
+  readonly fitBackdrop?: boolean;
   readonly selection: readonly ObjectId[];
   readonly theme: "light" | "dark";
   readonly reducedMotion: boolean;

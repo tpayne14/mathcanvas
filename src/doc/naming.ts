@@ -79,6 +79,16 @@ export function displayName(obj: DocObject): string {
   return typeName(obj);
 }
 
+/** A mark as a list of a teacher's marks tells it: "a pen mark", "a note: 'Check line 2'". */
+export function markWords(obj: DocObject): string {
+  if (obj.type === "freehand") return obj.highlighter ? "a highlight" : "a pen mark";
+  if (obj.type === "note") return obj.text.trim() ? `a note: '${preview(obj.text, 200)}'` : "an empty note";
+  if (obj.type === "text") return `text: '${preview(obj.text, 200)}'`;
+  if (obj.type === "equation") return `an equation: ${preview(speakLatex(obj.latex), 200)}`;
+  const kind = typeName(obj).toLowerCase();
+  return `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
+}
+
 /** A system of equations named by what it says: its functions spoken, or "Empty system of equations". */
 function systemName(obj: System): string {
   const filled = obj.rows.filter((r) => r.latex.trim());
