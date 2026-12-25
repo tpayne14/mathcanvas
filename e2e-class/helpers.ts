@@ -252,13 +252,21 @@ export async function giveWork(
   return { assignmentId: assignment.id, givenId: given.find((g) => g.title === title)!.id };
 }
 
-/** Sets a student's supports (extra time as a multiple: 1.5 is half as long again) as the signed-in teacher. */
-export async function setSupports(page: Page, studentId: string, extraTime: number) {
+/**
+ * Sets a student's supports (extra time as a multiple: 1.5 is half as long again; the calculator and hints are off
+ * unless given) as the signed-in teacher.
+ */
+export async function setSupports(
+  page: Page,
+  studentId: string,
+  extraTime: number,
+  more: { calculator?: boolean; hints?: boolean } = {},
+) {
   const profile = await api<{ version: number }>(page, "GET", `students/${studentId}/profile`);
   await api(page, "PUT", `students/${studentId}/profile`, {
     extraTime,
-    hints: false,
-    calculator: false,
+    hints: more.hints ?? false,
+    calculator: more.calculator ?? false,
     fewerQuestions: false,
     version: profile.version,
   });
