@@ -117,6 +117,7 @@ const EDITOR_NAMES: Record<EditorKind, string> = {
   xbox: "X-box",
   calculator: "Calculator",
   question: "A question box",
+  sticker: "A sticker",
 };
 
 /** The modes' own keys, as paragraphs. */

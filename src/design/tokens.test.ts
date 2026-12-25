@@ -1,3 +1,4 @@
+import { STICKER_COLORS } from "../doc/stickers";
 import { describe, expect, it } from "vitest";
 import classesHtml from "../../docs/prototype/classes-prototype.html?raw";
 import prototypeHtml from "../../docs/prototype/ui-prototype.html?raw";
@@ -159,6 +160,20 @@ describe("sticky note colors", () => {
       expect(c.name).toMatch(/^[a-z]+$/);
       expect(contrastRatio("#1e1e1e", c.value)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("sticker colors", () => {
+  it("are the same on the board (stickers.ts) and the light tokens", () => {
+    for (const [name, value] of Object.entries(STICKER_COLORS))
+      expect(light.get(`--mc-sticker-${name}`)?.toLowerCase()).toBe(value);
+  });
+
+  it("have words and an icon that are plain on the card and its badge, and an edge that shows", () => {
+    const { card, ink, edge, badge } = STICKER_COLORS;
+    expect(contrastRatio(ink, card)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(ink, badge)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(edge, card)).toBeGreaterThanOrEqual(3);
   });
 });
 

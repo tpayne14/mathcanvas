@@ -1,3 +1,4 @@
+import { createSticker } from "./doc/factories";
 import {
   ArrowLeft,
   CloudOff,
@@ -1359,6 +1360,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
       workspace,
       noCalculator: keeper?.hideAdd?.includes("calculator") ?? false,
       noHints: keeper?.hints === false,
+      stickers: keeper?.addItems?.some((i) => i.kind === "sticker") ?? false,
       get canvas() {
         return canvas.current;
       },
@@ -1464,6 +1466,14 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
         setFocusRequest({ id: obj.id, seq: Date.now() });
       });
     };
+    if (kind === "sticker") {
+      if (!row.sticker) return;
+      const made = createSticker({ position, sticker: row.sticker });
+      const [added] = actions.addObjects([made], `Added the ${displayName(made)}`);
+      show(added!, false);
+      announce(`Added the ${displayName(made)}`);
+      return;
+    }
     if (kind === "worksheet") {
       openWorksheetPicker();
       return;
@@ -1785,26 +1795,28 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                       doc.objects[selection[0]!]?.type === "question" &&
                       filled
                     ? { kind: "editing", editor: "question" }
-                    : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
-                      ? { kind: "editing", editor: "tiles" }
-                      : shownTool === "select" &&
-                          selection.length === 1 &&
-                          doc.objects[selection[0]!]?.type === "glossaryCard"
-                        ? { kind: "editing", editor: "glossaryCard" }
+                    : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "sticker"
+                      ? { kind: "editing", editor: "sticker" }
+                      : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
+                        ? { kind: "editing", editor: "tiles" }
                         : shownTool === "select" &&
                             selection.length === 1 &&
-                            (doc.objects[selection[0]!]?.type === "xbox" ||
-                              doc.objects[selection[0]!]?.type === "calculator")
-                          ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                          : shownTool === "select" && selection.length
-                            ? { kind: "selection" }
-                            : editBackground && shownTool === "select"
-                              ? { kind: "mode", mode: "background" }
-                              : keeper?.work && shownTool === "select"
-                                ? { kind: "mode", mode: "work" }
-                                : keeper?.marks && shownTool === "select"
-                                  ? { kind: "mode", mode: "marks" }
-                                  : { kind: "tool", tool: shownTool };
+                            doc.objects[selection[0]!]?.type === "glossaryCard"
+                          ? { kind: "editing", editor: "glossaryCard" }
+                          : shownTool === "select" &&
+                              selection.length === 1 &&
+                              (doc.objects[selection[0]!]?.type === "xbox" ||
+                                doc.objects[selection[0]!]?.type === "calculator")
+                            ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                            : shownTool === "select" && selection.length
+                              ? { kind: "selection" }
+                              : editBackground && shownTool === "select"
+                                ? { kind: "mode", mode: "background" }
+                                : keeper?.work && shownTool === "select"
+                                  ? { kind: "mode", mode: "work" }
+                                  : keeper?.marks && shownTool === "select"
+                                    ? { kind: "mode", mode: "marks" }
+                                    : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;

@@ -1,3 +1,4 @@
+import { STICKER_MAX_SIZE, STICKER_MIN_SIZE } from "../../doc/stickers";
 import type { ObjectChange } from "../../doc/actions";
 import {
   GLOSSARY_CARD_MAX_WIDTH,
@@ -106,7 +107,7 @@ export function handleLayout(obj: DocObject, view: Viewport, target: number): Ha
     points: [],
     sides,
     rotate:
-      obj.type === "frame" || obj.type === "question"
+      obj.type === "frame" || obj.type === "question" || obj.type === "sticker"
         ? null
         : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
   };
@@ -236,7 +237,8 @@ export const keepsProportions = (obj: DocObject) =>
   obj.type === "system" ||
   obj.type === "geometry" ||
   obj.type === "xbox" ||
-  obj.type === "calculator";
+  obj.type === "calculator" ||
+  obj.type === "sticker";
 
 /**
  * Resizing by dragging corner `corner` to `pointer` (canvas units): the opposite corner stays where it
@@ -395,6 +397,16 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
       });
     case "gridMath":
       return update({});
+    case "sticker": {
+      const next = sized(obj.size, r);
+      return update({
+        size: {
+          width: Math.min(STICKER_MAX_SIZE.width, Math.max(STICKER_MIN_SIZE.width, next.width)),
+          height: Math.min(STICKER_MAX_SIZE.height, Math.max(STICKER_MIN_SIZE.height, next.height)),
+        },
+        position: tidyPoint(r.position),
+      });
+    }
     case "question": {
       const next = sized(obj.size, r);
       return update({

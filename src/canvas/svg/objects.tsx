@@ -17,7 +17,10 @@ import {
   type XBox,
   type Calculator,
   type QuestionBox,
+  type Sticker,
 } from "../../doc/types";
+import { STICKER_COLORS, STICKER_FONT_SIZE, STICKER_SIZE, STICKER_WORDS } from "../../doc/stickers";
+import { STICKER_ICONS } from "../../ui/stickerIcons";
 import { noteColor } from "../../doc/palette";
 import { drawGridMath } from "./gridMathDraw";
 import { MatArea, MatNotes, TileHatch, TilePieces } from "./tileDrawing";
@@ -677,6 +680,48 @@ const QUESTION_LINES = UNFILLED_QUESTION.replace("from a ", "from a\n").split("\
  * A question box with nothing to fill it: a dashed card saying what it is. With a source, the HTML layer's card covers
  * it (board.css hides the words), and a copy as a picture still says only this.
  */
+/** A sticker: its icon in a round badge and its words beside it, laid out at STICKER_SIZE and scaled to fit. */
+function drawSticker(obj: Sticker): ReactNode {
+  const { width, height } = obj.size;
+  const scale = Math.min(width / STICKER_SIZE.width, height / STICKER_SIZE.height);
+  const { card, ink, edge, badge } = STICKER_COLORS;
+  const Icon = STICKER_ICONS[obj.sticker];
+  const middle = STICKER_SIZE.height / 2;
+  return (
+    <>
+      <rect
+        data-part="box"
+        width={width}
+        height={height}
+        rx={height / 2}
+        fill={card}
+        stroke={edge}
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="all"
+      />
+      <g
+        data-part="sticker"
+        transform={`translate(${(width - STICKER_SIZE.width * scale) / 2} ${(height - STICKER_SIZE.height * scale) / 2}) scale(${scale})`}
+      >
+        <circle cx={middle} cy={middle} r={22} fill={badge} stroke={ink} strokeWidth={1.5} />
+        <Icon x={middle - 14} y={middle - 14} width={28} height={28} color={ink} aria-hidden="true" />
+        <text
+          className="mc-text"
+          x={middle + 32}
+          y={middle}
+          dy="0.35em"
+          fontSize={STICKER_FONT_SIZE}
+          fontWeight={700}
+          fill={ink}
+        >
+          {STICKER_WORDS[obj.sticker]}
+        </text>
+      </g>
+    </>
+  );
+}
+
 function drawQuestion(obj: QuestionBox): ReactNode {
   const { width, height } = obj.size;
   return (
@@ -800,6 +845,8 @@ function drawing(obj: DocObject, note?: string): ReactNode {
       return drawFrame(obj);
     case "question":
       return drawQuestion(obj);
+    case "sticker":
+      return drawSticker(obj);
     case "geometry":
       return drawGeometry(obj);
     case "equation":

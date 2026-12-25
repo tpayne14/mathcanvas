@@ -10,6 +10,7 @@ import { LiveRegions } from "../../../a11y/LiveRegions";
 import { useApplySettings, useResolvedSettings } from "../../../settings/settings";
 import { setQuestionSlot } from "../../../doc/questionSlot";
 import { openMarkingBoard, type MarkingBoard } from "../../logic/marking/board";
+import { STICKER_ITEMS } from "../../../ui/addObject";
 import { pathOf } from "../../logic/router";
 import { failureOf, type Failure } from "../../logic/api";
 import { SaveNote, SaveWarning } from "../boards/SaveNote";
@@ -53,6 +54,8 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
   const keeper: BoardKeeper = {
     under: state.under,
     marks: board.canMark,
+    // Stickers are a marker's to add, and only here (Q4c).
+    ...(board.canMark ? { addItems: STICKER_ITEMS } : {}),
     note: (
       <div className="flex min-w-0 flex-col gap-1">
         {about}

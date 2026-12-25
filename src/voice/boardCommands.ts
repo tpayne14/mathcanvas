@@ -4,6 +4,8 @@
  * everything else goes through the workspace's actions, so each change is one
  * undo step and is announced like any other.
  */
+import { createSticker } from "../doc/factories";
+import { STICKER_SIZE, STICKER_WORDS } from "../doc/stickers";
 import { describeLink, effectiveLinks, linkKey, linksOf, portKey, portLabel } from "../doc/connections";
 import { graphFrame, labelsOf, linkBetween, refusalBetween } from "../canvas/svg/connectionPoints";
 import { placeOf } from "../canvas/svg/labelPlaces";
@@ -115,6 +117,8 @@ export interface BoardContext {
   readonly noCalculator?: boolean;
   /** A test whose teacher turned hints off: no X-box hint is given. */
   readonly noHints?: boolean;
+  /** Whoever opened the board offers stickers (a teacher's marking board). */
+  readonly stickers?: boolean;
 }
 
 /** What is said when a calculator is asked for in a test that doesn't allow one. */
@@ -208,6 +212,7 @@ const KINDS: [RegExp, Kind][] = [
     /^(?:algebra )?tiles?$|^algebra tile sets?$/,
     { singular: "set of algebra tiles", plural: "sets of algebra tiles", is: (o) => o.type === "tiles" },
   ],
+  [/^stickers?$/, { singular: "sticker", plural: "stickers", is: (o) => o.type === "sticker" }],
   [/^questions?$/, { singular: "question", plural: "questions", is: (o) => o.type === "question" }],
   [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
@@ -1078,6 +1083,15 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (!done.ok) return { ok: false, message: done.message };
       actions.update(calc.id, done.patch, "Calculated");
       return { ok: true, message: done.message, announce: true };
+    }
+    case "addSticker": {
+      if (!ctx.stickers) return { ok: false, message: "Stickers are added by a teacher when marking work." };
+      if (!command.sticker)
+        return { ok: false, message: `Say which, like “add a sticker ${STICKER_WORDS.wellDone.toLowerCase()}”.` };
+      const made = createSticker({ position: centred(ctx, STICKER_SIZE), sticker: command.sticker });
+      const [added] = actions.addObjects([made], `Added the ${displayName(made)}`);
+      actions.select([added!.id]);
+      return { ok: true, message: lastChange(ctx, `Added the ${displayName(made)}`), announce: false };
     }
     case "addCalculator": {
       if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
