@@ -1,4 +1,5 @@
 import { speakLatex } from "../math/speech";
+import { stickerName } from "./stickers";
 import {
   type DocObject,
   type System,
@@ -43,6 +44,8 @@ export function typeName(
       return "Frame";
     case "question":
       return "Question";
+    case "sticker":
+      return "Sticker";
     case "table":
       return "Table";
     case "tiles":
@@ -76,6 +79,7 @@ export function displayName(obj: DocObject): string {
   if (obj.type === "glossaryCard") return `Glossary card: ${obj.term}`;
   if (obj.type === "equation") return preview(speakLatex(obj.latex), 60) || "Empty equation";
   if (obj.type === "system") return systemName(obj);
+  if (obj.type === "sticker") return stickerName(obj.sticker);
   return typeName(obj);
 }
 
@@ -93,6 +97,7 @@ function systemName(obj: System): string {
  */
 export function nextAutoLabel(doc: WorkspaceDocument, obj: DocObject): string {
   if (obj.type === "text" || obj.type === "note" || obj.type === "glossaryCard" || obj.type === "equation") return "";
+  if (obj.type === "sticker") return "";
   const base = typeName(obj);
   const pattern = new RegExp(`^${base} (\\d+)$`);
   let highest = 0;

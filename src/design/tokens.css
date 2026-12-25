@@ -70,6 +70,13 @@
   --mc-note-orange: #ffd9b0;
   --mc-note-purple: #e3d4ff;
 
+  /* Stickers (Phase 3, Q4c): the card, its ink, its edge and the icon's badge. The board draws these literally
+     (stickers.ts), so a printed or copied picture keeps them, and the dark board inverts them with the drawing. */
+  --mc-sticker-card: #ffffff;
+  --mc-sticker-ink: #16181d;
+  --mc-sticker-edge: #5f6675;
+  --mc-sticker-badge: #ffe8a3;
+
   /* Shape */
   --mc-radius-sm: 0.375rem; /* small marks: key hints, tags */
   --mc-radius: 0.7rem; /* buttons, fields and bars */

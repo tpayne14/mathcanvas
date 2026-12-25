@@ -67,9 +67,10 @@ export function detailsSectionsFor(obj: DocObject, facts: Partial<DetailsFacts> 
       obj.type === "freehand" ||
       obj.type === "gridMath" ||
       obj.type === "tiles" ||
-      obj.type === "glossaryCard"
+      obj.type === "glossaryCard" ||
+      obj.type === "sticker"
     ),
-    look: !(obj.type === "image" || obj.type === "frame"),
+    look: !(obj.type === "image" || obj.type === "frame" || obj.type === "sticker"),
     words: math && f.hasWords,
     listen: math || (obj.type === "graph" && f.hasSound),
     links: canLink(obj) || f.linked !== "",

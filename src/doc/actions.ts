@@ -535,6 +535,10 @@ export function createActions(
         announce("A question's name is its number, and can't be changed.");
         return false;
       }
+      if (obj.type === "sticker") {
+        announce("A sticker's words can't be changed. Add a sticky note to say more.");
+        return false;
+      }
       const clean = label.trim();
       const said = clean ? `Renamed to ${clean}` : `Removed the name of ${displayName(obj)}`;
       return execute({ type: "update", id, patch: { label: clean } }, said);
@@ -597,8 +601,8 @@ export function createActions(
 
     rotate(id, degrees) {
       const obj = get(id);
-      // Frames and question boxes can't be turned, on the canvas or here.
-      if (!obj || obj.type === "frame" || obj.type === "question") return false;
+      // Frames, question boxes and stickers can't be turned, on the canvas or here.
+      if (!obj || obj.type === "frame" || obj.type === "question" || obj.type === "sticker") return false;
       const rotation = ((degrees % 360) + 360) % 360;
       return execute(
         { type: "update", id, patch: { rotation } },
@@ -608,7 +612,7 @@ export function createActions(
 
     setStyle(id, style) {
       const obj = get(id);
-      if (!obj || obj.type === "frame" || obj.type === "question") return false;
+      if (!obj || obj.type === "frame" || obj.type === "question" || obj.type === "sticker") return false;
       return execute(
         { type: "update", id, patch: { style: { ...obj.style, ...style } } },
         `Restyled ${displayName(obj)}`,

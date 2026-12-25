@@ -1,3 +1,4 @@
+import { stickerName } from "./stickers";
 import { questionSlot, UNFILLED_QUESTION } from "./questionSlot";
 import { describeGeometry } from "../math/geoDescribe";
 import { describeGridMath } from "./gridReading";
@@ -141,6 +142,8 @@ function describeUncached(obj: DocObject): string {
       return `${describeTiles(obj)}${tileExtras(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "gridMath":
       return `${describeGridMath(obj)}, at ${formatPoint(obj.position)}`;
+    case "sticker":
+      return `${stickerName(obj.sticker)}, at ${formatPoint(obj.position)}`;
     case "question": {
       const words = questionSlot()?.words(obj.questionId);
       const what = words ? `${displayName(obj)}: ${words}` : UNFILLED_QUESTION;
@@ -324,6 +327,8 @@ function readAloudBase(obj: DocObject): string {
       return `${displayName(obj)}. ${describeGeometry(obj)}.`;
     case "image":
       return obj.alt.trim() ? `Picture: ${obj.alt.trim()}` : "A picture that isn't described yet";
+    case "sticker":
+      return stickerName(obj.sticker);
     default:
       return summarize(obj);
   }

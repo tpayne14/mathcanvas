@@ -1,3 +1,4 @@
+import { STICKER_SIZE, type StickerKind } from "./stickers";
 import { nanoid } from "nanoid";
 import { parametersFor, parameterValues } from "../math/graph";
 import { numberLineRange, showsNumberLine } from "../math/numberLine";
@@ -26,6 +27,7 @@ import {
   GLOSSARY_CARD_DEFAULT_FONT_SIZE,
   GLOSSARY_CARD_DEFAULT_WIDTH,
   type NoteColor,
+  type Sticker,
   NOTE_DEFAULT_SIZE,
   type Shape,
   type ShapeKind,
@@ -408,6 +410,19 @@ export function createPicture(init: {
     size: init.size,
     src: init.src,
     alt: init.alt ?? "",
+  };
+}
+
+export function createSticker(init: { position: Point; sticker: StickerKind; size?: Size; id?: string }): Sticker {
+  return {
+    id: init.id ?? newId(),
+    type: "sticker",
+    position: init.position,
+    rotation: 0,
+    label: "",
+    style: DEFAULT_STYLE,
+    sticker: init.sticker,
+    size: init.size ?? STICKER_SIZE,
   };
 }
 

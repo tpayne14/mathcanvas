@@ -22,6 +22,7 @@
 import { colorByName } from "../doc/palette";
 import type { PageTarget } from "../doc/pages";
 import { templateNamed, type TemplateId } from "../doc/templates";
+import { STICKER_KINDS, STICKER_WORDS, type StickerKind } from "../doc/stickers";
 import { NOTE_COLORS, type NoteColor, type TileKind } from "../doc/types";
 import { glossaryEntry } from "../math/glossary";
 import { wordsToExpression } from "../math/calculateWords";
@@ -62,6 +63,8 @@ export type BoardCommand =
   | { readonly kind: "addText"; readonly words: string }
   /** A sticky note (Phase 2, P9), with the words said after it (none: it opens to type in) and the color said. */
   | { readonly kind: "addNote"; readonly words: string; readonly color?: NoteColor }
+  /** A sticker, on a board that offers them; no `sticker` when which one wasn't said. */
+  | { readonly kind: "addSticker"; readonly sticker?: StickerKind }
   /** The selected sticky notes take this color. */
   | { readonly kind: "noteColor"; readonly color: NoteColor }
   /** The selected objects take a color by its spoken name ("red", "dark green"); the name may be one the app lacks. */
@@ -1010,6 +1013,12 @@ const NOTE_COLOR_PATTERN = new RegExp(
   String.raw`^(?:(?:make|turn|color|colour|change|set)\s+(?:(?:the|this|that|my)\s+)?(?:sticky\s+)?note(?:'s)?\s+(?:colou?r\s+)?(?:to\s+)?|(?:sticky\s+)?note\s+colou?r\s*(?:to\s+)?)(${NOTE_COLOR_WORDS})$`,
   "i",
 );
+/** "add a sticker well done", "add a good effort sticker", "well done sticker", "add a sticker". */
+const STICKER_SAID = STICKER_KINDS.map((k) => STICKER_WORDS[k].toLowerCase()).join("|");
+const STICKER_PATTERN = new RegExp(
+  String.raw`^(?:${VERB}${ARTICLE}\s+)?(?:(?:(${STICKER_SAID})\s+sticker)|(?:sticker(?::|\s+that\s+says)?(?:\s+(${STICKER_SAID}))?))$`,
+  "i",
+);
 /**
  * "make it red", "make this blue", "color it dark green", "change the color to purple" (owner follow-up, 17 December
  * 2026): the selected objects take that color. "make it" is only a color command when the words after it name one
@@ -1389,6 +1398,12 @@ function parseBoard(text: string): BoardParse {
   if (m) return { command: { kind: "noteColor", color: m[1]!.toLowerCase() as NoteColor } };
   const colored = colorCommandName(text);
   if (colored) return { command: { kind: "color", name: colored } };
+  m = STICKER_PATTERN.exec(text);
+  if (m) {
+    const said = (m[1] ?? m[2])?.toLowerCase();
+    const sticker = STICKER_KINDS.find((k) => STICKER_WORDS[k].toLowerCase() === said);
+    return { command: { kind: "addSticker", ...(sticker ? { sticker } : {}) } };
+  }
   m = NOTE_PATTERN.exec(text);
   if (m) {
     const color = m[1]?.toLowerCase() as NoteColor | undefined;

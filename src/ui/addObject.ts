@@ -1,4 +1,5 @@
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
+import { STICKER_KINDS, STICKER_SIZE, STICKER_WORDS, type StickerKind } from "../doc/stickers";
 import { TEMPLATES, type TemplateId } from "../doc/templates";
 import type { Point, ShapeKind, Size } from "../doc/types";
 
@@ -22,9 +23,11 @@ export type AddKind =
   | "worksheet"
   /** An assignment's board only: a question of one of the kinds (`question`). */
   | "question"
+  /** A teacher's marking board only: a sticker (`sticker` says which). */
+  | "sticker"
   | ShapeKind;
 
-export type AddGroup = "Questions" | "Math" | "Writing and shapes" | "Pictures and more" | "For teachers";
+export type AddGroup = "Questions" | "Stickers" | "Math" | "Writing and shapes" | "Pictures and more" | "For teachers";
 
 /** One row of the Add menu. */
 export interface AddItem {
@@ -42,6 +45,8 @@ export interface AddItem {
   template?: TemplateId;
   /** Questions: which kind. */
   question?: string;
+  /** Stickers: which one. */
+  sticker?: StickerKind;
 }
 
 /** The groups, in the order they are shown. "For teachers" is left out for a student. */
@@ -101,6 +106,17 @@ export const ADD_ITEMS: readonly AddItem[] = [
   },
 ];
 
+/** The + menu's Stickers, for whoever offers them (a teacher's marking board, through its keeper). */
+export const STICKER_ITEMS: readonly AddItem[] = STICKER_KINDS.map((kind): AddItem => ({
+  id: `sticker:${kind}`,
+  kind: "sticker",
+  label: STICKER_WORDS[kind],
+  adds: "sticker",
+  group: "Stickers",
+  keywords: ["sticker", "feedback", "mark"],
+  sticker: kind,
+}));
+
 /** The rows a person may see: a template or a worksheet is a teacher's to add (it goes on the locked background). */
 export function addItemsFor(teacher: boolean): readonly AddItem[] {
   return teacher ? ADD_ITEMS : ADD_ITEMS.filter((i) => i.group !== "For teachers");
@@ -152,6 +168,7 @@ export function matchAddItems(rows: readonly AddItem[], query: string): AddItem[
 /** The size a new object of this kind starts with. */
 export function defaultAddSize(kind: AddKind): Size {
   if (kind === "graph") return DEFAULT_GRAPH_SIZE;
+  if (kind === "sticker") return STICKER_SIZE;
   if (kind === "geometry") return DEFAULT_GEOMETRY_SIZE;
   if (kind === "line" || kind === "arrow") return { width: DEFAULT_LINE_LENGTH, height: 0 };
   return DEFAULT_BOX_SIZE;

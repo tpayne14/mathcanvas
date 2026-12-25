@@ -29,6 +29,7 @@ export const EDITORS = [
   "xbox",
   "calculator",
   "question",
+  "sticker",
 ] as const;
 export type EditorKind = (typeof EDITORS)[number];
 export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work"] as const;
@@ -143,6 +144,8 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   tiles: [key("Enter", "to move the tiles by hand"), words("or say “add two x tiles”"), key("Arrows", "to nudge")],
   // A question box chosen: what fills it is gone into with Enter.
   question: [key("Enter", "into the question"), key("Esc", "back to the board")],
+  // A sticker chosen: its words are fixed, so it is only moved or deleted.
+  sticker: [words("Drag to move"), key("Arrows", "to nudge"), key("Del", "to delete")],
 };
 
 /** The modes' own lines (Geometry and Interactive graphing replace these with what the tool in hand does). */
@@ -226,6 +229,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],
   "editing:gridMath": [words("Tap a box to write there"), words("tap outside when finished")],
   "editing:question": [words("Tap a choice or a box in the question"), words("Open larger makes it easier to read")],
+  "editing:sticker": [words("Drag to move"), words("Tap again for more")],
   "editing:gridMove": [words("Next spot and Previous spot choose where it goes"), words("Place here puts it down")],
   "editing:graph": [words("Type a function"), words("tap outside when finished")],
   "mode:solving": [words("Write the next line"), words("Check to try it")],

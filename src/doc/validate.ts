@@ -1,3 +1,4 @@
+import { isStickerKind, STICKER_MAX_SIZE, STICKER_MIN_SIZE } from "./stickers";
 import { isClientId } from "../../shared/boards";
 import { withValidLinks } from "./connections";
 import { isSystemLatex, rowsOf } from "../math/systemRows";
@@ -1021,6 +1022,23 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         size: {
           width: Math.min(4000, Math.max(QUESTION_MIN_SIZE.width, box.width)),
           height: Math.min(4000, Math.max(QUESTION_MIN_SIZE.height, box.height)),
+        },
+      };
+    }
+    case "sticker": {
+      // Which sticker and its frame, and nothing else: it has no words of its own and isn't turned.
+      if (!isStickerKind(o.sticker)) fail(`${path}.sticker`, `${shown(o.sticker)} is not a sticker we know.`);
+      const box = size(o.size, `${path}.size`);
+      const { link: _link, studentsMayChange: _may, ...plain } = base;
+      return {
+        ...plain,
+        rotation: 0,
+        label: "",
+        type: "sticker",
+        sticker: o.sticker,
+        size: {
+          width: Math.min(STICKER_MAX_SIZE.width, Math.max(STICKER_MIN_SIZE.width, box.width)),
+          height: Math.min(STICKER_MAX_SIZE.height, Math.max(STICKER_MIN_SIZE.height, box.height)),
         },
       };
     }

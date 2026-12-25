@@ -10,7 +10,9 @@ import {
   Layers,
 } from "lucide-react";
 import { useCallback, useMemo, type ReactNode, type RefObject } from "react";
+import type { StickerKind } from "../doc/stickers";
 import { useSettings } from "../settings/settings";
+import { STICKER_ICONS } from "./stickerIcons";
 import { SearchMenu, type SearchMenuGroup, type SearchMenuOption } from "./base";
 import { ADD_GROUPS, addItemsFor, matchAddItems, type AddItem, type AddKind } from "./addObject";
 import { TOOL_INFO } from "./tools";
@@ -39,6 +41,11 @@ const ICONS: Partial<Record<AddKind, ReactNode>> = {
   worksheet: <FileUp size={20} />,
   question: <CircleHelp size={20} />,
 };
+
+function stickerIcon(kind: StickerKind): ReactNode {
+  const Icon = STICKER_ICONS[kind];
+  return <Icon size={20} />;
+}
 
 type Row = SearchMenuOption & { item: AddItem };
 
@@ -69,14 +76,14 @@ export function AddMenu({ open, anchor, id, onChoose, onClose, extra, hide }: Ad
         .map((item): Row => ({
           id: item.id,
           label: item.label,
-          icon: ICONS[item.kind],
+          icon: item.sticker ? stickerIcon(item.sticker) : ICONS[item.kind],
           item,
         })),
     [teacher, extra, hide],
   );
   const groups = useMemo(
     (): SearchMenuGroup<Row>[] =>
-      (["Questions", ...ADD_GROUPS] as const)
+      (["Questions", "Stickers", ...ADD_GROUPS] as const)
         .map((label) => ({ label, options: rows.filter((r) => r.item.group === label) }))
         .filter((g) => g.options.length),
     [rows],

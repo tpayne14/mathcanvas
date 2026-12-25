@@ -4,6 +4,8 @@
  * these plain, serializable objects, and every change goes through a Command.
  */
 
+import type { StickerKind } from "./stickers";
+
 export type ObjectId = string;
 
 export interface Point {
@@ -902,6 +904,17 @@ export interface QuestionBox extends ObjectBase {
   readonly size: Size;
 }
 
+/**
+ * A sticker (Phase 3, Q4c): one of a few fixed things a teacher says about a piece of work (stickers.ts). It holds
+ * which, and its frame: no words of its own, and it is never turned.
+ */
+export interface Sticker extends ObjectBase {
+  readonly type: "sticker";
+  /** Named `sticker`, not `kind`, because a shape already has `kind` and the two would clash in `ObjectPatch`. */
+  readonly sticker: StickerKind;
+  readonly size: Size;
+}
+
 export type DocObject =
   | TextBlock
   | Note
@@ -919,7 +932,8 @@ export type DocObject =
   | XBox
   | Calculator
   | GridMath
-  | QuestionBox;
+  | QuestionBox
+  | Sticker;
 export type ObjectType = DocObject["type"];
 
 /** One page of a board (roadmap 2.12): a lesson is a set of them. */

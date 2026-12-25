@@ -25,6 +25,7 @@ import {
 import type { ReactNode } from "react";
 import { showsNumberLine } from "../math/numberLine";
 import type { DocObject } from "../doc/types";
+import { STICKER_ICONS } from "./stickerIcons";
 
 const ICON_SIZE = 18;
 
@@ -44,6 +45,10 @@ export function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "xbox") return <XIcon size={ICON_SIZE} />;
   if (obj.type === "calculator") return <CalculatorIcon size={ICON_SIZE} />;
   if (obj.type === "gridMath") return <Grid3x3 size={ICON_SIZE} />;
+  if (obj.type === "sticker") {
+    const Icon = STICKER_ICONS[obj.sticker];
+    return <Icon size={ICON_SIZE} />;
+  }
   if (obj.type === "question") return <CircleHelp size={ICON_SIZE} />;
   if (obj.type === "graph") {
     return showsNumberLine(obj.display, obj.functions) ? (

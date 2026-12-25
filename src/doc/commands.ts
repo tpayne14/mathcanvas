@@ -187,6 +187,8 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
   // A question box is moved and resized, and nothing more: it has no words of its own and isn't turned or renamed.
   // Its question and name change together when two boxes change places (an assignment's form).
   question: new Set(["position", "size", "questionId", "label"]),
+  // A sticker is moved and resized: what it says is chosen when it is added.
+  sticker: new Set(["position", "size"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
   frame: new Set(["position", "label", "size"]),
 };
@@ -200,7 +202,7 @@ export function patchable(type: DocObject["type"], key: string): boolean {
     key === "onBackground" ||
     // An assignment's board: marks taken off, and what a teacher leaves for students to change.
     key === "byStudent" ||
-    (key === "studentsMayChange" && type !== "question")
+    (key === "studentsMayChange" && type !== "question" && type !== "sticker")
   );
 }
 
