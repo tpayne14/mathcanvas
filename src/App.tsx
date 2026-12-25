@@ -1817,9 +1817,11 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
 
   return (
     <ClassRulesProvider value={{ hints: keeper?.hints !== false }}>
-      // The app is exactly the window: the page itself never scrolls. `relative` makes // this box hold everything
-      positioned inside it (screen-reader-only text too), // so nothing pokes out below or to the right and gives the
-      page scroll bars. // `overflow-clip`, unlike hidden, also stops focus moving from scrolling it.
+      {/*
+        The app is exactly the window: the page itself never scrolls. `relative` makes this box hold everything
+        positioned inside it (screen-reader-only text too), so nothing pokes out below or to the right and gives the
+        page scroll bars. `overflow-clip`, unlike hidden, also stops focus moving from scrolling it.
+      */}
       <div className="relative flex h-dvh overflow-clip bg-bg text-fg">
         <a
           className="skip-link"
