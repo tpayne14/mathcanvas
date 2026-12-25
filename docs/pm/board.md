@@ -37,7 +37,6 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 ## In progress
 
 - **Phase 3, three follow-ups to P1** (CI finishes again with the browser tests in shards; the approval step on the preview; the board at the largest sizes): claimed 24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
-- **Phase 3, Q2b: making and giving an assignment** ([handoff](phase3-handoff.md), section 4). Claimed 24 December 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
 
@@ -54,6 +53,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, Q2b: making and giving an assignment** (25 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): assignments made on the board or as a form, settings and Test, giving to a class or some students, what was given (due date, release, correction, add, take back), and students' supports. Fixed on the way: in boards saved online, an edit made while the one before it was being written was lost. Tested on a computer; nothing deployed.
 
 - **Phase 3, F3: boards online** (24 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): My boards and boards saved online, a queue that keeps changes on the device until the server has them (students' work will use it), and the device's own board left alone unless its teacher asks for a copy. Tested on a computer; nothing deployed. Pictures stay inside the board.
 

@@ -374,3 +374,97 @@ test("every screen of an assignment fits at every width and text size, and passe
   await expect(page.getByRole("switch", { name: "Hints" })).toBeVisible();
   await checkScreen(page, testInfo, "supports");
 });
+
+test("what was given: due date, a correction, a student added later, the answers released, taken back", async ({
+  page,
+  people,
+}) => {
+  test.setTimeout(150_000);
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", ["Bo K."]);
+  const at = await makeAssignment(page, "Given out");
+  await addOnBoard(page, "What is two and three?", "4");
+  await saved(page);
+  await page.goto(`${at}/give`);
+  await press(page, button(page, "Give assignment"));
+  await expect(page.getByRole("note")).toContainText("Given to 1 student");
+  const given = (await api<{ given: { id: string }[] }>(page, "GET", `classes/${made.id}/given`)).given[0]!.id;
+  const read = () =>
+    api<{ due: number | null; releasedAt: number | null; students: unknown[] }>(page, "GET", `given/${given}`);
+  const list = page.getByRole("list", { name: "Given to this class" });
+  const option = async (name: string) => {
+    await press(page, button(page, "Options for Given out"));
+    await press(page, page.getByRole("dialog").getByRole("button", { name, exact: true }));
+  };
+
+  await option("Change due date or lock");
+  await page.getByRole("dialog").locator('input[type="date"]').fill("2027-03-05");
+  await press(page, page.getByRole("dialog").getByRole("button", { name: "Save" }));
+  await expect(list).toContainText("Due March 5, 2027");
+
+  await option("Correct a question");
+  await press(page, button(page, "Correct question 1: What is two and three?"));
+  const editor = page.getByRole("dialog", { name: "Correction" });
+  await type(page, editor.getByRole("textbox", { name: "Right answer" }), "5");
+  await press(page, editor.getByRole("button", { name: "Save", exact: true }));
+  await expect(page.getByRole("note").filter({ hasText: "Correction sent" })).toBeVisible();
+  const key = await api<{ keys: Record<string, { answer: string }> }>(page, "GET", `given/${given}/key`);
+  expect(Object.values(key.keys)[0]!.answer).toBe("5");
+
+  await api(page, "POST", `classes/${made.id}/students`, { students: [{ name: "Cy L." }] });
+  await page.reload();
+  await option("Add students");
+  await press(page, page.getByRole("dialog").getByRole("checkbox", { name: "Cy L." }), "Space");
+  await press(page, page.getByRole("dialog").getByRole("button", { name: "Give it to them" }));
+  await expect(page.getByRole("note").filter({ hasText: "Given to 1 more" })).toBeVisible();
+  expect((await read()).students).toHaveLength(2);
+
+  await option("Release the answers");
+  const release = page.getByRole("dialog", { name: "Release the answers?" });
+  await expect(release).toContainText("0 of 2 have handed in now.");
+  await press(page, release.getByRole("button", { name: "Release", exact: true }));
+  await expect(list).toContainText("Answers released");
+
+  await option("Take it back");
+  const back = page.getByRole("dialog", { name: "Take it back?" });
+  await expect(back).toContainText("every student's work on it goes too");
+  await press(page, back.getByRole("button", { name: "Take it back" }));
+  await expect(page.getByText("Nothing has been given to this class yet.")).toBeVisible();
+});
+
+test("an assignment is copied, renamed and deleted, and what was given stays unless asked", async ({
+  page,
+  people,
+}) => {
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", ["Bo K."]);
+  const at = await makeAssignment(page, "Original");
+  await addOnBoard(page, "Copied too", "1");
+  await saved(page);
+  await page.goto(`${at}/give`);
+  await press(page, button(page, "Give assignment"));
+  await expect(page.getByRole("note")).toContainText("Given to 1 student");
+  await page.goto("/class/assignments");
+  const option = async (title: string, name: string) => {
+    await press(page, button(page, `Options for ${title}`));
+    await press(page, page.getByRole("dialog").getByRole("button", { name, exact: true }));
+  };
+  await option("Original", "Duplicate");
+  await expect(link(page, "Copy of Original")).toBeVisible();
+  await option("Copy of Original", "Rename");
+  const naming = page.getByRole("dialog", { name: "Rename assignment" });
+  await type(page, naming.getByRole("textbox", { name: "Title" }), "The copy");
+  await press(page, naming.getByRole("button", { name: "Rename" }));
+  await press(page, link(page, "The copy"));
+  await opened(page);
+  await expect(boxes(page)).toContainText("Copied too");
+
+  await page.goto("/class/assignments");
+  await option("Original", "Delete");
+  const dialog = page.getByRole("dialog", { name: "Delete this assignment?" });
+  await expect(dialog).toContainText("stays there, with the students' work");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await press(page, dialog.getByRole("button", { name: "Delete assignment" }));
+  await expect(link(page, "Original")).toHaveCount(0);
+  expect((await api<{ given: unknown[] }>(page, "GET", `classes/${made.id}/given`)).given).toHaveLength(1);
+});
