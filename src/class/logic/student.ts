@@ -127,8 +127,18 @@ export async function loadStudent(): Promise<void> {
   await refresh();
 }
 
-/** Looks again at who is here and whether anything is waiting. */
-export async function refresh(): Promise<void> {
+let looking: Promise<void> = Promise.resolve();
+
+/**
+ * Looks again at who is here and whether anything is waiting. One look at a time: several parts of the page notice a
+ * sign-in ending at once (the sign-in check, the work list), and a second look must not undo what the first said.
+ */
+export function refresh(): Promise<void> {
+  looking = looking.then(look);
+  return looking;
+}
+
+async function look(): Promise<void> {
   try {
     let found = await who();
     const answer = await askedBefore();
@@ -141,7 +151,9 @@ export async function refresh(): Promise<void> {
       });
       return;
     }
-    const ended = await signedOut();
+    // The first look cleared the device; one straight after it still says the sign-in ended.
+    const before = useStudent.getState().state;
+    const ended = (await signedOut()) || (before.status === "out" && before.ended);
     set({
       state: answer === "waiting" ? { status: "waiting", me: null } : { status: "out", teacher: found.teacher, ended },
     });
