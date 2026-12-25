@@ -144,6 +144,10 @@
   --mc-note-purple: #43306b;
   --mc-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
   color-scheme: dark;
+  --mc-sticker-card: #ffffff;
+  --mc-sticker-ink: #16181d;
+  --mc-sticker-edge: #5f6675;
+  --mc-sticker-badge: #ffe8a3;
 }
 
 /* High contrast: white and yellow on black, 7:1 for all text, and solid edges instead of shadows. */
@@ -187,6 +191,10 @@
   --mc-shadow: none;
   --mc-focus-width: 4px;
   color-scheme: dark;
+  --mc-sticker-card: #ffffff;
+  --mc-sticker-ink: #16181d;
+  --mc-sticker-edge: #5f6675;
+  --mc-sticker-badge: #ffe8a3;
 }
 
 /* Aa → Accessible sizes (src/settings/settings.ts): 56px targets, 8px apart, with names under every tool.

@@ -10,6 +10,7 @@ import {
   createGraph,
   createPicture,
   createShape,
+  createSticker,
   createTable,
   createText,
   createTiles,
@@ -17,6 +18,7 @@ import {
 import { emptyDocument, type DocObject, type Geometry, type WorkspaceDocument } from "../../doc/types";
 import { axeViolations } from "../../test/axe";
 import type { CanvasController, CanvasViewProps } from "../types";
+import { boardPicture } from "./boardPicture";
 import { ARROWHEAD_SIZE, drawnBounds, freehandPath } from "./drawing";
 import { drawObject } from "./objects";
 import SvgCanvas from "./SvgCanvas";
@@ -377,6 +379,41 @@ describe("objects on the SVG board", () => {
     expect(edge(negative[0]!).getAttribute("stroke-dasharray")).not.toBeNull();
     expect(edge(negative[0]!).getAttribute("fill")).toMatch(/^url\(#/);
     expect(edge(positive[0]!).getAttribute("stroke")).toBe(edge(negative[0]!).getAttribute("stroke"));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("stickers on the SVG board", () => {
+  const sticker = createSticker({ id: "s", position: { x: 30, y: 40 }, sticker: "goodEffort" });
+  const doc: WorkspaceDocument = { ...emptyDocument(), objects: { s: sticker }, order: ["s"] };
+
+  it("draws the icon and the words, in colors that don't depend on the theme", () => {
+    const { group } = renderBoard(doc);
+    const g = group("s");
+    expect(g.querySelector("text")).toHaveTextContent("Good effort");
+    expect(g.querySelector("svg.lucide-thumbs-up")).toHaveAttribute("stroke", "#16181d");
+    expect(g.querySelector('[data-part="box"]')).toHaveAttribute("fill", "#ffffff");
+    expect(g.querySelector('[data-part="sticker"]')!.getAttribute("transform")).toContain("scale(1)");
+  });
+
+  it("scales the whole of it with its size, keeping its words in the middle", () => {
+    const { group } = renderBoard({ ...doc, objects: { s: { ...sticker, size: { width: 440, height: 128 } } } });
+    expect(group("s").querySelector('[data-part="sticker"]')!.getAttribute("transform")).toBe(
+      "translate(0 0) scale(2)",
+    );
+  });
+
+  it("goes into a printed or copied picture with its words and icon", async () => {
+    const { container } = renderBoard(doc);
+    const svg = container.querySelector<SVGSVGElement>("svg.mc-board-svg")!;
+    const picture = await boardPicture([sticker], svg, container);
+    expect(picture!.svg).toContain("Good effort");
+    expect(picture!.svg).toContain("<path d="); // the icon's own drawing
+    expect(picture!.svg).not.toContain("data-part");
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = renderBoard(doc);
     expect(await axeViolations(container)).toEqual([]);
   });
 });
