@@ -7,7 +7,7 @@ import type { BoardBody, BoardList } from "./boards";
 import type { InvitationBody, InvitationsBody, MeBody, ProvidersBody } from "./auth";
 import type { ClassBody, StaffBody, StudentBody } from "./classes";
 import type { Part, Verdict } from "./checking";
-import type { Mark, NotCounted, QuestionResult, TeacherMark } from "./marking";
+import type { Entry, Mark, NotCounted, QuestionResult, TeacherMark } from "./marking";
 import {
   parseAnswerValue,
   parseQuestion,
@@ -345,10 +345,23 @@ export const parseGivenList = (value: unknown): { given: GivenSummary[] } => ({
   given: list(record(value).given, givenSummary),
 });
 
+/** One student in what was given, with where they have got to. `mark` has the teacher's marks in it already. */
+export interface GivenStudent {
+  workId: string;
+  studentId: string;
+  name: string;
+  status: WorkStatus;
+  mark: Mark;
+  late: boolean;
+  offline: boolean;
+  /** Something arrived after a test's time ran out. */
+  afterTime: boolean;
+}
+
 export interface GivenDetail extends GivenSummary {
   settings: Settings;
   questions: Question[];
-  students: { studentId: string; name: string; status: WorkStatus }[];
+  students: GivenStudent[];
 }
 
 export function parseGivenDetail(value: unknown): GivenDetail {
@@ -360,11 +373,87 @@ export function parseGivenDetail(value: unknown): GivenDetail {
     students: list(item.students, (entry) => {
       const student = record(entry);
       return {
+        workId: text(student.workId),
         studentId: text(student.studentId),
         name: text(student.name),
-        status: among(student.status, ["not_started", "started", "handed_in", "returned"] as const),
+        status: among(student.status, STATUSES),
+        mark: parseMark(student.mark),
+        late: flag(student.late),
+        offline: flag(student.offline),
+        afterTime: flag(student.afterTime),
       };
     }),
+  };
+}
+
+/** One student's work as their teachers, aides and case managers see it. */
+export interface StaffWork {
+  id: string;
+  studentId: string;
+  title: string;
+  status: WorkStatus;
+  settings: Settings;
+  /** This student's own: their numbers, and without the questions left out for them. */
+  questions: Question[];
+  /** Null for those who may not have the key (a case manager). */
+  keys: Keys | null;
+  /** Every answer that arrived, with who typed it (null: the student). */
+  entries: (Entry & { by: string | null })[];
+  results: Record<string, QuestionResult>;
+  mark: Mark;
+  /** The teacher's and aides' marks by question id; "" for the work as a whole. */
+  marks: Record<string, TeacherMark>;
+  late: boolean;
+  offline: boolean;
+  afterTime: boolean;
+  /** What arrived after a test's time is counted. */
+  acceptLate: boolean;
+  openedAt: number | null;
+  handedInAt: number | null;
+  handedInDeviceAt: number | null;
+  round: number;
+  returnedAt: number | null;
+}
+
+function parseEntry(value: unknown): StaffWork["entries"][number] {
+  const item = record(value);
+  return {
+    id: text(item.id),
+    questionId: text(item.questionId),
+    answer: parseAnswerValue(item.answer),
+    check: flag(item.check),
+    deviceAt: time(item.deviceAt),
+    n: count(item.n),
+    madeAt: time(item.madeAt),
+    receivedAt: time(item.receivedAt),
+    by: maybe(item.by, text),
+  };
+}
+
+export function parseStaffWork(value: unknown): StaffWork {
+  const item = record(value);
+  const questions = questionsOnly(item.questions);
+  return {
+    id: text(item.id),
+    studentId: text(item.studentId),
+    title: text(item.title),
+    status: among(item.status, STATUSES),
+    settings: parseSettings(item.settings),
+    questions,
+    keys: item.keys === null ? null : parseKeys(questions, item),
+    entries: list(item.entries, parseEntry),
+    results: byName(item.results, parseQuestionResult),
+    mark: parseMark(item.mark),
+    marks: byName(item.marks, parseTeacherMark),
+    late: flag(item.late),
+    offline: flag(item.offline),
+    afterTime: flag(item.afterTime),
+    acceptLate: flag(item.acceptLate),
+    openedAt: maybe(item.openedAt, time),
+    handedInAt: maybe(item.handedInAt, time),
+    handedInDeviceAt: maybe(item.handedInDeviceAt, time),
+    round: count(item.round),
+    returnedAt: maybe(item.returnedAt, time),
   };
 }
 

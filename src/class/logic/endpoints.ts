@@ -34,6 +34,7 @@ import {
   parseStudentMe,
   parseStudentWork,
   parseStudentWorkList,
+  parseStaffWork,
   parseSupports,
   parseStudents,
   parseUserId,
@@ -41,7 +42,14 @@ import {
   parseWaitingAnswer,
 } from "../../../shared/replies";
 import type { Keys, Question, Settings } from "../../../shared/questions";
-import { parseProfile, type GivenChange, type LeaveOut, type NewEntry, type ProfileBody } from "../../../shared/work";
+import {
+  parseProfile,
+  type GivenChange,
+  type LeaveOut,
+  type NewEntry,
+  type NewMark,
+  type ProfileBody,
+} from "../../../shared/work";
 import { call, fetchText } from "./api";
 
 const id = encodeURIComponent;
@@ -158,6 +166,13 @@ export const api = {
   addToGiven: (as: string, givenId: string, studentIds: string[], leaveOut: LeaveOut) =>
     call("POST", `given/${id(givenId)}/students?as=${id(as)}`, parseStatus, { studentIds, leaveOut }),
   takeBack: (as: string, givenId: string) => call("DELETE", `given/${id(givenId)}?as=${id(as)}`, parseStatus),
+  // One student's work, for the teacher: what the computer made of it, and the teacher's marks.
+  staffWork: (as: string, workId: string) => call("GET", `work/${id(workId)}?as=${id(as)}`, parseStaffWork),
+  saveMarks: (as: string, workId: string, marks: NewMark[]) =>
+    call("PUT", `work/${id(workId)}/marks?as=${id(as)}`, parseStatus, { marks }),
+  sendBack: (as: string, workId: string) => call("POST", `work/${id(workId)}/return?as=${id(as)}`, parseStatus),
+  acceptLate: (as: string, workId: string, accept: boolean) =>
+    call("POST", `work/${id(workId)}/accept-late?as=${id(as)}`, parseStatus, { accept }),
   profile: (studentId: string) => call("GET", `students/${id(studentId)}/profile`, parseProfile),
   saveProfile: (as: string, studentId: string, profile: ProfileBody) =>
     call("PUT", `students/${id(studentId)}/profile?as=${id(as)}`, parseProfile, profile),

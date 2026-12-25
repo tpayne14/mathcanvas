@@ -3,7 +3,9 @@ import type { StudentWorkBody } from "./work";
 import {
   parseAssignment,
   parseAssignments,
+  parseGivenDetail,
   parseGivenList,
+  parseStaffWork,
   parseKeys,
   parseCaseManagers,
   parseClassCodeOpen,
@@ -211,5 +213,110 @@ describe("a student's work", () => {
     expect(() => parseStudentWork({ ...held, unknown: "e9" })).toThrow();
     expect(() => parseSupports({ extraTime: 9, hints: true, calculator: true })).toThrow();
     expect(() => parseSupports({ extraTime: 1, hints: "yes", calculator: true })).toThrow();
+  });
+});
+
+// The shapes server/src/routes/given.ts (GET /api/given/:id) and server/src/routes/work.ts (teacherView) answer with.
+describe("what a teacher reads about students' work", () => {
+  const question = { id: "question-one-1234", type: "number", prompt: "2 + 2", points: 2 };
+  const open = { id: "question-two-1234", type: "open", prompt: "Why?", points: 3 };
+  const mark = { done: true, points: 2, outOf: 5, needsLook: true };
+  const student = {
+    workId: "w1",
+    studentId: "s1",
+    name: "Ana R.",
+    status: "handed_in",
+    mark,
+    late: true,
+    offline: false,
+    afterTime: false,
+  };
+  const detail = {
+    id: "g1",
+    classId: "c1",
+    title: "Lines",
+    due: null,
+    test: false,
+    givenAt: 10,
+    releasedAt: null,
+    settings: { check: "later", points: true },
+    questions: [question, open],
+    students: [student],
+  };
+  const work = {
+    id: "w1",
+    studentId: "s1",
+    title: "Lines",
+    status: "handed_in",
+    settings: { check: "later", points: true },
+    questions: [question, open],
+    keys: { [question.id]: { answer: "4", form: "equal", tolerance: 0 } },
+    entries: [
+      {
+        id: "entry-0001",
+        questionId: question.id,
+        answer: { text: "4" },
+        check: false,
+        deviceAt: 1,
+        n: 0,
+        madeAt: 2,
+        receivedAt: 3,
+        by: null,
+      },
+    ],
+    results: {
+      [question.id]: {
+        verdict: "right",
+        share: 1,
+        answer: { text: "4" },
+        entryId: "entry-0001",
+        triesUsed: 0,
+        notCounted: {},
+      },
+      [open.id]: { verdict: "none", share: 0, answer: null, entryId: null, triesUsed: 0, notCounted: {} },
+    },
+    mark,
+    marks: {
+      "": { done: null, points: 7, comment: null, by: "u1", at: 4 },
+      [open.id]: { done: false, points: null, comment: "Say why", by: "u2", at: 5 },
+    },
+    late: true,
+    offline: false,
+    afterTime: false,
+    acceptLate: false,
+    openedAt: 1,
+    handedInAt: 3,
+    handedInDeviceAt: 2,
+    round: 1,
+    returnedAt: null,
+  };
+
+  it("reads every student of what was given", () => {
+    expect(parseGivenDetail(detail).students).toEqual([student]);
+    const { workId: _, ...without } = student;
+    expect(() => parseGivenDetail({ ...detail, students: [without] })).toThrow();
+    expect(() => parseGivenDetail({ ...detail, students: [{ ...student, mark: null }] })).toThrow();
+    expect(() => parseGivenDetail({ ...detail, students: [{ ...student, late: 1 }] })).toThrow();
+  });
+
+  it("reads one student's work, with the key or without it", () => {
+    const read = parseStaffWork(work);
+    expect(read).toMatchObject({ ...work, settings: read.settings, questions: read.questions, keys: read.keys });
+    expect(read.keys).toEqual(work.keys);
+    expect(read.marks[""]!.points).toBe(7);
+    expect(parseStaffWork({ ...work, keys: null }).keys).toBeNull();
+  });
+
+  it("is refused when any part is wrong", () => {
+    for (const change of [
+      { status: "gone" },
+      { keys: {} },
+      { entries: [{ ...work.entries[0], by: 3 }] },
+      { marks: { "": { done: "yes", points: null, comment: null, by: "u", at: 1 } } },
+      { acceptLate: undefined },
+      { round: -1 },
+      { handedInAt: "now" },
+    ])
+      expect(() => parseStaffWork({ ...work, ...change }), JSON.stringify(change)).toThrow();
   });
 });
