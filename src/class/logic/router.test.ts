@@ -23,6 +23,7 @@ const routes: Route[] = [
   { name: "assignment-settings", assignmentId: "a1" },
   { name: "assignment-give", assignmentId: "a1" },
   { name: "work", classId: "abc" },
+  { name: "marking", classId: "abc", workId: "w_1" },
 ];
 
 describe("the class area's addresses", () => {
@@ -44,6 +45,10 @@ describe("the class area's addresses", () => {
       "/join/work/w1/x",
       "/join/work/a%20b",
       "/join/other",
+      "/class/abc/work/w1/x",
+      "/class/abc/work/a%20b",
+      "/class/boards/work/w1",
+      "/class/abc/people/w1",
     ])
       expect(parsePath(path), path).toEqual({ name: "not-found" });
     expect(parsePath("/class/")).toEqual({ name: "classes" });

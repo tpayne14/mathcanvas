@@ -17,4 +17,6 @@ export const may = (c: ClassBody, now = Date.now()) => ({
   change: leads(c) && isOpen(c, now),
   /** Download the list, see and take away staff, delete the class: ended or not. */
   manage: leads(c),
+  /** Type marks and comments on students' work (an aide's are recorded as theirs). Not a case manager. */
+  mark: (leads(c) || c.role === "aide") && isOpen(c, now),
 });

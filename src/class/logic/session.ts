@@ -6,6 +6,7 @@ import { clearSaved } from "./assignments/record";
 import { forgetMe, rememberedMe, rememberMe } from "./boards/identity";
 import { clearCopies } from "./boards/library";
 import { api } from "./endpoints";
+import { clearDrafts } from "./marking/drafts";
 
 export type Session =
   | { status: "loading" }
@@ -84,6 +85,7 @@ export async function signOut(everywhere: boolean): Promise<void> {
   // Copies of boards and assignments that are all online go with the sign-in; anything not sent yet stays.
   if (session.status === "signed-in") {
     clearSaved(session.me.user.id);
+    clearDrafts(session.me.user.id);
     await clearCopies(session.me.user.id).catch((e: unknown) => console.warn(e));
   }
   const { providers } = await api.providers();

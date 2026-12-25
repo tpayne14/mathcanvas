@@ -23,9 +23,12 @@ export type Route =
   | { name: "assignment-settings"; assignmentId: string }
   | { name: "assignment-give"; assignmentId: string }
   | { name: "work"; classId: string }
+  | { name: "marking"; classId: string; workId: string }
   | { name: "not-found" };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** First words under /class that are never a class's id. */
+const RESERVED = ["new", "invite", "approval", "school", "boards", "board", "assignments", "assignment"];
 const CLASS_PAGES = {
   "": "students",
   add: "add-students",
@@ -56,6 +59,9 @@ export function parsePath(pathname: string): Route {
       ? { name: ASSIGNMENT_PAGES[page as keyof typeof ASSIGNMENT_PAGES], assignmentId: second }
       : { name: "not-found" };
   }
+  // /class/:classId/work/:workId, one student's work being marked.
+  if (area === "class" && first && second === "work" && extra && rest.length === 3 && ID.test(first) && ID.test(extra))
+    return RESERVED.includes(first) ? { name: "not-found" } : { name: "marking", classId: first, workId: extra };
   if (area !== "class" || extra !== undefined) return { name: "not-found" };
   if (!first) return { name: "classes" };
   if (first === "new" && !second) return { name: "new-class" };
@@ -66,11 +72,7 @@ export function parsePath(pathname: string): Route {
   if (first === "approval" && second === "document") return { name: "approval-document" };
   if (first === "approval" && second && ID.test(second)) return { name: "approval", organizationId: second };
   if (first === "school" && second && ID.test(second)) return { name: "school", organizationId: second };
-  if (
-    ["new", "invite", "approval", "school", "boards", "board", "assignments", "assignment"].includes(first) ||
-    !ID.test(first)
-  )
-    return { name: "not-found" };
+  if (RESERVED.includes(first) || !ID.test(first)) return { name: "not-found" };
   const page = second ?? "";
   return Object.hasOwn(CLASS_PAGES, page)
     ? { name: CLASS_PAGES[page as keyof typeof CLASS_PAGES], classId: first }
@@ -121,6 +123,8 @@ export function pathOf(route: Route): string {
       return `/class/assignment/${route.assignmentId}/give`;
     case "work":
       return `/class/${route.classId}/work`;
+    case "marking":
+      return `/class/${route.classId}/work/${route.workId}`;
     case "not-found":
       return "/class";
   }
