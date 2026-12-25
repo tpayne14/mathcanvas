@@ -173,6 +173,31 @@ describe("what the server answers", () => {
     });
   }
 
+  it("handed in, then sent back: unlock sends what waited, in order, once", async () => {
+    const { server, names, a } = await start((s) => (s.locked = true));
+    a.map.set("two", "2");
+    await a.sync.kept();
+    await a.sync.send();
+    expect(a.sync.status()).toMatchObject({ server: "locked", unsent: 2 });
+    // Locked: unlock without the server's say changes nothing for good, it is refused again.
+    await a.sync.unlock();
+    expect(a.sync.status()).toMatchObject({ server: "locked", unsent: 2 });
+    expect(server.kept.size).toBe(0);
+    server.locked = false;
+    await a.sync.unlock();
+    expect(a.sync.status()).toMatchObject({ server: "synced", unsent: 0 });
+    expect(await queued(names)).toEqual([]);
+    expect(server.kept.size).toBe(2);
+    a.has(server.doc());
+  });
+
+  it("unlock does nothing when the queue didn't stop on locked", async () => {
+    const { server, a } = await start((s) => (s.offline = true));
+    await a.sync.unlock();
+    expect(server.asked).toEqual([]);
+    expect(a.sync.status().server).toBe("offline");
+  });
+
   it("gone: keeps the board on the device and sends nothing more", async () => {
     const { server, names, a } = await start((s) => (s.gone = true));
     expect(a.sync.status()).toMatchObject({ server: "gone", unsent: 1 });

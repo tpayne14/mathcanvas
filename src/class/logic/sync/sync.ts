@@ -85,6 +85,11 @@ export interface Sync {
   refresh(): Promise<void>;
   /** Back online, back on the tab, or asked to try again. */
   wake(): void;
+  /**
+   * Work sent back is no longer locked: the caller says so (it reads that from the server's view of the work), and
+   * what waited is sent. Nothing happens unless the queue stopped on "locked".
+   */
+  unlock(): Promise<void>;
   /** The page may be closing: what isn't written yet is put where it will be found. */
   backup(): void;
   close(): Promise<void>;
@@ -320,6 +325,22 @@ export function createSync(options: SyncOptions): Sync {
     emit();
   }
 
+  /**
+   * What the server refuses as "locked" stays in the queue, whole and in order, and sending stops there: nothing is
+   * dropped or set aside (setAside is for changes the server called bad, which no later try can mend). The server
+   * keeps what was made before the lock, and a change refused was made after it, which only a teacher sending the
+   * work back can allow; `unlock` then sends it. Until then it is on this device, and counted as unsent.
+   */
+  function unlock(): Promise<void> {
+    if (problem !== "locked") return Promise.resolve();
+    problem = null;
+    clearTimeout(retry);
+    retry = undefined;
+    delay = RETRY_FIRST;
+    emit();
+    return send();
+  }
+
   function send(): Promise<void> {
     sending = sending.then(async () => {
       await ready;
@@ -420,6 +441,7 @@ export function createSync(options: SyncOptions): Sync {
         .then(() => pull())
         .then(() => send());
     },
+    unlock,
     backup() {
       if (!waiting.length) return;
       try {
