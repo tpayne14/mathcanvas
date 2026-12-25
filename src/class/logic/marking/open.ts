@@ -22,7 +22,7 @@ export async function openMarking(userId: string, classId: string, workId: strin
     userId,
     work,
     api: {
-      load: () => api.staffWork(userId, workId),
+      load: () => api.staffWork(userId, workId, true),
       save: (marks) => api.saveMarks(userId, workId, marks),
       sendBack: () => api.sendBack(userId, workId),
       acceptLate: (accept) => api.acceptLate(userId, workId, accept),

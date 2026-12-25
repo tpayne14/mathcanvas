@@ -114,7 +114,10 @@ test("marking one student's work by keyboard, the student reading it, and sendin
   const five = page.getByRole("region", { name: "Question 5" });
   await expect(five).toContainText("Their answer: 11");
   await expect(five).toContainText("Check this again");
-  await expect(button(page, "Save marks")).toBeDisabled();
+  // Nothing to press and nothing said until something is typed.
+  await expect(button(page, "Save marks")).toHaveCount(0);
+  const saved = page.getByRole("status").filter({ hasText: "All marks saved." });
+  await expect(saved).toHaveCount(0);
   await checkScreen(page, testInfo, "marking-work");
 
   await tabTo(page, five.getByRole("radio", { name: "No mark" }));
@@ -124,15 +127,22 @@ test("marking one student's work by keyboard, the student reading it, and sendin
   await type(page, five.getByRole("textbox", { name: "Comment" }), "Count five twice.");
   const whole = page.getByRole("region", { name: "The whole work" });
   await type(page, whole.getByRole("textbox", { name: "Points for the whole work" }), "7");
-  // Points out of range for a question are said, and nothing is sent.
+  // Points out of range for a question are said, and hold back only that question's mark.
   const points = five.getByRole("textbox", { name: "Points (0 to 2)" });
   await type(page, points, "3");
-  await press(page, button(page, "Save marks"));
-  await expect(page.getByRole("status").filter({ hasText: "Not saved" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Not saved: the points for Question 5 can't be read." }),
+  ).toBeVisible();
   await expect(five).toContainText("Type a number from 0 to 2.");
+  // The rest was saved: the whole work's 7 points are the mark.
+  await expect(about).toContainText("Mark now: 7 of 10 points.");
   await type(page, points, "0");
-  await press(page, button(page, "Save marks"));
-  await expect(page.getByRole("status").filter({ hasText: "Marks saved." })).toBeVisible();
+  await expect(saved).toBeVisible();
+  await expect(five).not.toContainText("Type a number from 0 to 2.");
+  await page.reload();
+  await expect(points).toHaveValue("0");
+  await expect(five.getByRole("textbox", { name: "Comment" })).toHaveValue("Count five twice.");
+  await expect(whole.getByRole("textbox", { name: "Points for the whole work" })).toHaveValue("7");
   await expect(about).toContainText("Mark now: 7 of 10 points.");
 
   // Practice checked right away: the student may know it at once.
@@ -156,7 +166,11 @@ test("marking one student's work by keyboard, the student reading it, and sendin
   await expect(five.getByRole("radio", { name: "Not yet" })).toBeChecked();
 });
 
-test("with no internet the marks are kept, and go when it is back", async ({ page, people, browser }) => {
+test("with no internet the marks are held, the browser asks before leaving, and they go when it is back", async ({
+  page,
+  people,
+  browser,
+}) => {
   test.setTimeout(240_000);
   const { made } = await setUp(page, browser, people);
   await page.goto(`/class/${made.id}/work`);
@@ -165,12 +179,58 @@ test("with no internet the marks are kept, and go when it is back", async ({ pag
   await expect(comment).toBeVisible();
   await page.context().setOffline(true);
   await comment.fill("Good start.");
-  await button(page, "Save marks").click();
-  await expect(page.getByRole("status").filter({ hasText: "No internet." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "No internet. Your marks aren't saved yet" })).toBeVisible();
+  // Nothing about the student is written to the device.
+  const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  expect(kept).not.toContain("Good start.");
+  const asked = page.waitForEvent("dialog");
+  void page.close({ runBeforeUnload: true });
+  const leaving = await asked;
+  expect(leaving.type()).toBe("beforeunload");
+  await leaving.dismiss();
   await page.context().setOffline(false);
-  await expect(page.getByRole("status").filter({ hasText: "Marks saved." })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("status").filter({ hasText: "All marks saved." })).toBeVisible({ timeout: 30_000 });
   await page.reload();
   await expect(comment).toHaveValue("Good start.");
+});
+
+test("leaving the page right after typing still saves", async ({ page, people, browser }) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ana R."));
+  const comment = page.getByRole("region", { name: "Question 1" }).getByRole("textbox", { name: "Comment" });
+  await expect(comment).toBeVisible();
+  const sent = page.waitForResponse((r) => r.url().includes("/marks") && r.request().method() === "PUT");
+  await comment.fill("Quick one.");
+  await link(page, "Back to the class's work").click();
+  expect((await sent).ok()).toBe(true);
+  await press(page, cell(page, "Ana R."));
+  await expect(comment).toHaveValue("Quick one.");
+});
+
+test("signed out while marking, the page stays with what was typed until they sign in again", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ana R."));
+  const comment = page.getByRole("region", { name: "Question 1" }).getByRole("textbox", { name: "Comment" });
+  await expect(comment).toBeVisible();
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await comment.fill("Held for later.");
+  await expect(page.getByRole("status").filter({ hasText: "You've been signed out." })).toBeVisible();
+  await expect(comment).toHaveValue("Held for later.");
+  // As signing in again in another tab does: the browser has the sign-in again.
+  await page.context().addCookies(cookies);
+  await press(page, button(page, "Try again"));
+  await expect(page.getByRole("status").filter({ hasText: "All marks saved." })).toBeVisible();
+  await page.reload();
+  await expect(comment).toHaveValue("Held for later.");
 });
 
 test("an aide marks, and can't send back", async ({ page, people, browser }) => {
@@ -185,8 +245,9 @@ test("an aide marks, and can't send back", async ({ page, people, browser }) => 
   await expect(heading(other, "Ana R.: Doubles")).toBeVisible();
   const first = other.getByRole("region", { name: "Question 1" });
   await first.getByRole("radio", { name: "Done" }).check();
-  await button(other, "Save marks").click();
-  await expect(other.getByRole("status").filter({ hasText: "Marks saved." })).toBeVisible();
+  await expect(other.getByRole("status").filter({ hasText: "All marks saved." })).toBeVisible();
+  await other.reload();
+  await expect(first.getByRole("radio", { name: "Done" })).toBeChecked();
   await expect(button(other, "Send back to fix")).toHaveCount(0);
   await close();
 });
