@@ -17,9 +17,11 @@ import { ApiFailure } from "../../logic/api";
 import { navigate } from "../../logic/router";
 import { useAction, useLoad } from "../hooks";
 import { CHECK, CHECKBOX, Go, LIST, NameField, Problem, ROW, Screen, Select, WRAP } from "../ui";
+import { ReadyMade } from "./ReadyMade";
 
 type Open =
   | { what: "new" }
+  | { what: "ready" }
   | { what: "menu" | "rename"; assignment: Listed }
   | { what: "delete"; assignment: Listed; classes: number };
 
@@ -171,9 +173,12 @@ export function AssignmentList({ me }: { me: MeBody }) {
         </p>
       ) : null}
       <Problem failure={failure ?? (open ? null : action.failure)} onRetry={() => void reload()} />
-      <p className="m-0">
+      <p className="m-0 flex flex-wrap gap-(--mc-size-gap)">
         <Button variant="primary" onClick={() => setOpen({ what: "new" })}>
           New assignment
+        </Button>
+        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "ready" })}>
+          Start from a ready-made set
         </Button>
       </p>
       {data && data.assignments.length === 0 ? <p>No assignments yet.</p> : null}
@@ -209,6 +214,9 @@ export function AssignmentList({ me }: { me: MeBody }) {
           busy={action.busy}
           failure={action.failure}
         />
+      ) : null}
+      {open?.what === "ready" ? (
+        <ReadyMade me={me} onAdded={(title) => done(`Added ${title}`)} onClose={close} />
       ) : null}
       {open?.what === "menu" && current ? (
         <Dialog open title="Assignment options" onClose={close}>
