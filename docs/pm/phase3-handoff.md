@@ -20,7 +20,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
-- **Q2b:** pushed: reply checks and client calls; `src/class/logic/assignments/` (content, record on the device, saving with versions, board agreement, `openAssignment`), with its property test; a field `studentsMayChange` on board objects. **Next:** the screens (`/class/assignments`, the assignment's board and its + menu, form, settings, give, the class's Work tab, supports), then browser tests and docs.
+- **Q2b:** pushed: the logic (`src/class/logic/assignments/`) and the screens (`/class/assignments`, `/class/assignment/:id` with its form, settings and give pages, the class's Work tab, supports on a student). **Not yet tried in a browser.** **Next:** `e2e-class/assignments.spec.ts`, breaking the protections, docs.
 - P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons); then step O1 (opens with no internet).
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.

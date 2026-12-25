@@ -62,6 +62,7 @@ import type {
   GraphFunction,
   GraphParameter,
   ObjectId,
+  Point,
   ObjectStyle,
   Link,
   Port,
@@ -86,6 +87,7 @@ import {
   useSettings,
 } from "./settings/settings";
 import { addPositionFor, defaultAddSize, type AddItem } from "./ui/addObject";
+import type { ObjectMenuAction } from "./ui/objectMenu";
 import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { ConnectDialog } from "./ui/ConnectDialog";
 import { DetailsName, Inspector } from "./ui/Inspector";
@@ -231,6 +233,11 @@ export interface BoardKeeper {
   warning: ReactNode;
   /** This board's own menu items, in place of New board and Classes. */
   menuItems: MenuItem[];
+  /** Rows of its own in the + menu, and what choosing one does, with where the board is looking. */
+  addItems?: readonly AddItem[];
+  onAdd?(item: AddItem, position: Point): void;
+  /** Actions of its own in an object's ··· and right-click menu. */
+  objectActions?(ids: readonly ObjectId[]): ObjectMenuAction[];
 }
 
 export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProps) {
@@ -1400,6 +1407,10 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
     const { kind } = row;
     const position = addPositionFor(center, doc.order.length);
     const size = defaultAddSize(kind);
+    if (kind === "question") {
+      keeper?.onAdd?.(row, position);
+      return;
+    }
     // The menu has closed and focus is back on the + button: what opens next takes it a frame later.
     const afterwards = (fn: () => void) => requestAnimationFrame(fn);
     const show = (obj: DocObject, type: boolean) => {
@@ -1752,7 +1763,14 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const cornersBesideDock = wideScreen && buttonSize === "compact";
   const panelButton = useRef<HTMLButtonElement>(null);
   const dock = (
-    <ToolDock tool={shownTool} onTool={chooseTool} onAdd={addFromMenu} canvasReady={canvasReady} inert={covered} />
+    <ToolDock
+      tool={shownTool}
+      onTool={chooseTool}
+      onAdd={addFromMenu}
+      addItems={keeper?.addItems}
+      canvasReady={canvasReady}
+      inert={covered}
+    />
   );
 
   /** The top bar's Board panel button: opens the panel (on the tab it was on) or closes it. */
@@ -1999,6 +2017,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                       details: () => setDrawer("details", true),
                       linkedHere,
                       unlink: unlinkFromGraph,
+                      ...(keeper?.objectActions && { extra: (ids) => keeper.objectActions!(ids) }),
                     }}
                     onEditLink={editLink}
                     onLinkGraph={askForGraph}
@@ -2120,6 +2139,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   onReplace={replacePicture}
                   linkedHere={linkedHere(selectedObjects.length === 1 ? selectedObjects[0] : undefined)}
                   onUnlink={unlinkFromGraph}
+                  {...(keeper?.objectActions && { extraActions: keeper.objectActions })}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
                   hidden={Boolean(

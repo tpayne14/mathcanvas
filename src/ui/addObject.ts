@@ -20,9 +20,11 @@ export type AddKind =
   | "frame"
   | "template"
   | "worksheet"
+  /** An assignment's board only: a question of one of the kinds (`question`). */
+  | "question"
   | ShapeKind;
 
-export type AddGroup = "Math" | "Writing and shapes" | "Pictures and more" | "For teachers";
+export type AddGroup = "Questions" | "Math" | "Writing and shapes" | "Pictures and more" | "For teachers";
 
 /** One row of the Add menu. */
 export interface AddItem {
@@ -38,6 +40,8 @@ export interface AddItem {
   keywords: readonly string[];
   /** Templates: which one. */
   template?: TemplateId;
+  /** Questions: which kind. */
+  question?: string;
 }
 
 /** The groups, in the order they are shown. "For teachers" is left out for a student. */

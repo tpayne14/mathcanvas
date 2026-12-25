@@ -98,6 +98,8 @@ export interface ObjectMenuHost {
   /** The board's grid: undefined when the board can't show one. */
   grid?: boolean;
   snap?: boolean;
+  /** Actions of whoever opened the board (an assignment's). */
+  extra?(ids: readonly ObjectId[]): ObjectMenuAction[];
 }
 
 const key = (action: BoardAction) => SHORTCUTS[action];
@@ -161,7 +163,11 @@ export function objectMenu(
   if (allLocked) {
     return {
       tiles: [board("lock", "Unlock", LockOpen), board("png", "Copy as picture", ImageIcon)],
-      groups: [{ items: [board("copy", "Copy", ClipboardCopy)] }, ...(details.length ? [{ items: details }] : [])],
+      groups: [
+        { items: [board("copy", "Copy", ClipboardCopy)] },
+        ...(details.length ? [{ items: details }] : []),
+        ...(host.extra?.(selection).length ? [{ name: "Assignment", items: host.extra(selection) }] : []),
+      ],
     };
   }
 
@@ -290,6 +296,8 @@ export function objectMenu(
   if (kind.length) groups.push({ name: "Change", items: kind });
 
   if (details.length) groups.push({ name: "Details", items: details });
+  const extra = host.extra?.(selection) ?? [];
+  if (extra.length) groups.push({ name: "Assignment", items: extra });
   groups.push({ name: "Delete", items: [board("delete", "Delete", Trash2, { danger: true })] });
   return { tiles, groups };
 }

@@ -54,7 +54,7 @@ import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
 import { publishObjectMenu, selectionKey } from "./objectMenu";
 import { ObjectMenuButton } from "./ObjectMenu";
-import { objectMenu } from "../objectMenu";
+import { objectMenu, type ObjectMenuHost } from "../objectMenu";
 import { useCopiedStyle } from "../../canvas/svg/copiedStyle";
 import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
 import { overlaps, placeBar } from "./contextBarPlacement";
@@ -98,6 +98,7 @@ export function ContextBar({
   onRename,
   onReplace,
   linkedHere,
+  extraActions,
   onUnlink,
 }: {
   objects: readonly DocObject[];
@@ -135,6 +136,7 @@ export function ContextBar({
   onReplace?(id: string, file: File): void;
   /** For a selected graph: the tables and equations linked to it, each with an Unlink in More. */
   linkedHere?: readonly { id: string; name: string }[];
+  extraActions?: ObjectMenuHost["extra"];
   onUnlink?(id: string): void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -336,6 +338,7 @@ export function ContextBar({
     unlink: onUnlink,
     showingEquations,
     styleCopied,
+    ...(extraActions && { extra: extraActions }),
   });
 
   // The Board panel's list opens this same menu from a row's More button.

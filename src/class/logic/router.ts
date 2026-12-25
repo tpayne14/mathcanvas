@@ -16,6 +16,12 @@ export type Route =
   | { name: "join" }
   | { name: "boards" }
   | { name: "board"; boardId: string }
+  | { name: "assignments" }
+  | { name: "assignment"; assignmentId: string }
+  | { name: "assignment-form"; assignmentId: string }
+  | { name: "assignment-settings"; assignmentId: string }
+  | { name: "assignment-give"; assignmentId: string }
+  | { name: "work"; classId: string }
   | { name: "not-found" };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -25,22 +31,41 @@ const CLASS_PAGES = {
   people: "people",
   joining: "joining",
   settings: "class-settings",
+  work: "work",
+} as const;
+
+const ASSIGNMENT_PAGES = {
+  "": "assignment",
+  form: "assignment-form",
+  settings: "assignment-settings",
+  give: "assignment-give",
 } as const;
 
 export function parsePath(pathname: string): Route {
   const [area, first, second, extra] = pathname.split("/").slice(1);
   const rest = pathname.split("/").slice(2).filter(Boolean);
   if (area === "join" && rest.length === 0) return { name: "join" };
+  // /class/assignment/:id and the pages of one assignment.
+  if (area === "class" && first === "assignment") {
+    const page = extra ?? "";
+    return second && ID.test(second) && pathname.split("/").length <= 5 && Object.hasOwn(ASSIGNMENT_PAGES, page)
+      ? { name: ASSIGNMENT_PAGES[page as keyof typeof ASSIGNMENT_PAGES], assignmentId: second }
+      : { name: "not-found" };
+  }
   if (area !== "class" || extra !== undefined) return { name: "not-found" };
   if (!first) return { name: "classes" };
   if (first === "new" && !second) return { name: "new-class" };
   if (first === "invite" && !second) return { name: "invitations" };
   if (first === "boards" && !second) return { name: "boards" };
+  if (first === "assignments" && !second) return { name: "assignments" };
   if (first === "board" && second && ID.test(second)) return { name: "board", boardId: second };
   if (first === "approval" && second === "document") return { name: "approval-document" };
   if (first === "approval" && second && ID.test(second)) return { name: "approval", organizationId: second };
   if (first === "school" && second && ID.test(second)) return { name: "school", organizationId: second };
-  if (["new", "invite", "approval", "school", "boards", "board"].includes(first) || !ID.test(first))
+  if (
+    ["new", "invite", "approval", "school", "boards", "board", "assignments", "assignment"].includes(first) ||
+    !ID.test(first)
+  )
     return { name: "not-found" };
   const page = second ?? "";
   return Object.hasOwn(CLASS_PAGES, page)
@@ -78,6 +103,18 @@ export function pathOf(route: Route): string {
       return "/class/boards";
     case "board":
       return `/class/board/${route.boardId}`;
+    case "assignments":
+      return "/class/assignments";
+    case "assignment":
+      return `/class/assignment/${route.assignmentId}`;
+    case "assignment-form":
+      return `/class/assignment/${route.assignmentId}/form`;
+    case "assignment-settings":
+      return `/class/assignment/${route.assignmentId}/settings`;
+    case "assignment-give":
+      return `/class/assignment/${route.assignmentId}/give`;
+    case "work":
+      return `/class/${route.classId}/work`;
     case "not-found":
       return "/class";
   }

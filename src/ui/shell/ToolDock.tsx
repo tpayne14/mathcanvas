@@ -20,6 +20,8 @@ export interface ToolDockProps {
   onTool(tool: AppTool): void;
   /** Something chosen from the Add menu (the + button). */
   onAdd(item: AddItem): void;
+  /** Rows of whoever opened the board, in the Add menu. */
+  addItems?: readonly AddItem[] | undefined;
   canvasReady: boolean;
   inert?: boolean;
 }
@@ -31,7 +33,7 @@ export interface ToolDockProps {
  * for Rectangle, Diamond, Oval, Line and Arrow (its kinds open in the tool style bar above, and R, D, O,
  * L and A still choose each). The dock is centered when it fits; when it doesn't it wraps into rows, and on a phone it scrolls sideways instead.
  */
-export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockProps) {
+export function ToolDock({ tool, onTool, onAdd, addItems, canvasReady, inert }: ToolDockProps) {
   const letters = useSettings((s) => s.letterShortcuts);
   const workspace = workspaceOf(useSettings((s) => s.workspace));
   const nav = useRef<HTMLElement>(null);
@@ -139,6 +141,7 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
             if (returnFocus) addButton.current?.focus();
           }}
           onChoose={onAdd}
+          extra={addItems}
         />
       </div>
     </nav>
