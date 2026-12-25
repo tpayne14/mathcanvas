@@ -205,6 +205,111 @@ html[data-motion="reduce"] .mc-key-hint {
   transition: none;
 }
 
+/* Out of room (large text and buttons on a short or narrow screen; src/ui/shell/useCramped.ts sets
+   data-cramped): the top row and the bottom controls are two trays that wrap and scroll up and down, never
+   sideways, with the Board panel between them. A tray shows its own edge and scroll bar, so it's plain there's
+   more, and whatever takes the focus is scrolled to. */
+[data-shell][data-cramped] [data-tray] {
+  pointer-events: auto;
+  flex-shrink: 0;
+  overflow: hidden auto;
+  scrollbar-width: auto;
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  background: var(--mc-bg);
+  padding: 0.25rem;
+}
+[data-shell][data-cramped] [data-tray="top"] {
+  max-height: var(--mc-top-max);
+}
+[data-shell][data-cramped] [data-tray="bottom"] {
+  max-height: var(--mc-bottom-max);
+  /* Under the bar over a selection: on a very short window there isn't room for that bar beside the trays. */
+  z-index: var(--mc-z-dock);
+}
+/* The command field's suggestions hang out of the top tray rather than being clipped by it. */
+[data-shell][data-cramped] [data-tray="top"]:has([role="combobox"][aria-expanded="true"]) {
+  max-height: none;
+  overflow: visible;
+}
+/* The menu and the Settings panel can't hang from buttons in a tray, which would clip them: they take the
+   window, leaving a strip below to tap to close them. */
+[data-shell][data-cramped] [data-testid="main-menu"],
+[data-shell][data-cramped] [data-aa-panel] {
+  position: fixed;
+  top: 0.5rem;
+  margin: 0;
+  max-height: calc(100dvh - var(--mc-size-target) - 1rem) !important;
+}
+[data-shell][data-cramped] [data-testid="main-menu"] {
+  left: 0.5rem;
+}
+[data-shell][data-cramped] [data-aa-panel] {
+  right: 0.5rem;
+}
+/* The row with an open menu is painted over the rows after it. */
+[data-shell][data-cramped] [data-canvas-bar="top"]:has([aria-expanded="true"]:not([aria-controls="board-panel"])) {
+  z-index: calc(var(--mc-z-top) + 1);
+}
+/* What is in a tray keeps its own height: the tray scrolls instead of squeezing it. */
+[data-shell][data-cramped] [data-tray] > * {
+  flex-shrink: 0;
+}
+[data-shell][data-cramped] [data-testid="top-corners"],
+[data-shell][data-cramped] [data-corners] {
+  flex-wrap: wrap;
+  gap: max(0.5rem, var(--mc-size-gap));
+}
+[data-shell][data-cramped] [data-canvas-bar="top"] {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+[data-shell][data-cramped] [data-testid="top-corners"] > :last-child {
+  margin-inline-start: auto;
+}
+/* The command field gives up width so the top islands can share a line. */
+[data-shell][data-cramped] [data-canvas-bar="top"] .mc-command-input {
+  width: 12.5em;
+}
+[data-shell][data-cramped] [data-hint-slot] {
+  display: none;
+}
+/* A phone's "Back to board" takes a line of its own. */
+[data-shell][data-cramped] [data-hint-slot]:has(button) {
+  display: block;
+  order: 1;
+  flex-basis: 100%;
+}
+[data-shell][data-cramped] [data-corners] {
+  position: static;
+}
+[data-shell][data-cramped] [data-corners] [role="group"],
+[data-shell][data-cramped] [data-testid="history-island"] {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+/* A warning that the board isn't being saved doesn't scroll away in a tray: it floats just under the top one. */
+[data-shell][data-cramped] [data-save-warning] {
+  position: fixed;
+  top: var(--mc-panel-top);
+  left: 0.5rem;
+  max-width: calc(100% - 1rem);
+}
+[data-shell][data-cramped] [data-dock-column] {
+  max-width: 100%;
+}
+[data-shell][data-cramped] #board-panel > :first-child {
+  flex-wrap: wrap;
+  gap: max(0.5rem, var(--mc-size-gap));
+}
+/* The Board panel's content scrolls under its tabs instead of being squeezed. */
+[data-shell][data-cramped] #board-panel [role="tabpanel"],
+[data-shell][data-cramped] #board-panel #outline-region,
+[data-shell][data-cramped] #board-panel #details-region {
+  flex: none;
+  overflow: visible;
+}
+
 /* Dwell to click (src/access/dwell.ts): a ring over what the pointer rests on, filling left to right over the wait.
    The thick outline and the filling are the cue, not the color; with Reduce motion the outline is dashed and
    stays still, with no fill. */

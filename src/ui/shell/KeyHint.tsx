@@ -13,25 +13,29 @@ export function KeyHint({
   className = "",
   testId,
   max,
+  ellipsisOk,
 }: {
   hint: Hint;
   className?: string;
   testId?: string;
   /** Show only the first parts (a phone has room for two). */
   max?: number;
+  /** Why this line may end in an ellipsis, for the layout check (scripts/check-overlap.mjs). */
+  ellipsisOk?: string;
 }) {
   const parts = max ? hint.slice(0, max) : hint;
   return (
     <p
       aria-hidden="true"
       data-testid={testId}
+      data-ellipsis-ok={ellipsisOk}
       className={`mc-key-hint pointer-events-none text-center text-(length:--mc-text-sm) text-(color:--mc-hint) names:text-fg ${className}`}
     >
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i ? " · " : null}
           {part.key ? (
-            <kbd className="rounded-(--mc-radius-sm) border border-(color:--mc-hint) px-1 py-px font-mono text-[0.9em]">
+            <kbd className="rounded-(--mc-radius-sm) border border-(color:--mc-hint) px-1 py-px font-mono">
               {part.key}
             </kbd>
           ) : null}
@@ -88,6 +92,7 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
       max={phone ? 2 : undefined}
       className="relative z-(--mc-z-hint) -my-1 mx-auto truncate py-1"
       testId="key-hint"
+      ellipsisOk="a hint for the eyes only; the same help is in the labels and the canvas's description"
     />
   );
 }

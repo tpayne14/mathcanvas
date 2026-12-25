@@ -71,7 +71,8 @@ test.describe("T-C: menus, panels and the board", () => {
   test("T4: a right-click menu at a large text size scrolls too", async ({ page }) => {
     await shortScreenAtLargeText(page, 420);
     const shape = (await page.locator(".mc-objects > [data-object-id]").first().boundingBox())!;
-    await page.mouse.click(shape.x + shape.width / 2, shape.y + shape.height / 2, { button: "right" });
+    // Near its top: in so short a window the tray with the tools covers the board's lower half.
+    await page.mouse.click(shape.x + shape.width / 2, shape.y + 12, { button: "right" });
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
     const box = (await menu.boundingBox())!;
