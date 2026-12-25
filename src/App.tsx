@@ -126,6 +126,7 @@ import { useBigKeyboard } from "./ui/math/bigKeyboard";
 import { chooseSuggestion, lastMathField } from "./ui/math/prediction";
 import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
+import { useCramped } from "./ui/shell/useCramped";
 import { isOverFloatingUi } from "./ui/floatingUi";
 import type { HintContext } from "./ui/hints";
 import { setCanvasZoom } from "./ui/canvasZoom";
@@ -213,6 +214,9 @@ function isTextEntry(target: EventTarget | null): boolean {
 const PANEL_PLACE =
   "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(var(--mc-island-top,calc(100%-var(--mc-size-target)-4rem))-var(--mc-size-target)-2.25rem-var(--mc-size-gap))]";
 const PHONE_DRAWER = "pt-[calc(var(--mc-size-target)+2rem)]";
+/** With the rows in trays (useCramped), the panel sits between them; a phone's drawer scrolls as a whole. */
+const PANEL_PLACE_CRAMPED = "top-(--mc-panel-top) max-h-(--mc-panel-max)";
+const PHONE_DRAWER_CRAMPED = "top-(--mc-panel-top)! overflow-y-auto [&>*]:shrink-0 [&>div:last-child]:overflow-visible";
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_SLOP = 30;
 
@@ -1791,6 +1795,13 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   // The Board panel floats over the board and moves nothing, so it doesn't change where the corners sit.
   const cornersBesideDock = wideScreen && buttonSize === "compact";
   const panelButton = useRef<HTMLButtonElement>(null);
+  // Large text and buttons on a short or narrow screen: the floating rows become two scrolling trays (useCramped).
+  const shellArea = useRef<HTMLDivElement>(null);
+  const topTray = useRef<HTMLDivElement>(null);
+  const cramped = useCramped(shellArea, topTray, bottomBar, {
+    panel: panelOpen ? (phone ? "drawer" : "floating") : null,
+    redo: `${textScale} ${buttonSize} ${tool} ${placement ?? ""} ${covered}`,
+  });
   const dock = (
     <ToolDock
       tool={shownTool}
@@ -1841,13 +1852,13 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
         <div className="flex min-w-0 flex-1 flex-col">
           {/* The canvas fills this area; the tools float over it until the tool dock (Step 2) replaces them. */}
           <div className="flex min-h-0 flex-1 flex-row">
-            <div className="@container relative min-h-0 min-w-0 flex-1">
+            <div ref={shellArea} data-shell="" className="@container relative min-h-0 min-w-0 flex-1">
               <div
                 className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-2 p-2"
                 data-floating-bar=""
                 inert={covered}
               >
-                <div className="flex flex-col gap-2">
+                <div ref={topTray} data-tray="top" className="flex flex-col gap-2">
                   <div className={geometryOpen || graphing || tilesOpen ? "hidden" : "contents"}>
                     <TopCorners
                       menuItems={menuItems}
@@ -1904,8 +1915,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                 </div>
 
                 <div
-                  className={`relative z-(--mc-z-drawer) flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
+                  className={`relative z-(--mc-z-drawer) flex flex-col gap-[max(0.5rem,var(--mc-size-gap))] ${phoneDrawerOpen ? "hidden" : ""}`}
                   data-canvas-bar="bottom"
+                  data-tray="bottom"
                   ref={bottomBar}
                 >
                   {/* On a wide screen what the mic hears shows in the command field (top left); on a phone, whose field
@@ -1913,6 +1925,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   {phone ? <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" /> : null}
                   {/* The corners: on a wide screen at the dock's level, otherwise in a row above it. */}
                   <div
+                    data-corners=""
                     className={`${covered ? "invisible " : ""}${
                       cornersBesideDock
                         ? "absolute inset-x-0 bottom-0 flex items-end justify-between gap-2"
@@ -1930,9 +1943,14 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                       <RenamePageHost pages={pages} current={page} actions={actions} />
                       {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                       {keeper ? (
-                        <div className="pointer-events-auto self-center">{keeper.warning}</div>
+                        <div data-save-warning="" className="pointer-events-auto self-center">
+                          {keeper.warning}
+                        </div>
                       ) : saveStatus === "unavailable" ? (
-                        <div className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
+                        <div
+                          data-save-warning=""
+                          className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger"
+                        >
                           {saveNote}
                         </div>
                       ) : null}
@@ -1951,6 +1969,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   </div>
                   {/* The tool style bar (for the drawing tool in hand) just above the dock, which is centered. */}
                   <div
+                    data-dock-column=""
                     className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing || tilesOpen ? "hidden" : ""}`}
                   >
                     {toolStyle && !placement && tool !== "select" && canvasReady && !boardInert ? (
@@ -2281,8 +2300,8 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   selected={selectedObjects}
                   takeFocus={!quietDrawers}
                   returnFocus={panelButton}
-                  phoneClassName={phone ? PHONE_DRAWER : undefined}
-                  floatingClassName={PANEL_PLACE}
+                  phoneClassName={phone ? (cramped ? PHONE_DRAWER_CRAMPED : PHONE_DRAWER) : undefined}
+                  floatingClassName={cramped ? PANEL_PLACE_CRAMPED : PANEL_PLACE}
                   inert={covered}
                   onBack={() => {
                     setPanel(true, "list");

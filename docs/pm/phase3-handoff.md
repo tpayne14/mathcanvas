@@ -23,7 +23,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
 - Q3 is done (25 December 2026); what it left for the steps after it is under Q3 in section 4.
-- P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons): taken over 25 December 2026 by session_01DrsTcgVg3kd89gcrtD5GRr; then step O1 (opens with no internet).
+- P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons): done (out of room, the top row and bottom controls become scrolling trays); then step O1 (opens with no internet).
 - Q4 (claimed 25 December 2026, session_01DrsTcgVg3kd89gcrtD5GRr): being planned.
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
@@ -202,4 +202,4 @@ The administrator's document, the drafts for a lawyer, and the check against OWA
 
 ### Loose end: the largest sizes
 
-At 1366 by 768, text at 200% and Largest buttons, the board's dock is out of view and the Board panel is cut off. A first fix was lost before it was pushed. Confirm it, fix it, and add a browser test that runs `scripts/check-overlap.mjs`'s check on the board at the plan's sizes.
+Done: where the floating rows run out of room they become two trays that wrap and scroll up and down, with the Board panel between them (`src/ui/shell/useCramped.ts`); `e2e/largest-sizes.spec.ts` runs the layout check on the board at the plan's sizes.

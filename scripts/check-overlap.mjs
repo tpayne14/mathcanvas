@@ -21,6 +21,9 @@
  * 5. What floats over a canvas may cover what is on the canvas (not the object that has the focus, above).
  * 6. Ink (data-ink: a pen mark) is drawn on the work it marks, and may lie across it.
  * 7. data-not-product (the prototype's own strip) isn't sized by the button-size setting; it keeps 37px and more.
+ * 8. A skip link (.skip-link) waits off the screen until it has the focus, so it isn't checked.
+ * 9. The app's own board (.mc-board) is the drawing surface under everything: what is on it is panned to, and its
+ *    layers aren't pictures on top of one another. The chrome over it is checked.
  */
 export async function findLayoutProblems(page) {
   return page.evaluate(inPage);
@@ -46,7 +49,9 @@ function inPage() {
     return false;
   };
   const visible = (el) =>
-    el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !screenReaderOnly(el);
+    el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+    !screenReaderOnly(el) &&
+    !el.closest(".skip-link, .mc-board");
   const px = (rect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
   const cut = (a, b) => ({
     left: Math.max(a.left, b.left),
@@ -62,8 +67,12 @@ function inPage() {
   /** The part of a box that is on show, given the ancestors that scroll or clip it; faults for what is lost. */
   function onShow(el, rect, what) {
     let shown = rect;
+    // Text ended with an ellipsis that says why (exception 3) isn't off the screen for what the ellipsis drops.
+    let trimmed = false;
     const scrolls = { x: false, y: false };
-    for (let a = el.parentElement; a && a !== document.body && a !== root; a = a.parentElement) {
+    // A line that ends in an ellipsis clips its own words.
+    const first = el.dataset.ellipsisOk ? el : el.parentElement;
+    for (let a = first; a && a !== document.body && a !== root; a = a.parentElement) {
       // What is on the canvas is panned to; the canvas's edge isn't a cut (the focus check below holds it to that).
       if (a.matches("[data-canvas-world]")) return rect;
       const s = getComputedStyle(a);
@@ -72,6 +81,7 @@ function inPage() {
       if (!clipsX && !clipsY) continue;
       const box = a.getBoundingClientRect();
       const out = beyond(shown, box);
+      if (a.dataset.ellipsisOk) trimmed = true;
       const hardX = s.overflowX === "hidden" || s.overflowX === "clip";
       const hardY = s.overflowY === "hidden" || s.overflowY === "clip";
       if (((out.x && hardX && !scrolls.x) || (out.y && hardY && !scrolls.y)) && !a.dataset.ellipsisOk)
@@ -85,6 +95,7 @@ function inPage() {
         bottom: clipsY ? box.bottom : Infinity,
       });
     }
+    if (trimmed) rect = shown;
     if (!dialog) {
       if (!scrolls.x && (rect.left < -1 || rect.right > innerWidth + 1))
         problems.push(`off the side of the screen: ${what}`);

@@ -70,7 +70,9 @@ export function TopCorners(props: TopCornersProps) {
           onReturnFocus={props.onReturnFocus}
         />
       </header>
-      <div className="min-w-0 flex-1 self-center">{props.hint}</div>
+      <div data-hint-slot="" className="min-w-0 flex-1 self-center">
+        {props.hint}
+      </div>
       <div data-canvas-bar="top" inert={props.inert} className={`${ISLAND} z-(--mc-z-top)`}>
         <ToolButton
           nameBySize
