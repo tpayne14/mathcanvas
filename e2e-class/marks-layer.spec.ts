@@ -92,7 +92,8 @@ async function reviewFits(page: Page, testInfo: TestInfo) {
       const problems = ((await findLayoutProblems(page)) as string[]).filter(
         // The open menu lies over the board's own controls and drawing, as any menu does: those aren't its overlaps.
         (p) =>
-          /kept apart|Marking|Saved online/.test(p.split(" by <")[0]!) && !/and picture <svg|"(Zoom|Undo|Redo)/.test(p),
+          /kept apart|Marking|Saved online/.test(p.split(" by <")[0]!) &&
+          !/and picture <svg|"(Zoom|Undo|Redo|Reset zoom)|text "100"/.test(p),
       );
       expect(problems, `the review page at ${width} wide, text ${scale}00%`).toEqual([]);
     }
