@@ -159,6 +159,7 @@ function Marked({
         ))}
       </ul>
       <Go to={{ name: "work-board", classId, workId: work.id }}>Open their board</Go>
+      <Go to={{ name: "work-replay", classId, workId: work.id }}>Replay their work</Go>
       {work.questions.map((q, i) => (
         <section
           key={q.id}

@@ -8,6 +8,7 @@ import {
   parseAssignments,
   parseGivenDetail,
   parseGivenList,
+  parseHistory,
   parseGiveResult,
   parseKeys,
   parseBoard,
@@ -169,6 +170,9 @@ export const api = {
   // One student's work, for the teacher: what the computer made of it, and the teacher's marks.
   staffWork: (as: string, workId: string, quiet?: boolean) =>
     call("GET", `work/${id(workId)}?as=${id(as)}`, parseStaffWork, undefined, { quiet }),
+  /** Every change kept on a student's board (or the teacher's marks) after number `after`, a page at a time. */
+  workHistory: (as: string, workId: string, layer: "work" | "marks", after = 0) =>
+    call("GET", `work/${id(workId)}/history?as=${id(as)}&layer=${layer}&after=${after}`, parseHistory),
   // Quiet: with marks typed and not saved, the marking page stays up and says they are signed out.
   saveMarks: (as: string, workId: string, marks: NewMark[]) =>
     call("PUT", `work/${id(workId)}/marks?as=${id(as)}`, parseStatus, { marks }, { quiet: true }),
