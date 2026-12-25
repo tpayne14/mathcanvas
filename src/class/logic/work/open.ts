@@ -18,6 +18,8 @@
  *   view brings results, tries, keys (once released) and the mode, and leaves the answers alone.
  * - Read-only: handed-in work that locks, a locked work, and a test whose time ran out make the board read-only
  *   (`actions.setReadOnly`), and the set goes to "look". Changes from the server still arrive.
+ * - The teacher's marks on the board are another layer (`marks`), read with every look and drawn over the student's
+ *   board, never written by the student. The server alone says when they may be seen: until then it has nothing.
  */
 import { failureOf, type Failure } from "../api";
 import { api as endpoints } from "../endpoints";
@@ -25,13 +27,15 @@ import { parseStudentWork, parseSupports } from "../../../../shared/replies";
 import { changesLocked } from "../../../../shared/marking";
 import { ENTRIES_PER_QUESTION, type StudentWorkBody, type Supports } from "../../../../shared/work";
 import type { Answer } from "../../../../shared/questions";
+import type { WorkspaceDocument } from "../../../doc/types";
 import { createWorkspace, type Workspace } from "../../../doc/workspace";
 import { studentStorageName } from "../../../persistence/studentDevice";
-import { studentNames, browserParts } from "../boards/device";
+import { studentNames, browserParts, workTransport } from "../boards/device";
 import { LOOK_EVERY } from "../boards/open";
 import { createQuestionSet, type QuestionSetStore } from "../questions/set";
 import { createSync, type Sync, type SyncOptions } from "../sync/sync";
-import { transportTo, type Transport } from "../sync/transport";
+import { createReader } from "../sync/reader";
+import type { Transport } from "../sync/transport";
 import {
   createAnswers,
   sendersFor,
@@ -66,6 +70,8 @@ export interface WorkState {
   handingIn: boolean;
   /** Null while unknown (and offline with no copy). */
   supports: Supports | null;
+  /** The teacher's marks on the board, once the student may see them and there are some; else null. */
+  marks: WorkspaceDocument | null;
 }
 
 export interface OpenWork {
@@ -92,6 +98,8 @@ export interface WorkParts {
   /** A clock that never goes back, in ms. Defaults to `performance.now`. */
   now?: () => number;
   transport?: Transport;
+  /** Where the teacher's marks are read. Missing with `transport` given: there are none. */
+  marksTransport?: Transport;
   workspace?: Workspace;
   /** What the queue is given besides the board and the transport (tests pass `auto: false` and the like). */
   sync?: Partial<SyncOptions>;
@@ -216,10 +224,14 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     board: workId,
     names: studentNames(studentId),
     doc: workspace.store.getState().ydoc,
-    transport:
-      parts.transport ?? transportTo({ path: `work/${encodeURIComponent(workId)}`, as: studentId, clocks: true }),
+    transport: parts.transport ?? workTransport(studentId, workId),
     ...parts.sync,
   });
+
+  // The teacher's marks. The server rebuilds the whole layer for a student, so each answer replaces the last.
+  const marksFrom = parts.marksTransport ?? (parts.transport ? null : workTransport(studentId, workId, "marks"));
+  const marks = marksFrom && createReader(marksFrom, { whole: true });
+  let shownMarks: WorkspaceDocument | null = null;
 
   // 5. The clock.
   const timer = createTimer({ now });
@@ -330,8 +342,17 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     emit();
   }
 
+  async function readMarks() {
+    if (!marks) return;
+    await marks.pull();
+    if (closed || marks.doc() === shownMarks) return;
+    shownMarks = marks.doc();
+    emit();
+  }
+
   async function refresh() {
     if (closed) return;
+    void readMarks();
     const at = now();
     try {
       let next = await api.work(studentId, workId);
@@ -370,6 +391,7 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   } else void sync.pull().then(() => sync.send());
   workspace.actions.lockTeachersWork(true);
   apply();
+  void readMarks();
 
   const unsubscribeBoard = workspace.store.subscribe((state, before) => {
     if (state.doc !== before.doc) emit();
@@ -450,6 +472,7 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
       offline: offline || snapshot.status === "offline",
       handingIn: snapshot.pending.handIn,
       supports,
+      marks: shownMarks?.order.length ? shownMarks : null,
     };
   };
 

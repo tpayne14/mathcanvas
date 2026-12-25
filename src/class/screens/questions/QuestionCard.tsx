@@ -76,7 +76,20 @@ export function QuestionContent({
   );
 }
 
-export function QuestionCard({ set: store, object, name, where }: QuestionCardProps & { set: QuestionSetStore }) {
+/** How a teacher sees a student's card: the answer is theirs, and the teacher's mark is said under it. */
+export interface Looking {
+  theirs?: boolean;
+  note?(id: string): string | null;
+}
+
+export function QuestionCard({
+  set: store,
+  object,
+  name,
+  where,
+  theirs,
+  note,
+}: QuestionCardProps & { set: QuestionSetStore } & Looking) {
   const id = object.questionId;
   const mode = useStore(store, (s) => s.mode);
   const question = useStore(store, (s) => s.questions[id]);
@@ -89,11 +102,14 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
         : ""}
     </p>
   );
+  const marked = note?.(id);
+  const said = marked ? <p className="m-0 [overflow-wrap:anywhere]">{marked}</p> : null;
   if (where === "dialog")
     return (
       <div className="flex flex-col gap-(--mc-size-gap)">
         {head}
-        <QuestionContent set={store} id={id} name={name} />
+        <QuestionContent set={store} id={id} name={name} theirs={theirs} />
+        {said}
       </div>
     );
   return (
@@ -124,7 +140,8 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
         role="group"
         aria-label={`${name}, scrolls`}
       >
-        <QuestionContent set={store} id={id} name={name} />
+        <QuestionContent set={store} id={id} name={name} theirs={theirs} />
+        {said}
       </div>
       {open
         ? createPortal(
@@ -132,7 +149,7 @@ export function QuestionCard({ set: store, object, name, where }: QuestionCardPr
               <Editor set={store} id={id} name={name} onClose={() => setOpen(null)} />
             ) : (
               <Dialog open onClose={() => setOpen(null)} title={name} bodyClassName="my-(--mc-size-gap)">
-                <QuestionCard set={store} object={object} name={name} where="dialog" />
+                <QuestionCard set={store} object={object} name={name} where="dialog" theirs={theirs} note={note} />
               </Dialog>
             ),
             document.body,

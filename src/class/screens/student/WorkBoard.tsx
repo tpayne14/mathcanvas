@@ -16,7 +16,7 @@ import { watchSignedIn } from "../../logic/student";
 import { createQuestionSlot } from "../questions/slot";
 import { Go, Problem, Screen, WRAP } from "../ui";
 import { useTimeLeft, useWork, useWorkState } from "./useWork";
-import { TIMES_UP, timeSaid, timeWords, workWords } from "./workWords";
+import { MARKS_SHOWN, TIMES_UP, timeSaid, timeWords, workWords } from "./workWords";
 
 function Kept({ open }: { open: OpenWork }) {
   const state = useWorkState(open);
@@ -47,6 +47,11 @@ function Kept({ open }: { open: OpenWork }) {
   const test = view.settings.test !== null;
   const said = workWords(state, board, back);
   const words = ranOut ? TIMES_UP : said.words;
+  const marked = state.marks ? MARKS_SHOWN : null;
+  // Said once, when they first appear.
+  useEffect(() => {
+    if (marked) announce(marked);
+  }, [marked]);
 
   // What the screen reader hears: each change of the words, politely, but not the first.
   const first = useRef(true);
@@ -94,6 +99,7 @@ function Kept({ open }: { open: OpenWork }) {
 
   const keeper: BoardKeeper = {
     work: true,
+    over: state.marks,
     show,
     hideAdd: test && !supports?.calculator ? ["calculator"] : [],
     hints: !(test && !supports?.hints),
@@ -101,6 +107,7 @@ function Kept({ open }: { open: OpenWork }) {
       <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
         <span className="font-bold">{view.title}</span>
         <span>{words}</span>
+        {marked ? <span>{marked}</span> : null}
         {time && !ranOut && timeShown ? <span>{timeWords(time, extra)}</span> : null}
       </div>
     ),
@@ -112,6 +119,7 @@ function Kept({ open }: { open: OpenWork }) {
       >
         <span className={`min-w-0 font-bold ${WRAP}`}>{view.title}</span>
         <span className={`min-w-0 ${WRAP}`}>{words}</span>
+        {marked ? <span className={`min-w-0 ${WRAP}`}>{marked}</span> : null}
         {time && !ranOut ? (
           <>
             {timeShown ? <span>{timeWords(time, extra)}</span> : <span>Time hidden</span>}
