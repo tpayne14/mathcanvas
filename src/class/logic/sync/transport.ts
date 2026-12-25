@@ -90,13 +90,20 @@ export interface Address {
   as: string;
   /** Students' work is told the device's clock too. */
   clocks?: boolean;
+  /** A work's second layer: the teacher's marks, kept apart from the student's board. */
+  layer?: "marks";
 }
 
-export function transportTo({ path, as, clocks }: Address, fetcher: Fetcher = browserFetch, now = Date.now): Transport {
+export function transportTo(
+  { path, as, clocks, layer }: Address,
+  fetcher: Fetcher = browserFetch,
+  now = Date.now,
+): Transport {
   const base = `/api/${path}/updates`;
+  const to = layer ? { layer } : undefined;
   return {
     async send(change) {
-      const query = new URLSearchParams({ id: change.id, as });
+      const query = new URLSearchParams({ id: change.id, as, ...to });
       if (clocks) {
         query.set("deviceAt", String(Math.round(change.deviceAt)));
         query.set("sentAt", String(Math.round(now())));
@@ -120,7 +127,9 @@ export function transportTo({ path, as, clocks }: Address, fetcher: Fetcher = br
     async pull(after) {
       let response: Response;
       try {
-        response = await fetcher(`${base}?${new URLSearchParams({ after: String(after), as })}`, { method: "GET" });
+        response = await fetcher(`${base}?${new URLSearchParams({ after: String(after), as, ...to })}`, {
+          method: "GET",
+        });
       } catch {
         return { kind: "offline" };
       }

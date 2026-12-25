@@ -13,7 +13,7 @@ import { may } from "../../logic/permissions";
 import { useAction, useLoad } from "../hooks";
 import { QuestionContent } from "../questions/QuestionCard";
 import { CHECK, CHECKBOX, Confirm, Go, Problem, Screen, STACK, WRAP } from "../ui";
-import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, when } from "./words";
+import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, when } from "./words";
 
 const DONE: [value: boolean | null, words: string][] = [
   [null, "No mark"],
@@ -72,14 +72,8 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
 
 /** For who may look but not mark (a case manager, or a class that has ended). */
 function Written({ work, id }: { work: StaffWork; id: string }) {
-  const mark = work.marks[id];
-  if (!mark) return null;
-  const words = [
-    mark.done === null ? "" : mark.done ? "Done" : "Not yet",
-    mark.points === null ? "" : `${mark.points} points`,
-    mark.comment ?? "",
-  ].filter(Boolean);
-  return <p className={`m-0 ${WRAP}`}>Teacher's mark: {words.join(". ")}</p>;
+  const words = teacherMarkWords(work.marks[id]);
+  return words ? <p className={`m-0 ${WRAP}`}>{words}</p> : null;
 }
 
 /** Answers that don't count, and why (they are kept). */
@@ -150,8 +144,7 @@ function Marked({
           What you typed before is back. It isn't saved yet.
         </p>
       ) : null}
-      {/* Q4b: the student's board, with the teacher's pen and comments over it, opens from here. */}
-      <p className="m-0 text-muted">Their drawing and working on the board can't be opened here yet.</p>
+      <Go to={{ name: "work-board", classId, workId: work.id }}>Open their board</Go>
       {work.questions.map((q, i) => (
         <section
           key={q.id}
