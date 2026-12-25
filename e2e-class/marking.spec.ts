@@ -1,0 +1,224 @@
+// Marking students' work (handoff step Q4a): the class's grid and its CSV, marking one student's work, sending it back,
+// an aide, a test's late answers, keyboard only, and each screen checked. Found by role and name.
+import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
+import {
+  api,
+  button,
+  checkScreen,
+  expect,
+  giveWork,
+  heading,
+  link,
+  otherBrowser,
+  press,
+  schoolClass,
+  signedIn,
+  signedInStudent,
+  tabTo,
+  test,
+  type,
+} from "./helpers";
+
+const NAMES = ["Ana R.", "Ben K.", "Cleo M."];
+const QUESTIONS = [1, 2, 3, 4, 5].map((n) => ({ prompt: `What is ${n} and ${n}?`, answer: String(2 * n) }));
+
+/** As the student's own page would: opens the work and hands it in with these answers. */
+async function handIn(student: Page, workId: string, answers: string[]) {
+  await api(student, "POST", `work/${workId}/open`);
+  const now = Date.now();
+  await api(student, "POST", `work/${workId}/hand-in`, {
+    id: `handin-${workId}`.slice(0, 40),
+    round: 1,
+    deviceAt: now,
+    sentAt: now,
+    answers: answers.map((text, i) => ({
+      id: `entry-${i + 1}-${workId}`.slice(0, 40),
+      questionId: `question-${i + 1}-abcd`,
+      answer: { text },
+      check: false,
+      deviceAt: now,
+      n: i,
+    })),
+  });
+}
+
+interface Detail {
+  students: { workId: string; studentId: string; name: string }[];
+}
+
+/** Practice with five questions of 2 points, given to three students: Ana hands in, then Ben late, Cleo doesn't. */
+async function setUp(
+  page: Page,
+  browser: Parameters<typeof signedInStudent>[0],
+  people: Parameters<typeof signedIn>[1],
+) {
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", NAMES);
+  const given = await giveWork(page, people, made.id, { title: "Doubles", points: true, questions: QUESTIONS });
+  const detail = await api<Detail>(page, "GET", `given/${given.givenId}`);
+  const work = (name: string) => detail.students.find((s) => s.name === name)!.workId;
+  const student = async (name: string) =>
+    signedInStudent(browser, page, people, made.id, made.students.find((s) => s.name === name)!.id);
+  const ana = await student("Ana R.");
+  await handIn(ana.student, work("Ana R."), ["2", "4", "6", "8", "10"]);
+  // Due between the two hand-ins, so that only Ben's is late.
+  await api(page, "PATCH", `given/${given.givenId}`, { due: Date.now() });
+  const ben = await student("Ben K.");
+  await handIn(ben.student, work("Ben K."), ["2", "4", "6", "8", "11"]);
+  return { made, given, work, ana: ana.student, ben: ben.student };
+}
+
+const cell = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}, Doubles:`) });
+
+test("the grid says where each student stands, and downloads as a spreadsheet", async ({
+  page,
+  people,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  const grid = page.getByRole("table", { name: /^Marks/ });
+  await expect(grid.getByRole("columnheader", { name: /^Doubles/ })).toBeVisible();
+  for (const name of NAMES) await expect(grid.getByRole("rowheader", { name })).toBeVisible();
+  await expect(cell(page, "Ana R.")).toHaveAccessibleName("Ana R., Doubles: handed in, 10 of 10 points");
+  await expect(cell(page, "Ben K.")).toHaveAccessibleName("Ben K., Doubles: handed in, 8 of 10 points, late");
+  await expect(cell(page, "Cleo M.")).toHaveAccessibleName("Cleo M., Doubles: not started");
+  await expect(cell(page, "Ben K.")).toContainText("Late");
+  await checkScreen(page, testInfo, "marking-grid");
+
+  const download = page.waitForEvent("download");
+  await button(page, "Download as CSV").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("marks.csv");
+  expect(await readFile(await file.path(), "utf8")).toBe(
+    "\uFEFFName,Doubles,Doubles late\r\nAna R.,10,\r\nBen K.,8,Late\r\nCleo M.,Not yet,\r\n",
+  );
+});
+
+test("marking one student's work by keyboard, the student reading it, and sending it back", async ({
+  page,
+  people,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const { made, ben } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ben K."));
+  await expect(heading(page, "Ben K.: Doubles")).toBeFocused();
+  const about = page.getByRole("list", { name: "About this work" });
+  await expect(about).toContainText("Status: Handed in.");
+  await expect(about).toContainText("Handed in late.");
+  await expect(about).toContainText("Mark now: 8 of 10 points.");
+  const five = page.getByRole("region", { name: "Question 5" });
+  await expect(five).toContainText("Their answer: 11");
+  await expect(five).toContainText("Check this again");
+  await expect(button(page, "Save marks")).toBeDisabled();
+  await checkScreen(page, testInfo, "marking-work");
+
+  await tabTo(page, five.getByRole("radio", { name: "No mark" }));
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(five.getByRole("radio", { name: "Not yet" })).toBeChecked();
+  await type(page, five.getByRole("textbox", { name: "Comment" }), "Count five twice.");
+  const whole = page.getByRole("region", { name: "The whole work" });
+  await type(page, whole.getByRole("textbox", { name: "Points for the whole work" }), "7");
+  // Points out of range for a question are said, and nothing is sent.
+  const points = five.getByRole("textbox", { name: "Points (0 to 2)" });
+  await type(page, points, "3");
+  await press(page, button(page, "Save marks"));
+  await expect(page.getByRole("status").filter({ hasText: "Not saved" })).toBeVisible();
+  await expect(five).toContainText("Type a number from 0 to 2.");
+  await type(page, points, "0");
+  await press(page, button(page, "Save marks"));
+  await expect(page.getByRole("status").filter({ hasText: "Marks saved." })).toBeVisible();
+  await expect(about).toContainText("Mark now: 7 of 10 points.");
+
+  // Practice checked right away: the student may know it at once.
+  await ben.goto("/join");
+  await expect(ben.getByRole("listitem").filter({ hasText: "Doubles" })).toContainText("7 of 10 points");
+
+  await press(page, button(page, "Send back to fix"));
+  const dialog = page.getByRole("dialog", { name: "Send it back to fix?" });
+  await press(page, dialog.getByRole("button", { name: "Send back", exact: true }));
+  await expect(page.getByRole("status").filter({ hasText: "Sent back to fix." })).toBeVisible();
+  await expect(about).toContainText("Status: Sent back.");
+  await expect(button(page, "Send back to fix")).toHaveCount(0);
+  await ben.reload();
+  await expect(ben.getByRole("listitem").filter({ hasText: "Doubles" })).toContainText("Sent back to fix");
+
+  // Saved marks are what the page opens with again.
+  await press(page, link(page, "Back to the class's work"));
+  await expect(cell(page, "Ben K.")).toHaveAccessibleName(/sent back, 7 of 10 points, late$/);
+  await press(page, cell(page, "Ben K."));
+  await expect(five.getByRole("textbox", { name: "Comment" })).toHaveValue("Count five twice.");
+  await expect(five.getByRole("radio", { name: "Not yet" })).toBeChecked();
+});
+
+test("with no internet the marks are kept, and go when it is back", async ({ page, people, browser }) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ana R."));
+  const comment = page.getByRole("region", { name: "Question 1" }).getByRole("textbox", { name: "Comment" });
+  await expect(comment).toBeVisible();
+  await page.context().setOffline(true);
+  await comment.fill("Good start.");
+  await button(page, "Save marks").click();
+  await expect(page.getByRole("status").filter({ hasText: "No internet." })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByRole("status").filter({ hasText: "Marks saved." })).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(comment).toHaveValue("Good start.");
+});
+
+test("an aide marks, and can't send back", async ({ page, people, browser }) => {
+  test.setTimeout(240_000);
+  const { made, work } = await setUp(page, browser, people);
+  await api(page, "POST", `classes/${made.id}/staff`, {
+    email: people.people.aide.person.email,
+    role: "aide",
+  });
+  const { other, close } = await otherBrowser(browser, page, people, "aide");
+  await other.goto(`/class/${made.id}/work/${work("Ana R.")}`);
+  await expect(heading(other, "Ana R.: Doubles")).toBeVisible();
+  const first = other.getByRole("region", { name: "Question 1" });
+  await first.getByRole("radio", { name: "Done" }).check();
+  await button(other, "Save marks").click();
+  await expect(other.getByRole("status").filter({ hasText: "Marks saved." })).toBeVisible();
+  await expect(button(other, "Send back to fix")).toHaveCount(0);
+  await close();
+});
+
+test("a test is not sent back, and what came after its time is counted only if the teacher says", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", ["Ana R."]);
+  const given = await giveWork(page, people, made.id, { title: "Quiz", test: { minutes: null } });
+  const detail = await api<Detail>(page, "GET", `given/${given.givenId}`);
+  const { student } = await signedInStudent(browser, page, people, made.id, made.students[0]!.id);
+  await handIn(student, detail.students[0]!.workId, ["5"]);
+  await page.goto(`/class/${made.id}/work/${detail.students[0]!.workId}`);
+  await expect(heading(page, "Ana R.: Quiz")).toBeVisible();
+  await expect(button(page, "Send back to fix")).toHaveCount(0);
+  await expect(button(page, "Count what came after the time")).toHaveCount(0);
+
+  // Waiting for a test's time to run out takes too long here: the server's answer is made to say something came late.
+  await page.route(`**/api/work/${detail.students[0]!.workId}?**`, async (route) => {
+    const reply = await route.fetch();
+    await route.fulfill({ response: reply, json: { ...((await reply.json()) as object), afterTime: true } });
+  });
+  await page.reload();
+  const about = page.getByRole("list", { name: "About this work" });
+  await expect(about).toContainText("It isn't counted.");
+  await press(page, button(page, "Count what came after the time"));
+  const dialog = page.getByRole("dialog", { name: "Count what came after the time?" });
+  await press(page, dialog.getByRole("button", { name: "Count it" }));
+  await expect(about).toContainText("It is counted.");
+  await expect(button(page, "Stop counting what came late")).toBeVisible();
+});

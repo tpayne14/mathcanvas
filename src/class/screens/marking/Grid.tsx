@@ -40,7 +40,8 @@ function CellButton({
       {lines.map(({ words, icon: Icon }) => (
         <span key={words} className="flex items-center gap-2">
           {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
-          {words}
+          {/* The space keeps the lines apart in the text a screen reader compares with the button's name. */}
+          {`${words} `}
         </span>
       ))}
     </button>
