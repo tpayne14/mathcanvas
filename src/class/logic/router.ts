@@ -1,5 +1,6 @@
 /** The class area's addresses, and moving between them with the History API. No router package. */
 import { SIGN_IN_REFUSALS, type SignInRefusal } from "../../../shared/auth";
+import { mayLeave, unsaved } from "./leave";
 
 export type Route =
   | { name: "classes" }
@@ -150,23 +151,45 @@ export function refusalFrom(search: string): SignInRefusal | null {
 
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
+/** The address of the screen shown: where "Back" is undone to while something unsaved is asked about. */
+let shown = "";
+
+function popped() {
+  if (!unsaved()) {
+    shown = window.location.pathname;
+    changed();
+    return;
+  }
+  // The screen stays; if they may leave, the same step back is taken again.
+  window.history.pushState(null, "", shown);
+  void mayLeave().then((may) => may && window.history.back());
+}
 
 export function subscribe(listener: () => void): () => void {
+  if (!listeners.size) {
+    shown = window.location.pathname;
+    window.addEventListener("popstate", popped);
+  }
   listeners.add(listener);
-  window.addEventListener("popstate", listener);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("popstate", listener);
+    if (!listeners.size) window.removeEventListener("popstate", popped);
   };
 }
 
 export const currentPath = () => window.location.pathname;
 
 export function navigate(route: Route, { replace = false } = {}): void {
-  const path = pathOf(route);
-  if (replace) window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
-  changed();
+  const go = () => {
+    const path = pathOf(route);
+    if (replace) window.history.replaceState(null, "", path);
+    else window.history.pushState(null, "", path);
+    shown = path;
+    changed();
+  };
+  // With something unsaved, it is saved (or they are asked) first.
+  if (unsaved()) void mayLeave().then((may) => may && go());
+  else go();
 }
 
 /** Takes ?sign-in=… out of the address once it has been read, so a reload doesn't show it again. */

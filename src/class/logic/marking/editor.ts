@@ -1,33 +1,43 @@
 /**
  * Marking one student's work: what the teacher types for each question and for the whole (done or not yet, points, a
- * comment), saved to the server; sending it back to fix; counting what came after a test's time. What is typed is kept
- * until the server has it (drafts.ts): with no internet it is tried again by itself.
+ * comment), saved to the server by itself a moment after they stop typing; sending it back to fix; counting what came
+ * after a test's time. What the server doesn't have yet is held in the page's memory only (nothing about a student is
+ * kept on the device): with no internet it is tried again by itself.
  */
 import { createStore } from "zustand/vanilla";
 import type { TeacherMark } from "../../../../shared/marking";
 import type { StaffWork } from "../../../../shared/replies";
 import { COMMENT_MAX, type NewMark } from "../../../../shared/work";
 import { ApiFailure, failureOf, type Failure } from "../api";
-import { readDrafts, tabStorage, writeDrafts, type Draft, type Drafts, type DraftStorage } from "./drafts";
 
-export type { Draft, Drafts };
+/** What is on the screen for one question, or for the whole. */
+export interface Draft {
+  done: boolean | null;
+  /** As typed. */
+  points: string;
+  comment: string;
+}
+
+export type Drafts = Record<string, Draft>;
 
 /** The work as a whole, among the question ids (the server's own name for it). */
 export const WHOLE = "";
 
 export const RETRY_EVERY = 10_000;
+/** How long after the last change it is saved. */
+export const SETTLE = 1000;
 const POINTS_LIMIT = 100_000;
 
 export type SaveState =
   | { kind: "idle" }
   | { kind: "saving" }
   | { kind: "saved" }
-  /** Kept, and tried again by itself. */
+  /** Held in the page, and tried again by itself. */
   | { kind: "offline" }
-  /** Kept in this tab for when they sign in again. */
+  /** Held in the page for when they sign in again. */
   | { kind: "signed_out" }
   | { kind: "refused"; failure: Failure }
-  /** Points that aren't a number in range: nothing was sent. */
+  /** Points that aren't a number in range (`problems`): those marks weren't sent, the others were. */
   | { kind: "invalid" };
 
 export interface MarkingState {
@@ -38,8 +48,6 @@ export interface MarkingState {
   /** Where the points typed can't be saved. */
   problems: string[];
   save: SaveState;
-  /** Changes typed before this page was opened were put back. */
-  restored: boolean;
 }
 
 export interface MarkingApi {
@@ -53,7 +61,7 @@ export interface MarkingOptions {
   api: MarkingApi;
   work: StaffWork;
   userId: string;
-  storage?: DraftStorage | null;
+  settle?: number;
   retryEvery?: number;
   /** Told when the internet is back; returns what stops it. */
   onOnline?(listener: () => void): () => void;
@@ -67,8 +75,6 @@ const browserOnline = (listener: () => void) => {
 export function draftOf(mark: TeacherMark | undefined): Draft {
   return { done: mark?.done ?? null, points: mark?.points?.toString() ?? "", comment: mark?.comment ?? "" };
 }
-
-const same = (a: Draft, b: Draft) => a.done === b.done && a.points === b.points && a.comment === b.comment;
 
 /** Whether points can be typed here: the assignment has points, and the question (not the whole) carries some. */
 export function hasPoints(work: StaffWork, id: string): boolean {
@@ -108,49 +114,64 @@ export function offers(work: StaffWork, may: { mark: boolean; change: boolean })
 
 const idsOf = (work: StaffWork) => [...work.questions.map((q) => q.id), WHOLE];
 
+/** What would be sent for a draft; undefined when its points can't be read. */
+function read(work: StaffWork, id: string, draft: Draft): Omit<NewMark, "questionId"> | undefined {
+  // Where no points can be typed, any there already stay as they are.
+  const points = hasPoints(work, id) ? readPoints(draft.points, pointsMax(work, id)) : (work.marks[id]?.points ?? null);
+  if (points === undefined) return undefined;
+  const comment = draft.comment.trim() ? draft.comment.slice(0, COMMENT_MAX) : null;
+  return { done: draft.done, points, comment };
+}
+
+/** Whether the server already has what a draft says. What is typed is never rewritten ("1." stays "1."). */
+function onServer(work: StaffWork, id: string, draft: Draft): boolean {
+  const typed = read(work, id, draft);
+  const mark = work.marks[id];
+  return (
+    !!typed &&
+    typed.done === (mark?.done ?? null) &&
+    typed.points === (mark?.points ?? null) &&
+    typed.comment === (mark?.comment ?? null)
+  );
+}
+
 export function createMarking(options: MarkingOptions) {
-  const { api, userId, retryEvery = RETRY_EVERY, onOnline = browserOnline } = options;
-  const storage = options.storage === undefined ? tabStorage() : options.storage;
+  const { api, userId, settle = SETTLE, retryEvery = RETRY_EVERY, onOnline = browserOnline } = options;
 
-  /** What of the drafts differs from what the server has. */
-  const unsaved = (work: StaffWork, drafts: Drafts): Drafts =>
-    Object.fromEntries(
-      idsOf(work)
-        .filter((id) => !same(drafts[id]!, draftOf(work.marks[id])))
-        .map((id) => [id, drafts[id]!]),
-    );
+  /** The ids whose drafts the server doesn't have. */
+  const unsaved = (work: StaffWork, drafts: Drafts) => idsOf(work).filter((id) => !onServer(work, id, drafts[id]!));
 
-  const draftsFor = (work: StaffWork, kept: Drafts): Drafts =>
-    Object.fromEntries(idsOf(work).map((id) => [id, kept[id] ?? draftOf(work.marks[id])]));
-
-  const kept = readDrafts(storage, userId, options.work.id);
-  const first = draftsFor(options.work, kept);
+  const first: Drafts = Object.fromEntries(idsOf(options.work).map((id) => [id, draftOf(options.work.marks[id])]));
   const store = createStore<MarkingState>(() => ({
     work: options.work,
     drafts: first,
-    dirty: Object.keys(unsaved(options.work, first)).length > 0,
+    dirty: false,
     problems: [],
     save: { kind: "idle" },
-    restored: Object.keys(unsaved(options.work, first)).length > 0,
   }));
 
-  const put = (work: StaffWork, drafts: Drafts, more: Partial<MarkingState> = {}) => {
-    const changed = unsaved(work, drafts);
-    writeDrafts(storage, userId, work.id, changed);
-    store.setState({ work, drafts, dirty: Object.keys(changed).length > 0, ...more });
-  };
+  const put = (work: StaffWork, drafts: Drafts, more: Partial<MarkingState> = {}) =>
+    store.setState({ work, drafts, dirty: unsaved(work, drafts).length > 0, ...more });
 
   /** A newer copy of the work: what hasn't been touched follows it, what has stays as typed. */
   const take = (fresh: StaffWork) => {
     const { work, drafts } = store.getState();
-    put(fresh, draftsFor(fresh, unsaved(work, drafts)));
+    const next = idsOf(fresh).map((id) => {
+      const draft = drafts[id];
+      const follows = !draft || (onServer(work, id, draft) && !onServer(fresh, id, draft));
+      return [id, follows ? draftOf(fresh.marks[id]) : draft];
+    });
+    put(fresh, Object.fromEntries(next) as Drafts);
   };
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Saves once the teacher pauses. */
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  /** Tries again with no internet. */
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let stopListening: (() => void) | undefined;
   let stopped = false;
   const noRetry = () => {
-    clearTimeout(timer);
+    clearTimeout(retry);
     stopListening?.();
     stopListening = undefined;
   };
@@ -158,34 +179,29 @@ export function createMarking(options: MarkingOptions) {
   let saving: Promise<Failure | null> | null = null;
 
   async function send(): Promise<Failure | null> {
+    clearTimeout(pause);
     noRetry();
-    const { work, drafts } = store.getState();
-    const changed = unsaved(work, drafts);
+    const { work, drafts, save: before } = store.getState();
     const problems: string[] = [];
     const marks: NewMark[] = [];
     const sent: Record<string, TeacherMark> = {};
-    for (const [id, draft] of Object.entries(changed)) {
-      // Where no points can be typed, any there already stay as they are.
-      const points = hasPoints(work, id)
-        ? readPoints(draft.points, pointsMax(work, id))
-        : (work.marks[id]?.points ?? null);
-      if (points === undefined) {
+    for (const id of unsaved(work, drafts)) {
+      const typed = read(work, id, drafts[id]!);
+      if (!typed) {
         problems.push(id);
         continue;
       }
-      const comment = draft.comment.trim() ? draft.comment.slice(0, COMMENT_MAX) : null;
-      marks.push({ questionId: id || null, done: draft.done, points, comment });
-      sent[id] = { done: draft.done, points, comment, by: userId, at: 0 };
+      marks.push({ questionId: id || null, ...typed });
+      sent[id] = { ...typed, by: userId, at: 0 };
     }
-    if (problems.length) {
-      store.setState({ problems, save: { kind: "invalid" } });
-      return "bad_request";
-    }
+    const invalid = problems.length > 0;
     if (!marks.length) {
-      store.setState({ problems: [], save: { kind: "saved" } });
-      return null;
+      store.setState({ problems, save: { kind: invalid ? "invalid" : "saved" } });
+      return invalid ? "bad_request" : null;
     }
-    store.setState({ problems: [], save: { kind: "saving" } });
+    // What is already said to be wrong stays said until this attempt has an answer: it isn't read out again each try.
+    const stillSaid = before.kind === "offline" || before.kind === "signed_out" || before.kind === "refused";
+    store.setState({ problems, save: invalid ? { kind: "invalid" } : stillSaid ? before : { kind: "saving" } });
     try {
       await api.save(marks);
     } catch (caught) {
@@ -194,21 +210,21 @@ export function createMarking(options: MarkingOptions) {
         failure === "offline" || failure === "signed_out" ? { kind: failure } : { kind: "refused", failure };
       store.setState({ save: state });
       if (failure === "offline" && !stopped) {
-        timer = setTimeout(() => void save(), retryEvery);
+        retry = setTimeout(() => void save(), retryEvery);
         stopListening = onOnline(() => void save());
       }
       return failure;
     }
-    // The server has what was sent: the drafts that haven't moved since now match it.
+    // The server has what was sent. What was typed since is still to go, so it isn't "saved" yet.
     const now = store.getState();
     const merged = { ...now.work, marks: { ...now.work.marks, ...sent } };
-    const settled = Object.fromEntries(
-      Object.entries(now.drafts).map(([id, d]) => [id, sent[id] && same(d, drafts[id]!) ? draftOf(sent[id]) : d]),
-    );
-    put(merged, settled, { save: { kind: "saved" }, restored: false });
+    const left = unsaved(merged, now.drafts).length > 0;
+    put(merged, now.drafts, {
+      save: { kind: now.problems.length ? "invalid" : left ? "saving" : "saved" },
+    });
     // The totals, worked out again. A failure here loses nothing: it is saved.
     await api.load().then(take, () => {});
-    return null;
+    return invalid ? "bad_request" : null;
   }
 
   /** One save at a time; asked again while one is going, it goes after it. */
@@ -221,29 +237,38 @@ export function createMarking(options: MarkingOptions) {
     return next;
   }
 
+  /** Saves now, and keeps trying if there is no internet. */
+  const saveNow = () => {
+    stopped = false;
+    return save();
+  };
+
   return {
     store,
     edit(id: string, patch: Partial<Draft>) {
       const { work, drafts, problems, save: state } = store.getState();
+      const left = patch.points === undefined ? problems : problems.filter((p) => p !== id);
+      // What went wrong is still so until a save says otherwise; anything else is about to be saved.
+      const stands =
+        state.kind === "offline" ||
+        state.kind === "signed_out" ||
+        state.kind === "refused" ||
+        (state.kind === "invalid" && left.length > 0);
       put(
         work,
         { ...drafts, [id]: { ...drafts[id]!, ...patch } },
-        {
-          problems: patch.points === undefined ? problems : problems.filter((p) => p !== id),
-          // "Saved" is no longer true of what is on the screen.
-          save: state.kind === "saved" || state.kind === "invalid" ? { kind: "idle" } : state,
-        },
+        { problems: left, save: stands ? state : { kind: "saving" } },
       );
+      stopped = false;
+      clearTimeout(pause);
+      pause = setTimeout(() => void save(), settle);
     },
     /** Resolves to what went wrong, or null once the server has everything typed. */
-    save() {
-      stopped = false;
-      return save();
-    },
+    save: saveNow,
     /** Saves what is typed first, so the student reads it with the work sent back. Throws an ApiFailure. */
     async sendBack() {
       if (store.getState().dirty) {
-        const failure = await save();
+        const failure = await saveNow();
         if (failure) throw new ApiFailure(failure);
       }
       await api.sendBack();
@@ -254,10 +279,12 @@ export function createMarking(options: MarkingOptions) {
       await api.acceptLate(accept);
       await api.load().then(take, () => {});
     },
-    /** No more trying by itself (the page is left; what is typed stays in the tab). */
+    /** The page is being left: what is left is sent once, and nothing is tried after that. */
     stop() {
       stopped = true;
+      clearTimeout(pause);
       noRetry();
+      if (store.getState().dirty) void save();
     },
   };
 }

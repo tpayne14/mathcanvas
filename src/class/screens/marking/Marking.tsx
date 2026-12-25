@@ -7,6 +7,7 @@ import { COMMENT_MAX } from "../../../../shared/work";
 import { Button, Field } from "../../../ui/base";
 import { FIELD_LOOK } from "../../../ui/fields";
 import { hasPoints, offers, pointsMax, WHOLE, type Marking } from "../../logic/marking/editor";
+import { hold } from "../../logic/leave";
 import { lookSet, openMarking } from "../../logic/marking/open";
 import { shownMark } from "../../logic/marking/grid";
 import { may } from "../../logic/permissions";
@@ -115,7 +116,25 @@ function Marked({
   studentName: string;
   can: ReturnType<typeof may>;
 }) {
-  const { work, dirty, save, restored } = useStore(marking.store);
+  const { work, save, problems } = useStore(marking.store);
+  // Leaving with marks the server doesn't have asks first (LeaveGuard).
+  useEffect(
+    () =>
+      hold({
+        what: () => (marking.store.getState().dirty ? marking.store.getState().drafts : null),
+        save: () => marking.save(),
+        why: () => {
+          const now = marking.store.getState();
+          return saveWords(
+            now.save,
+            now.problems,
+            now.work.questions.map((q) => q.id),
+          );
+        },
+        subscribe: (listener) => marking.store.subscribe(listener),
+      }),
+    [marking],
+  );
   const set = useMemo(() => lookSet(work), [work]);
   const offered = offers(work, can);
   const [asking, setAsking] = useState<"back" | "late" | null>(null);
@@ -139,11 +158,6 @@ function Marked({
           <li key={line}>{line}</li>
         ))}
       </ul>
-      {restored ? (
-        <p role="note" className="m-0 rounded-(--mc-radius) bg-warn-bg p-3">
-          What you typed before is back. It isn't saved yet.
-        </p>
-      ) : null}
       <Go to={{ name: "work-board", classId, workId: work.id }}>Open their board</Go>
       <Go to={{ name: "work-replay", classId, workId: work.id }}>Replay their work</Go>
       {work.questions.map((q, i) => (
@@ -164,19 +178,16 @@ function Marked({
       </section>
       {offered.mark ? (
         <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
-          <Button
-            variant="primary"
-            aria-disabled={!dirty || save.kind === "saving" || undefined}
-            onClick={() => {
-              setSaid("");
-              if (dirty) void marking.save();
-            }}
-          >
-            Save marks
-          </Button>
           <p role="status" className="m-0 font-bold">
-            {saveWords(save)}
+            {saveWords(
+              save,
+              problems,
+              work.questions.map((q) => q.id),
+            )}
           </p>
+          {save.kind === "signed_out" || save.kind === "refused" ? (
+            <Button onClick={() => void marking.save()}>Try again</Button>
+          ) : null}
         </div>
       ) : (
         <p className="m-0">You can look at this work, not mark it.</p>

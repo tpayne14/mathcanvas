@@ -2,21 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StaffWork } from "../../../../shared/replies";
 import type { NewMark } from "../../../../shared/work";
 import { ApiFailure, type Failure } from "../api";
-import { clearDrafts, type DraftStorage } from "./drafts";
 import { createMarking, hasPoints, offers, readPoints, WHOLE, type MarkingApi } from "./editor";
-
-function memory(): DraftStorage {
-  const kept = new Map<string, string>();
-  return {
-    getItem: (k) => kept.get(k) ?? null,
-    setItem: (k, v) => void kept.set(k, v),
-    removeItem: (k) => void kept.delete(k),
-    key: (i) => [...kept.keys()][i] ?? null,
-    get length() {
-      return kept.size;
-    },
-  };
-}
 
 const work = (over: Partial<StaffWork> = {}) =>
   ({
@@ -69,14 +55,27 @@ function server(start = work()) {
   return { api, state };
 }
 
-const make = (s = server(), storage = memory(), online: (listener: () => void) => () => void = () => () => {}) => ({
-  marking: createMarking({ api: s.api, work: work(), userId: "u", storage, onOnline: online }),
-  storage,
+const make = (s = server(), online: (listener: () => void) => () => void = () => () => {}) => ({
+  marking: createMarking({ api: s.api, work: work(), userId: "u", onOnline: online }),
   ...s,
 });
 
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+/** Lets the pause after typing go by, and what it starts finish. */
+const settled = () => vi.advanceTimersByTimeAsync(1000);
+
+/** Nothing about a student may be written to the device, whatever a test does. */
+let written: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  vi.useFakeTimers();
+  written = vi.fn();
+  for (const name of ["localStorage", "sessionStorage"])
+    vi.stubGlobal(name, { getItem: () => null, setItem: written, removeItem: () => {}, key: () => null, length: 0 });
+});
+afterEach(() => {
+  expect(written).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("points", () => {
   it("are a number from 0 to the most, or none", () => {
@@ -118,71 +117,126 @@ describe("what is offered about a work", () => {
 });
 
 describe("marking one work", () => {
-  it("sends only what changed, and takes a mark away when it is emptied", async () => {
-    const { marking, state, storage } = make();
-    expect(marking.store.getState().dirty).toBe(false);
-    marking.edit("q1", { done: false, comment: "Say why" });
-    marking.edit(WHOLE, { points: "7" });
-    expect(marking.store.getState().dirty).toBe(true);
-    expect(await marking.save()).toBeNull();
-    expect(state.sent[0]).toEqual([
-      { questionId: "q1", done: false, points: null, comment: "Say why" },
-      { questionId: null, done: null, points: 7, comment: null },
-    ]);
+  it("is sent a moment after typing stops, and not before", async () => {
+    const { marking, state } = make();
+    expect(marking.store.getState()).toMatchObject({ dirty: false, save: { kind: "idle" } });
+    marking.edit("q1", { done: true });
+    expect(marking.store.getState()).toMatchObject({ dirty: true, save: { kind: "saving" } });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(state.sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.sent).toEqual([[{ questionId: "q1", done: true, points: null, comment: null }]]);
     expect(marking.store.getState()).toMatchObject({ dirty: false, save: { kind: "saved" } });
-    expect(storage.length).toBe(0);
+  });
 
+  it("makes one save of several quick changes, of only what changed", async () => {
+    const { marking, state } = make();
+    for (const comment of ["S", "Say", "Say why"]) {
+      marking.edit("q1", { comment });
+      await vi.advanceTimersByTimeAsync(600);
+    }
+    marking.edit("q1", { done: false });
+    marking.edit(WHOLE, { points: "7" });
+    expect(state.sent).toEqual([]);
+    await settled();
+    expect(state.sent).toEqual([
+      [
+        { questionId: "q1", done: false, points: null, comment: "Say why" },
+        { questionId: null, done: null, points: 7, comment: null },
+      ],
+    ]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(state.sent).toHaveLength(1);
+
+    // Emptied: the mark is taken away.
     marking.edit(WHOLE, { points: "" });
-    expect(marking.store.getState().save.kind).toBe("idle");
-    await marking.save();
+    await settled();
     expect(state.sent[1]).toEqual([{ questionId: null, done: null, points: null, comment: null }]);
   });
 
-  it("sends nothing while points can't be read, and says where", async () => {
+  it("never rewrites what is being typed", async () => {
     const { marking, state } = make();
-    marking.edit("q1", { points: "3" });
-    expect(await marking.save()).toBe("bad_request");
-    expect(state.sent).toEqual([]);
-    expect(marking.store.getState()).toMatchObject({ problems: ["q1"], save: { kind: "invalid" } });
-    marking.edit("q1", { points: "2" });
-    expect(marking.store.getState().problems).toEqual([]);
+    marking.edit("q1", { points: "1.", comment: "Good " });
+    marking.edit(WHOLE, { comment: "   " });
+    await settled();
+    expect(state.sent).toEqual([[{ questionId: "q1", done: null, points: 1, comment: "Good " }]]);
+    expect(marking.store.getState()).toMatchObject({
+      dirty: false,
+      save: { kind: "saved" },
+      drafts: { q1: { points: "1.", comment: "Good " }, [WHOLE]: { comment: "   " } },
+    });
   });
 
-  it("with no internet keeps it and sends it by itself", async () => {
+  it("holds back only the marks whose points can't be read, and says where", async () => {
+    const { marking, state } = make();
+    marking.edit("q1", { points: "3", comment: "Close" });
+    marking.edit("q2", { done: true });
+    await settled();
+    expect(state.sent).toEqual([[{ questionId: "q2", done: true, points: null, comment: null }]]);
+    expect(marking.store.getState()).toMatchObject({ dirty: true, problems: ["q1"], save: { kind: "invalid" } });
+
+    marking.edit(WHOLE, { points: "seven" });
+    await settled();
+    expect(state.sent).toHaveLength(1);
+    expect(marking.store.getState()).toMatchObject({ problems: ["q1", WHOLE], save: { kind: "invalid" } });
+
+    marking.edit("q1", { points: "2" });
+    expect(marking.store.getState()).toMatchObject({ problems: [WHOLE], save: { kind: "invalid" } });
+    await settled();
+    expect(state.sent[1]).toEqual([{ questionId: "q1", done: null, points: 2, comment: "Close" }]);
+    marking.edit(WHOLE, { points: "7" });
+    expect(marking.store.getState()).toMatchObject({ problems: [], save: { kind: "saving" } });
+    await settled();
+    expect(state.sent[2]).toEqual([{ questionId: null, done: null, points: 7, comment: null }]);
+    expect(marking.store.getState()).toMatchObject({ dirty: false, save: { kind: "saved" } });
+  });
+
+  it("with no internet holds it in memory and sends it when it is back", async () => {
     let online = () => {};
     const s = server();
-    const { marking, storage } = make(s, memory(), (listener) => ((online = listener), () => {}));
+    const { marking } = make(s, (listener) => ((online = listener), () => {}));
     s.state.fail = "offline";
     marking.edit("q1", { done: true });
-    expect(await marking.save()).toBe("offline");
+    await settled();
     expect(marking.store.getState()).toMatchObject({ dirty: true, save: { kind: "offline" } });
-    expect(storage.length).toBe(1);
+    // Typing and trying again don't change what is said.
+    const said: string[] = [];
+    const unsubscribe = marking.store.subscribe((now) => said.push(now.save.kind));
+    marking.edit("q1", { comment: "Yes" });
     await vi.advanceTimersByTimeAsync(10_000);
+    unsubscribe();
+    expect(new Set(said)).toEqual(new Set(["offline"]));
     expect(s.state.sent).toEqual([]);
     s.state.fail = null;
     online();
     await vi.advanceTimersByTimeAsync(0);
-    expect(s.state.sent).toHaveLength(1);
+    expect(s.state.sent).toEqual([[{ questionId: "q1", done: true, points: null, comment: "Yes" }]]);
     expect(marking.store.getState()).toMatchObject({ dirty: false, save: { kind: "saved" } });
-    expect(storage.length).toBe(0);
   });
 
-  it("keeps what is typed for the next time the page is opened, until it is saved or they sign out", async () => {
+  it("tries again every while with no word that the internet is back", async () => {
     const s = server();
-    const { marking, storage } = make(s);
+    const { marking } = make(s);
+    s.state.fail = "offline";
+    marking.edit("q1", { done: true });
+    await settled();
+    s.state.fail = null;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(s.state.sent).toHaveLength(1);
+  });
+
+  it("says when they have been signed out, and sends it when asked again", async () => {
+    const s = server();
+    const { marking } = make(s);
     s.state.fail = "signed_out";
     marking.edit("q1", { comment: "Nearly" });
-    await marking.save();
-    expect(marking.store.getState().save.kind).toBe("signed_out");
-    marking.stop();
-    const again = make(s, storage).marking.store.getState();
-    expect(again).toMatchObject({ restored: true, dirty: true });
-    expect(again.drafts.q1!.comment).toBe("Nearly");
-    // Someone else's sign-in sees none of it.
-    const other = createMarking({ api: s.api, work: work(), userId: "v", storage, onOnline: () => () => {} });
-    expect(other.store.getState().restored).toBe(false);
-    clearDrafts("u", storage);
-    expect(make(s, storage).marking.store.getState().restored).toBe(false);
+    await settled();
+    expect(marking.store.getState()).toMatchObject({ dirty: true, save: { kind: "signed_out" } });
+    s.state.fail = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.state.sent).toEqual([]);
+    expect(await marking.save()).toBeNull();
+    expect(s.state.sent).toHaveLength(1);
   });
 
   it("says why it was refused", async () => {
@@ -190,11 +244,11 @@ describe("marking one work", () => {
     const { marking } = make(s);
     s.state.fail = "not_found";
     marking.edit("q1", { done: true });
-    expect(await marking.save()).toBe("not_found");
+    await settled();
     expect(marking.store.getState().save).toEqual({ kind: "refused", failure: "not_found" });
   });
 
-  it("keeps what was typed while the save was on its way", async () => {
+  it("keeps what was typed while a save was on its way, and saves it after", async () => {
     const s = server();
     let release = () => {};
     const save = s.api.save;
@@ -204,12 +258,44 @@ describe("marking one work", () => {
     };
     const { marking } = make(s);
     marking.edit("q1", { comment: "One" });
-    const first = marking.save();
-    await vi.advanceTimersByTimeAsync(0);
+    await settled();
     marking.edit("q1", { comment: "One two" });
+    await settled();
+    // One save at a time.
+    expect(s.state.sent).toEqual([]);
     release();
-    await first;
-    expect(marking.store.getState()).toMatchObject({ dirty: true, drafts: { q1: { comment: "One two" } } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.state.sent).toHaveLength(1);
+    expect(marking.store.getState()).toMatchObject({
+      dirty: true,
+      save: { kind: "saving" },
+      drafts: { q1: { comment: "One two" } },
+    });
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.state.sent[1]).toEqual([{ questionId: "q1", done: null, points: null, comment: "One two" }]);
+    expect(marking.store.getState()).toMatchObject({ dirty: false, save: { kind: "saved" } });
+  });
+
+  it("sends what is left once when the page is left, and tries no more", async () => {
+    const s = server();
+    const listening = vi.fn(() => () => {});
+    const { marking } = make(s, listening);
+    marking.edit("q1", { done: true });
+    marking.stop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.state.sent).toHaveLength(1);
+    marking.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.state.sent).toHaveLength(1);
+
+    s.state.fail = "offline";
+    const save = vi.spyOn(s.api, "save");
+    marking.edit("q1", { done: false });
+    marking.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(listening).not.toHaveBeenCalled();
   });
 
   it("saves before sending back, and doesn't send back what couldn't be saved", async () => {
@@ -223,6 +309,10 @@ describe("marking one work", () => {
     await marking.sendBack();
     expect(s.state.sent).toHaveLength(1);
     expect(s.state.did).toEqual(["back"]);
+    marking.edit("q1", { points: "9" });
+    await expect(marking.sendBack()).rejects.toThrow("bad_request");
+    expect(s.state.did).toEqual(["back"]);
+    marking.edit("q1", { points: "" });
     await marking.acceptLate(true);
     expect(s.state.did).toEqual(["back", "late true"]);
     s.state.fail = "conflict";
