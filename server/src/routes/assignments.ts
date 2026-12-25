@@ -53,7 +53,7 @@ const find = (db: D1Database, id: string) =>
   db.prepare("SELECT * FROM assignments WHERE id = ?1").bind(id).first<Row>();
 
 /** The signed-in teacher's own assignment, by the rules of its board. */
-async function own(context: RouteContext, action: "board.see" | "board.change") {
+export async function ownAssignment(context: RouteContext, action: "board.see" | "board.change") {
   const userId = await requireUser(context);
   const row = await find(context.env.DB, context.params.assignmentId!);
   if (!row) throw new ApiError("not_found");
@@ -153,13 +153,19 @@ export const assignmentRoutes: readonly Route[] = [
     method: "GET",
     path: "/api/assignments/:assignmentId",
     async handler(context) {
-      const { row } = await own(context, "board.see");
+      const { row } = await ownAssignment(context, "board.see");
       const { results } = await context.env.DB.prepare(
         "SELECT id, class_id AS classId, given_at AS givenAt FROM givens WHERE assignment_id = ?1 ORDER BY given_at",
       )
         .bind(row.id)
         .all();
-      return json({ ...body(row), given: results });
+      // Whether a share link works; the link itself can't be shown again (only its hash is kept).
+      const shared = await context.env.DB.prepare(
+        "SELECT 1 AS there FROM assignment_shares WHERE assignment_id = ?1 AND cancelled_at IS NULL",
+      )
+        .bind(row.id)
+        .first();
+      return json({ ...body(row), given: results, shared: shared !== null });
     },
   },
   {
@@ -167,7 +173,7 @@ export const assignmentRoutes: readonly Route[] = [
     method: "GET",
     path: "/api/assignments/:assignmentId/key",
     async handler(context) {
-      const { row } = await own(context, "board.see");
+      const { row } = await ownAssignment(context, "board.see");
       const keys = await context.env.DB.prepare("SELECT keys FROM assignment_keys WHERE assignment_id = ?1")
         .bind(row.id)
         .first<string>("keys");
@@ -182,7 +188,7 @@ export const assignmentRoutes: readonly Route[] = [
       await requireUser(context);
       const wanted = parseAssignmentEdit(context.body);
       const version = parseVersion(context.body);
-      const { row } = await own(context, "board.change");
+      const { row } = await ownAssignment(context, "board.change");
       const { env, now } = context;
       // The key changes only with the version it was made from, in one transaction.
       const [edited] = await env.DB.batch([
@@ -205,7 +211,7 @@ export const assignmentRoutes: readonly Route[] = [
     async handler(context) {
       // By default only the original goes: what was given stays with its classes. `withGiven` takes that too.
       const withGiven = record(context.body ?? {}).withGiven === true;
-      const { userId, row } = await own(context, "board.change");
+      const { userId, row } = await ownAssignment(context, "board.change");
       const { env, now } = context;
       if (withGiven) {
         const { results } = await env.DB.prepare("SELECT DISTINCT class_id FROM givens WHERE assignment_id = ?1")
@@ -248,7 +254,7 @@ export const assignmentRoutes: readonly Route[] = [
     async handler(context) {
       await requireUser(context);
       const give = parseGive(context.body);
-      const { userId, row } = await own(context, "board.change");
+      const { userId, row } = await ownAssignment(context, "board.change");
       await requireAccess(context, { action: "assignments.manage", classId: give.classId });
       const { env, now } = context;
       const organizationId = await env.DB.prepare("SELECT organization_id FROM classes WHERE id = ?1")

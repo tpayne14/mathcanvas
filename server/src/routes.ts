@@ -13,6 +13,7 @@ import { memberRoutes } from "./routes/members";
 import { peopleRoutes } from "./routes/people";
 import { profileRoutes } from "./routes/profiles";
 import { readyRoutes } from "./routes/ready";
+import { shareRoutes } from "./routes/shares";
 import { studentRoutes } from "./routes/students";
 import { workRoutes } from "./routes/work";
 
@@ -28,6 +29,7 @@ export const routes: readonly Route[] = [
   ...cardRoutes,
   ...boardRoutes,
   ...assignmentRoutes,
+  ...shareRoutes,
   ...givenRoutes,
   ...workRoutes,
   ...profileRoutes,

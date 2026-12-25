@@ -2,7 +2,7 @@
 import { ApiFormatError, record, textField } from "./api";
 
 /** Where a sign-in may come back to: pages of this site, and nothing else. */
-export const RETURN_PATHS = ["/", "/class"] as const;
+export const RETURN_PATHS = ["/", "/class", "/class/copy"] as const;
 
 /** Added to the return path as ?sign-in=… when signing in didn't happen. */
 export const SIGN_IN_REFUSALS = ["not-invited", "unverified-email", "denied", "failed"] as const;

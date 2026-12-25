@@ -6,6 +6,7 @@ import { dateOf, endOf } from "../../logic/assignments/dates";
 import type { OpenAssignment } from "../../logic/assignments/open";
 import { NameField, WRAP } from "../ui";
 import { DateField } from "./DateField";
+import { ShareCopy } from "./ShareCopy";
 import { NUMBERS_ONLY_IN_BOXES, SEEN_BY_STUDENTS } from "./words";
 
 const WRAPS = "[&>span:first-child]:min-w-0 [&>span:first-child]:[overflow-wrap:anywhere]";
@@ -46,7 +47,15 @@ function Count({
   );
 }
 
-export function SettingsForm({ open }: { open: OpenAssignment }) {
+export function SettingsForm({
+  userId,
+  assignmentId,
+  open,
+}: {
+  userId: string;
+  assignmentId: string;
+  open: OpenAssignment;
+}) {
   const settings = open.state().saved.mine.settings;
   const set = open.setSettings;
   const test = settings.test;
@@ -59,7 +68,8 @@ export function SettingsForm({ open }: { open: OpenAssignment }) {
           <p className="m-0">A test is checked after handing in, and can't be changed once handed in.</p>
         ) : (
           <SegmentedControl
-            className="seg self-start"
+            // Stacks when the two don't fit side by side (a narrow screen with large text).
+            className="seg w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!"
             label="When answers are checked"
             value={settings.check}
             options={[
@@ -149,6 +159,7 @@ export function SettingsForm({ open }: { open: OpenAssignment }) {
           </>
         ) : null}
       </div>
+      <ShareCopy userId={userId} assignmentId={assignmentId} flush={() => open.flush()} />
     </div>
   );
 }

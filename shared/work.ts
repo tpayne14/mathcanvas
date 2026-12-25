@@ -132,6 +132,18 @@ export function parseAssignmentEdit(value: unknown): AssignmentContent {
   };
 }
 
+/**
+ * Taking a copy by a share link: the link's token, and where the copy goes. The token's form isn't checked here: a
+ * wrong one is answered as not found.
+ */
+export function parseShareCopy(value: unknown): { token: string; organizationId: string } {
+  const body = record(value);
+  return {
+    token: textField(body, "token", 200),
+    organizationId: anId(body.organizationId, "organizationId"),
+  };
+}
+
 export type LeaveOut = Record<string, string[]>;
 
 function leaveOut(value: unknown): LeaveOut {

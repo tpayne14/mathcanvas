@@ -20,6 +20,8 @@ import {
   parseClassCodeMade,
   parseClassCodeOpen,
   parseClasses,
+  parseCopied,
+  parseShareToken,
   parseInvitation,
   parseInvitations,
   parseJoins,
@@ -151,6 +153,13 @@ export const api = {
     call("PATCH", `assignments/${id(assignmentId)}?as=${id(as)}`, parseAssignment, body),
   deleteAssignment: (as: string, assignmentId: string, withGiven: boolean) =>
     call("DELETE", `assignments/${id(assignmentId)}?as=${id(as)}`, parseStatus, { withGiven }),
+  // Share links. The token goes in a body, never in an address.
+  share: (as: string, assignmentId: string) =>
+    call("POST", `assignments/${id(assignmentId)}/share?as=${id(as)}`, parseShareToken),
+  stopSharing: (as: string, assignmentId: string) =>
+    call("DELETE", `assignments/${id(assignmentId)}/share?as=${id(as)}`, parseStatus),
+  copyShared: (as: string, token: string, organizationId: string) =>
+    call("POST", `shared/copy?as=${id(as)}`, parseCopied, { token, organizationId }),
   give: (
     as: string,
     assignmentId: string,

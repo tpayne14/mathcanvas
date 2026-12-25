@@ -31,9 +31,12 @@ export function Failed({ session }: { session: Extract<Session, { status: "faile
 export function SignIn({
   session,
   refusal,
+  returnTo,
 }: {
   session: Extract<Session, { status: "signed-out" }>;
   refusal: SignInRefusal | null;
+  /** Where to come back to. */
+  returnTo?: Parameters<typeof signInAddress>[2];
 }) {
   const [shared, setShared] = useState(false);
   return (
@@ -47,6 +50,7 @@ export function SignIn({
         </p>
       ) : null}
       <p>For teachers. You need an invitation to make an account.</p>
+      {returnTo === "/class/copy" ? <p>Sign in to get your copy of the shared assignment.</p> : null}
       <div className={STACK}>
         <label className={CHECK}>
           <input type="checkbox" className={CHECKBOX} checked={shared} onChange={(e) => setShared(e.target.checked)} />
@@ -54,7 +58,7 @@ export function SignIn({
         </label>
         {session.providers.length ? (
           session.providers.map((p) => (
-            <a key={p.id} className={PRIMARY_LINK} href={signInAddress(p.id, shared)}>
+            <a key={p.id} className={PRIMARY_LINK} href={signInAddress(p.id, shared, returnTo)}>
               Sign in with {p.name}
             </a>
           ))
