@@ -32,7 +32,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 
 - The [classes prototype](../prototype/classes-prototype.html) is approved for what it does.
 - **Function first.** The owner will design a new, modern interface later with Claude Design. Build everything working and tested now, and don't polish looks.
-- An Opus session plans and reviews; Sonnet subagents build. At most two builders at once, to spare the account's usage.
+- An Opus session plans and reviews; Sonnet subagents build. (A limit of two builders at once was written here by mistake: the owner made no such rule, 25 December 2026. Run as many as the work allows, but two builders must not change the same files.)
 - Two Claude accounts work on this project. Either must be able to carry on from the repository alone.
 
 ## 3. Rules for every step
