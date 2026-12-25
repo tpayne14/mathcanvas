@@ -238,6 +238,12 @@ export interface BoardKeeper {
   onAdd?(item: AddItem, position: Point): void;
   /** Actions of its own in an object's ··· and right-click menu. */
   objectActions?(ids: readonly ObjectId[]): ObjectMenuAction[];
+  /** Ids of Add menu rows not offered ("calculator" in a test that doesn't allow one). */
+  hideAdd?: readonly string[];
+  /** A student's class work: the key hint says how to go from question to question. */
+  work?: boolean;
+  /** Go to this object: select it, bring it into view and put the keyboard in it. A new `seq` goes again. */
+  show?: { id: ObjectId; seq: number } | null;
 }
 
 export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProps) {
@@ -483,6 +489,18 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   // other tabs' changes. Loading saves anything made before it finished, so
   // autosave starts after it, reading other tabs' rows from where it left off.
   const kept = Boolean(keeper);
+  // Going to an object for whoever opened the board (one question at a time): chosen, in view, and the keyboard in it.
+  const shown = keeper?.show;
+  useEffect(() => {
+    if (!shown) return;
+    actions.select([shown.id]);
+    canvas.current?.scrollToObjects([shown.id]);
+    const frame = requestAnimationFrame(() => {
+      const group = document.querySelector(`[data-object-id="${CSS.escape(shown.id)}"]`);
+      group?.querySelector<HTMLElement>("input, textarea, select, button, [tabindex]")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shown, actions]);
   useEffect(() => {
     if (kept) return;
     if (!db) {
@@ -1755,7 +1773,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                           ? { kind: "selection" }
                           : editBackground && shownTool === "select"
                             ? { kind: "mode", mode: "background" }
-                            : { kind: "tool", tool: shownTool };
+                            : keeper?.work && shownTool === "select"
+                              ? { kind: "mode", mode: "work" }
+                              : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;
@@ -1768,6 +1788,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
       onTool={chooseTool}
       onAdd={addFromMenu}
       addItems={keeper?.addItems}
+      hideAdd={keeper?.hideAdd}
       canvasReady={canvasReady}
       inert={covered}
     />

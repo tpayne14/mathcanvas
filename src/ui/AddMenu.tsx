@@ -51,24 +51,28 @@ export interface AddMenuProps {
   onClose(returnFocus: boolean): void;
   /** Rows of whoever opened the board, shown before the rest. */
   extra?: readonly AddItem[] | undefined;
+  /** Ids of rows not offered here (a test without a calculator). */
+  hide?: readonly string[] | undefined;
 }
 
 /**
  * The Add menu (Track Q, Q10): everything that can go on the board, in groups, with a search box. Templates and
  * worksheets are a teacher's to add, so a student doesn't see them.
  */
-export function AddMenu({ open, anchor, id, onChoose, onClose, extra }: AddMenuProps) {
+export function AddMenu({ open, anchor, id, onChoose, onClose, extra, hide }: AddMenuProps) {
   const teacher = useSettings((s) => s.mode) === "teacher";
   const scanning = useSettings((s) => s.scanning) !== "off";
   const rows = useMemo(
     () =>
-      [...(extra ?? []), ...addItemsFor(teacher)].map((item): Row => ({
-        id: item.id,
-        label: item.label,
-        icon: ICONS[item.kind],
-        item,
-      })),
-    [teacher, extra],
+      [...(extra ?? []), ...addItemsFor(teacher)]
+        .filter((item) => !hide?.includes(item.id))
+        .map((item): Row => ({
+          id: item.id,
+          label: item.label,
+          icon: ICONS[item.kind],
+          item,
+        })),
+    [teacher, extra, hide],
   );
   const groups = useMemo(
     (): SearchMenuGroup<Row>[] =>

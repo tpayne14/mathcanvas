@@ -31,7 +31,7 @@ export const EDITORS = [
   "question",
 ] as const;
 export type EditorKind = (typeof EDITORS)[number];
-export const MODES = ["geometry", "graphing", "solving", "background", "tiles"] as const;
+export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work"] as const;
 export type ModeKind = (typeof MODES)[number];
 
 export type HintContext =
@@ -157,6 +157,8 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
     key("Delete", "take away"),
     key("Esc", "back"),
   ],
+  // A student's class work (Q3d): the questions are reached in order with Tab.
+  work: [key("Tab", "from question to question")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
@@ -233,6 +235,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   ],
   "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
   "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
+  "mode:work": [words("Tap a question to answer it")],
   "mode:tiles": [words("Drag a tile from the tray onto the mat"), words("tap Done when finished")],
   "tool:select": [words("Tap to select"), words("Drag to move")],
   "tool:hand": [words("Drag to move around"), words("Pinch to zoom")],
