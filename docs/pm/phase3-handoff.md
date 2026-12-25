@@ -24,7 +24,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 
 - Q3 is done (25 December 2026); what it left for the steps after it is under Q3 in section 4.
 - P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons): taken over 25 December 2026 by session_01DrsTcgVg3kd89gcrtD5GRr; then step O1 (opens with no internet).
-- Q4 (claimed 25 December 2026, session_01DrsTcgVg3kd89gcrtD5GRr): being planned.
+- Q4 (claimed 25 December 2026, session_01DrsTcgVg3kd89gcrtD5GRr): planned in section 4 as Q4a to Q4d. Q4a is being built; nothing of Q4 is pushed yet.
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
 
@@ -177,6 +177,13 @@ The student's home; the board with its questions; one at a time; checking right 
 ### Q4. Marking and feedback (C7, C8, C10, C11)
 
 The grid of students and assignments; reviewing; marks and points; comments, pen and stickers kept apart from the student's work; fix and hand in again; replay; CSV; a link that gives a copy; a small Algebra 1 set for the owner to correct.
+
+**How it is built (planned 25 December 2026).** The server has nearly all of it (Q1): `GET /api/given/:id` (each student's `workId`, status, mark, late, offline, after time), the staff's view of one work (`GET /api/work/:id`), `PUT …/marks` (done, points and a comment, per question or for the whole, recorded with who), `…/return`, `…/accept-late`, the `marks` layer of a work's board (`?layer=marks`, written by staff, read by the student once they may see it) and `…/history`. Missing: a way for the canvas to show one board over another, stickers, and the link that gives a copy. Four pieces, in order:
+
+- **Q4a. The grid and marks.** Reply parsers for the given detail in full and the staff's view of a work. The class's Work tab opens on a grid of students and what was given: where each stands, the mark (done or not yet, points of so many), and late, offline, after time and "needs a look" in words and shapes. A cell opens the student's marks: per question and for the whole, done or not yet, points and a comment; send back to fix (not a test); count what came after a test's time. CSV of the grid, made on the device. Logic in `src/class/logic/marking/`, screens in `src/class/screens/marking/`.
+- **Q4b. The student's board, with the teacher's layer over it.** The canvas takes a second document drawn under or over the one being edited, which nothing can select or change (`src/canvas`, `src/doc`; the free app passes none). The teacher's review page (`/class/work/:id`) edits the `marks` layer (pen, pinned comments as notes) over the student's `work` layer, read-only, with the question boxes in "look" mode showing answers, verdicts and the teacher's marks. The student's work board shows the `marks` layer over theirs once they may see it.
+- **Q4c. Stickers and replay.** A sticker object (a few fixed kinds with words, e.g. "Good effort", "Well done", a star), through validation, commands, outline, describing, voice, hints, print and export as every object does; offered only on the marks layer. Replay: `…/history` stepped through, rebuilding the board read-only, with play, pause, a slider and the time of each change.
+- **Q4d. Sharing a copy and the Algebra 1 set.** The server's share link (a random token after `#`, made and cancelled by the assignment's maker; opening it signed in as a teacher makes a copy of the assignment for them, questions and keys and board; nothing about students), its screens, and a small Algebra 1 set drafted for the owner to correct (content only, marked as a draft).
 
 ### L1. Live server, then L2. Live screens (D1 to D6)
 
