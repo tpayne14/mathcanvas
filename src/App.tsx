@@ -21,6 +21,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useMemo,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -69,10 +70,11 @@ import type {
   Port,
   SystemFunction,
   Table,
+  WorkspaceDocument,
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
-import { backdropDoc, liveDoc, pageAnnouncement, shownPage } from "./doc/pages";
+import { backdropDoc, liveDoc, marksSpeech, pageAnnouncement, referenceOn, shownPage } from "./doc/pages";
 import { pagesOf } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
@@ -94,7 +96,7 @@ import { ConnectDialog } from "./ui/ConnectDialog";
 import { DetailsName, Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
 import { templateInfo } from "./doc/templates";
-import { BackgroundList } from "./ui/BackgroundList";
+import { BackgroundList, MarksList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, RenamePageHost } from "./ui/PageControls";
 import { cycleRegion } from "./ui/regions";
@@ -246,6 +248,12 @@ export interface BoardKeeper {
   hints?: boolean;
   /** A student's class work: the key hint says how to go from question to question. */
   work?: boolean;
+  /** A teacher marking a student's work: the board holds the marks, and the key hint says so. */
+  marks?: boolean;
+  /** Drawn under the board and out of reach: the student's work a teacher is marking. */
+  under?: WorkspaceDocument | null;
+  /** Drawn over the board and out of reach: a teacher's marks on a student's work. */
+  over?: WorkspaceDocument | null;
   /** Go to this object: select it, bring it into view and put the keyboard in it. A new `seq` goes again. */
   show?: { id: ObjectId; seq: number } | null;
 }
@@ -272,6 +280,12 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   );
   const page = useWorkspace(shownPage, workspace);
   const pages = useWorkspace((s) => pagesOf(s.doc), workspace);
+  // What a keeper draws with the board, for the page shown.
+  const whole = useWorkspace((s) => s.doc, workspace);
+  const theirs = keeper?.under;
+  const marking = keeper?.over;
+  const under = useMemo(() => (theirs ? referenceOn(theirs, theirs, page) : null), [theirs, page]);
+  const over = useMemo(() => (marking ? referenceOn(marking, whole, page) : null), [marking, whole, page]);
   const [printOpen, setPrintOpen] = useState<false | "board" | "worksheet">(false);
   // Print or save as PDF: each page is drawn in turn, then the browser's print dialog opens (Track E, step E2).
   const doPrint = useCallback(
@@ -1796,7 +1810,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                               ? { kind: "mode", mode: "background" }
                               : keeper?.work && shownTool === "select"
                                 ? { kind: "mode", mode: "work" }
-                                : { kind: "tool", tool: shownTool };
+                                : keeper?.marks && shownTool === "select"
+                                  ? { kind: "mode", mode: "marks" }
+                                  : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;
@@ -1876,7 +1892,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         reader.read(
                           selectedObjects.length
                             ? textForObjects(selectedObjects, doc)
-                            : textForBoard(doc, page, backdrop),
+                            : [textForBoard(doc, page, backdrop), over ? marksSpeech(over) : ""].join(" ").trim(),
                         )
                       }
                       hint={
@@ -2028,7 +2044,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     <Canvas
                       ref={canvas}
                       document={doc}
-                      backdrop={backdrop}
+                      backdrop={under ?? backdrop}
+                      overlay={over}
+                      fitBackdrop={Boolean(under)}
                       selection={selection}
                       theme={resolved.canvasTheme}
                       reducedMotion={resolved.reducedMotion}
@@ -2308,9 +2326,19 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   }}
                   list={
                     <>
-                      {backdrop ? (
+                      {over ? (
+                        <MarksList
+                          marks={over}
+                          onRead={(text) => {
+                            reader.read(text);
+                            announce(text);
+                          }}
+                        />
+                      ) : null}
+                      {(under ?? backdrop) ? (
                         <BackgroundList
-                          backdrop={backdrop}
+                          backdrop={(under ?? backdrop)!}
+                          {...(under && { title: "The student's work, locked", readLabel: "Read their work" })}
                           onRead={(text) => {
                             reader.read(text);
                             announce(text);

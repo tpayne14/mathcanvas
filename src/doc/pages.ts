@@ -1,7 +1,7 @@
 import { lockedView } from "./teacherLock";
 import type { Command } from "./commands";
 import { newId } from "./factories";
-import { displayName } from "./naming";
+import { displayName, markWords } from "./naming";
 import {
   type DocObject,
   type ObjectId,
@@ -119,6 +119,24 @@ export function backdropOf(page: WorkspaceDocument): WorkspaceDocument | null {
     onlyBackground.set(page, known);
   }
   return known;
+}
+
+/**
+ * What of another document drawn with the board (a student's work under a teacher's marks, the marks over the work)
+ * is on `page`, its background first; null when there is nothing. `pages` says which pages there are.
+ */
+export function referenceOn(
+  other: WorkspaceDocument,
+  pages: Pick<WorkspaceDocument, "pages">,
+  page: ObjectId,
+): WorkspaceDocument | null {
+  const here = other.order.filter((id) => pageOf(pages, other.objects[id]!) === page);
+  return here.length ? liveView(pick(other, here), true) : null;
+}
+
+/** What is said for a teacher's marks: "Your teacher's marks: a pen mark, a note: 'Check line 2'". */
+export function marksSpeech(marks: WorkspaceDocument): string {
+  return `Your teacher's marks: ${marks.order.map((id) => markWords(marks.objects[id]!)).join(", ")}`;
 }
 
 /**

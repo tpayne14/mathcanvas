@@ -52,3 +52,5 @@ export function timeSaid(time: TimeLeft): string {
     ? `${time.total / 60} ${time.total === 60 ? "minute" : "minutes"} left`
     : `${time.total} seconds left`;
 }
+
+export const MARKS_SHOWN = "Your teacher's marks are shown on your board.";

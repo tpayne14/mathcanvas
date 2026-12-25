@@ -1,6 +1,7 @@
 /** What a teacher reads about students' work. */
 import { CircleCheck, CircleDashed, Circle, Clock, Eye, RotateCcw, TimerOff, WifiOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { TeacherMark } from "../../../../shared/marking";
 import type { WorkStatus } from "../../../../shared/work";
 import type { SaveState } from "../../logic/marking/editor";
 import { shownMark, type Cell, type Flag, type Shown } from "../../logic/marking/grid";
@@ -63,3 +64,14 @@ export const NOT_COUNTED = {
 
 export const when = (time: number) =>
   new Date(time).toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** A teacher's mark on one question (or the whole), in words; null when there is none. */
+export function teacherMarkWords(mark: TeacherMark | undefined): string | null {
+  if (!mark) return null;
+  const words = [
+    mark.done === null ? "" : mark.done ? "Done" : "Not yet",
+    mark.points === null ? "" : `${mark.points} points`,
+    mark.comment ?? "",
+  ].filter(Boolean);
+  return words.length ? `Teacher's mark: ${words.join(". ")}` : null;
+}
