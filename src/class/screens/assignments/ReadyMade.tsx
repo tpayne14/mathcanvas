@@ -40,7 +40,7 @@ export function ReadyMade({ me, onAdded, onClose }: { me: MeBody; onAdded(title:
                   })
                 }
               >
-                Add to my assignments<span className="sr-only">: {ready.title}</span>
+                Add to my assignments<span className="sr-only"> for {ready.title}</span>
               </Button>
             </li>
           ))}

@@ -68,7 +68,8 @@ export function SettingsForm({
           <p className="m-0">A test is checked after handing in, and can't be changed once handed in.</p>
         ) : (
           <SegmentedControl
-            className="seg self-start"
+            // Stacks when the two don't fit side by side (a narrow screen with large text).
+            className="seg w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!"
             label="When answers are checked"
             value={settings.check}
             options={[
