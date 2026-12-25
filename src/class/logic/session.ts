@@ -6,7 +6,7 @@ import { clearSaved } from "./assignments/record";
 import { forgetMe, rememberedMe, rememberMe } from "./boards/identity";
 import { clearCopies } from "./boards/library";
 import { api } from "./endpoints";
-import { clearDrafts } from "./marking/drafts";
+import { mayLeave, stayed, unsaved, whenNothingUnsaved } from "./leave";
 
 export type Session =
   | { status: "loading" }
@@ -66,8 +66,21 @@ export async function loadSession(): Promise<void> {
   }
 }
 
+let held = false;
+
 async function sessionEnded() {
   if (useSession.getState().session.status !== "signed-in") return;
+  // The sign-in page would take away something unsaved. Once nothing would be lost it is asked again who they are:
+  // they may have signed in again by then.
+  if (unsaved()) {
+    if (held) return;
+    held = true;
+    whenNothingUnsaved(() => {
+      held = false;
+      void api.me().catch(() => {});
+    });
+    return;
+  }
   forgetMe();
   try {
     set({ status: "signed-out", providers: (await api.providers()).providers, ended: true });
@@ -79,13 +92,18 @@ onSignedOut(() => void sessionEnded());
 
 /** Signs out, here or everywhere. */
 export async function signOut(everywhere: boolean): Promise<void> {
+  if (!(await mayLeave())) return;
   const { session } = useSession.getState();
-  await (everywhere ? api.signOutEverywhere() : api.signOut());
+  try {
+    await (everywhere ? api.signOutEverywhere() : api.signOut());
+  } catch (caught) {
+    stayed();
+    throw caught;
+  }
   forgetMe();
   // Copies of boards and assignments that are all online go with the sign-in; anything not sent yet stays.
   if (session.status === "signed-in") {
     clearSaved(session.me.user.id);
-    clearDrafts(session.me.user.id);
     await clearCopies(session.me.user.id).catch((e: unknown) => console.warn(e));
   }
   const { providers } = await api.providers();

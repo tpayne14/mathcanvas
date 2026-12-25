@@ -167,9 +167,11 @@ export const api = {
     call("POST", `given/${id(givenId)}/students?as=${id(as)}`, parseStatus, { studentIds, leaveOut }),
   takeBack: (as: string, givenId: string) => call("DELETE", `given/${id(givenId)}?as=${id(as)}`, parseStatus),
   // One student's work, for the teacher: what the computer made of it, and the teacher's marks.
-  staffWork: (as: string, workId: string) => call("GET", `work/${id(workId)}?as=${id(as)}`, parseStaffWork),
+  staffWork: (as: string, workId: string, quiet?: boolean) =>
+    call("GET", `work/${id(workId)}?as=${id(as)}`, parseStaffWork, undefined, { quiet }),
+  // Quiet: with marks typed and not saved, the marking page stays up and says they are signed out.
   saveMarks: (as: string, workId: string, marks: NewMark[]) =>
-    call("PUT", `work/${id(workId)}/marks?as=${id(as)}`, parseStatus, { marks }),
+    call("PUT", `work/${id(workId)}/marks?as=${id(as)}`, parseStatus, { marks }, { quiet: true }),
   sendBack: (as: string, workId: string) => call("POST", `work/${id(workId)}/return?as=${id(as)}`, parseStatus),
   acceptLate: (as: string, workId: string, accept: boolean) =>
     call("POST", `work/${id(workId)}/accept-late?as=${id(as)}`, parseStatus, { accept }),
