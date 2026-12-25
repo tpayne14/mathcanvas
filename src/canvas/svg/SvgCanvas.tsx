@@ -3249,6 +3249,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
                 props.selection.length === 1 ? props.document.objects[props.selection[0]!] : undefined,
               ),
               unlink: props.objectMenuHost?.unlink,
+              ...(props.objectMenuHost?.extra && { extra: props.objectMenuHost.extra }),
               showingEquations:
                 props.selection.length === 1 && useConnectMode.getState().equations.includes(props.selection[0]!),
               styleCopied: copiedStyle !== null,

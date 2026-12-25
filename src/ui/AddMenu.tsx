@@ -2,6 +2,7 @@ import {
   BookOpen,
   Braces,
   Calculator,
+  CircleHelp,
   Frame as FrameIcon,
   FileUp,
   Grid2x2,
@@ -36,6 +37,7 @@ const ICONS: Partial<Record<AddKind, ReactNode>> = {
   picture: <ImageIcon size={20} />,
   template: <Layers size={20} />,
   worksheet: <FileUp size={20} />,
+  question: <CircleHelp size={20} />,
 };
 
 type Row = SearchMenuOption & { item: AddItem };
@@ -47,24 +49,32 @@ export interface AddMenuProps {
   id: string;
   onChoose(item: AddItem): void;
   onClose(returnFocus: boolean): void;
+  /** Rows of whoever opened the board, shown before the rest. */
+  extra?: readonly AddItem[] | undefined;
 }
 
 /**
  * The Add menu (Track Q, Q10): everything that can go on the board, in groups, with a search box. Templates and
  * worksheets are a teacher's to add, so a student doesn't see them.
  */
-export function AddMenu({ open, anchor, id, onChoose, onClose }: AddMenuProps) {
+export function AddMenu({ open, anchor, id, onChoose, onClose, extra }: AddMenuProps) {
   const teacher = useSettings((s) => s.mode) === "teacher";
   const scanning = useSettings((s) => s.scanning) !== "off";
   const rows = useMemo(
-    () => addItemsFor(teacher).map((item): Row => ({ id: item.id, label: item.label, icon: ICONS[item.kind], item })),
-    [teacher],
+    () =>
+      [...(extra ?? []), ...addItemsFor(teacher)].map((item): Row => ({
+        id: item.id,
+        label: item.label,
+        icon: ICONS[item.kind],
+        item,
+      })),
+    [teacher, extra],
   );
   const groups = useMemo(
     (): SearchMenuGroup<Row>[] =>
-      ADD_GROUPS.map((label) => ({ label, options: rows.filter((r) => r.item.group === label) })).filter(
-        (g) => g.options.length,
-      ),
+      (["Questions", ...ADD_GROUPS] as const)
+        .map((label) => ({ label, options: rows.filter((r) => r.item.group === label) }))
+        .filter((g) => g.options.length),
     [rows],
   );
   const search = useCallback(

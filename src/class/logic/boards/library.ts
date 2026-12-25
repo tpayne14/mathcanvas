@@ -113,7 +113,7 @@ async function remember(userId: string, board: BoardBody) {
 }
 
 /** Puts a board's content into a new board: written here first, then sent like any change. */
-async function fill(userId: string, boardId: string, content: Uint8Array): Promise<void> {
+export async function fill(userId: string, boardId: string, content: Uint8Array): Promise<void> {
   const doc = new Y.Doc();
   const sync = createSync({
     ...browserParts(),
@@ -154,7 +154,7 @@ export async function renameBoard(userId: string, board: BoardBody, name: string
 }
 
 /** What a board holds: the copy here, brought up to date from the server. */
-async function contentOf(userId: string, boardId: string): Promise<Uint8Array> {
+export async function contentOf(userId: string, boardId: string): Promise<Uint8Array> {
   const doc = new Y.Doc();
   const sync = createSync({
     ...browserParts(),

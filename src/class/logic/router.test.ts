@@ -14,6 +14,14 @@ const routes: Route[] = [
   { name: "school", organizationId: "org_1" },
   { name: "invitations" },
   { name: "join" },
+  { name: "boards" },
+  { name: "board", boardId: "b1" },
+  { name: "assignments" },
+  { name: "assignment", assignmentId: "a1" },
+  { name: "assignment-form", assignmentId: "a1" },
+  { name: "assignment-settings", assignmentId: "a1" },
+  { name: "assignment-give", assignmentId: "a1" },
+  { name: "work", classId: "abc" },
 ];
 
 describe("the class area's addresses", () => {
@@ -22,7 +30,16 @@ describe("the class area's addresses", () => {
   });
 
   it("finds nothing at an address it doesn't have", () => {
-    for (const path of ["/class/a/b", "/class/a/people/x", "/class/new/x", "/class/school", "/class/a%20b", "/classes"])
+    for (const path of [
+      "/class/a/b",
+      "/class/a/people/x",
+      "/class/new/x",
+      "/class/school",
+      "/class/a%20b",
+      "/classes",
+      "/class/assignment",
+      "/class/assignment/a1/keys",
+    ])
       expect(parsePath(path), path).toEqual({ name: "not-found" });
     expect(parsePath("/class/")).toEqual({ name: "classes" });
   });

@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import type { ObjectMenuHost } from "../ui/objectMenu";
 import type { ObjectChange } from "../doc/actions";
 import type { BoardAction } from "./svg/boardActions";
 import type { Bounds } from "../doc/geometry";
@@ -101,6 +102,8 @@ export interface CanvasViewProps {
     /** The tables and equations linked to this graph. */
     linkedHere(graph: DocObject | undefined): readonly { id: string; name: string }[];
     unlink(id: ObjectId): void;
+    /** Actions of whoever opened the board. */
+    extra?: ObjectMenuHost["extra"];
   };
   /** "Remove all elements from frame" on the board's right-click menu: what's in it taken out. */
   onEmptyFrame?(frameId: ObjectId): void;

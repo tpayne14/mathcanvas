@@ -11,14 +11,18 @@ import type { PrintedCard } from "../logic/joining";
 import { may } from "../logic/permissions";
 import { CardSheet } from "./CardSheet";
 import { JoinWays } from "./JoinWays";
+import { Supports } from "./assignments/Supports";
 import { useAction, useLoad } from "./hooks";
 import { Confirm, Go, LIST, NameField, PRIMARY_LINK, Problem, ROW, STACK, WRAP } from "./ui";
 import { focusHeading } from "./focus";
 import { NAME_PROBLEMS } from "./words";
 
-type Asking = { what: "actions" | "join" | "rename" | "helpers" | "take-out" | "delete"; student: StudentBody };
+type Asking = {
+  what: "actions" | "join" | "rename" | "supports" | "helpers" | "take-out" | "delete";
+  student: StudentBody;
+};
 
-export function Students({ c }: { c: ClassBody }) {
+export function Students({ c, userId }: { c: ClassBody; userId: string }) {
   const { data, failure, reload } = useLoad(c.id, () => api.students(c.id));
   const [asking, setAsking] = useState<Asking | null>(null);
   const [said, setSaid] = useState("");
@@ -94,6 +98,7 @@ export function Students({ c }: { c: ClassBody }) {
               [
                 ["join", "Cards and code"],
                 ["rename", "Rename"],
+                ["supports", "Supports"],
                 ["helpers", "Case managers"],
                 ["take-out", "Take out of this class"],
                 ["delete", "Delete the student"],
@@ -110,6 +115,7 @@ export function Students({ c }: { c: ClassBody }) {
           </div>
         </Dialog>
       ) : null}
+      {asking?.what === "supports" ? <Supports student={asking.student} userId={userId} onClose={close} /> : null}
       {asking?.what === "join" ? (
         <JoinWays
           classId={c.id}

@@ -1,5 +1,5 @@
 /** The class area: who is signed in, which screen the address names, and the header every screen shares. */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LiveRegions } from "../../a11y/LiveRegions";
 import { useApplySettings, useResolvedSettings } from "../../settings/settings";
 import { Button, Dialog } from "../../ui/base";
@@ -9,6 +9,12 @@ import type { MeBody } from "../../../shared/auth";
 import { clearSearch, currentPath, parsePath, refusalFrom, subscribe, type Route } from "../logic/router";
 import { loadSession, signOut, useSession, type Session } from "../logic/session";
 import { Approval, ApprovalDocument } from "./Approval";
+import { AssignmentBoard } from "./assignments/AssignmentBoard";
+import { AssignmentList } from "./assignments/AssignmentList";
+import { AssignmentScreen } from "./assignments/AssignmentScreen";
+import { Form } from "./assignments/Form";
+import { Give } from "./assignments/Give";
+import { SettingsForm } from "./assignments/SettingsForm";
 import { Classes, NewClass } from "./Classes";
 import { ClassPage } from "./ClassPage";
 import { Display } from "./Display";
@@ -28,16 +34,24 @@ export function ClassApp() {
   const path = useSyncExternalStore(subscribe, currentPath);
   const route = parsePath(path);
   // A board is the whole page, with the board's own settings, access and announcements.
-  return route.name === "board" ? <Board boardId={route.boardId} key={route.boardId} /> : <Pages />;
+  if (route.name === "board")
+    return <Signed key={route.boardId}>{(userId) => <BoardScreen userId={userId} boardId={route.boardId} />}</Signed>;
+  if (route.name === "assignment")
+    return (
+      <Signed key={route.assignmentId}>
+        {(userId) => <AssignmentBoard userId={userId} assignmentId={route.assignmentId} />}
+      </Signed>
+    );
+  return <Pages />;
 }
 
 /** Who opens it is settled once: the board isn't taken away if the sign-in ends while it is open. */
-function Board({ boardId }: { boardId: string }) {
+function Signed({ children }: { children(userId: string): ReactNode }) {
   const session = useSession((s) => s.session);
   const [userId, setUserId] = useState<string | null>(null);
   useEffect(() => void loadSession(), []);
   if (!userId && session.status === "signed-in") setUserId(session.me.user.id);
-  if (userId) return <BoardScreen userId={userId} boardId={boardId} />;
+  if (userId) return children(userId);
   return session.status === "loading" || session.status === "signed-in" ? null : <Pages />;
 }
 
@@ -103,6 +117,35 @@ function Content({
       return <Classes me={me} />;
     case "boards":
       return <MyBoards me={me} />;
+    case "assignments":
+      return <AssignmentList me={me} />;
+    case "assignment-form":
+    case "assignment-settings":
+    case "assignment-give":
+      return (
+        <AssignmentScreen
+          key={`${route.name}:${route.assignmentId}`}
+          userId={me.user.id}
+          assignmentId={route.assignmentId}
+          heading={
+            route.name === "assignment-form"
+              ? "The form"
+              : route.name === "assignment-settings"
+                ? "Assignment settings"
+                : "Give the assignment"
+          }
+        >
+          {(open) =>
+            route.name === "assignment-form" ? (
+              <Form open={open} />
+            ) : route.name === "assignment-settings" ? (
+              <SettingsForm open={open} />
+            ) : (
+              <Give me={me} open={open} />
+            )
+          }
+        </AssignmentScreen>
+      );
     case "new-class":
       return <NewClass me={me} />;
     case "approval":
@@ -114,6 +157,7 @@ function Content({
     case "people":
     case "joining":
     case "class-settings":
+    case "work":
       return <ClassPage me={me} page={route.name} classId={route.classId} />;
     case "school":
       return <School me={me} organizationId={route.organizationId} />;
@@ -144,6 +188,11 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
         {me ? (
           <Go to={{ name: "classes" }} current={route.name === "classes"}>
             Classes
+          </Go>
+        ) : null}
+        {me ? (
+          <Go to={{ name: "assignments" }} current={route.name === "assignments"}>
+            Assignments
           </Go>
         ) : null}
         {me ? (
