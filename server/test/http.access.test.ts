@@ -110,6 +110,13 @@ async function fill(world: World) {
         Date.now() + 86_400_000,
       );
   await seedAssigned(db, world);
+  // Every assignment has a share link, to try copying with.
+  const shares = assigned(world).assignments.map((a) =>
+    db
+      .prepare("INSERT INTO assignment_shares VALUES (?1, ?2, ?3, 0, NULL)")
+      .bind(createHash("sha256").update(token(a.id)).digest("hex"), a.id, a.owner),
+  );
+  if (shares.length) await db.batch(shares);
   const pictured = assigned(world).works;
   if (pictured.length) {
     await db.batch(
@@ -325,7 +332,7 @@ function calls(world: World): Call[] {
       },
     );
   }
-  const none = { id: id("noassignment"), boardId: id("noboard"), org: "" };
+  const none = { id: id("noassignment"), boardId: id("noboard"), org: "", owner: "" };
   for (const assignment of [...assignments, none]) {
     const at = { assignmentId: assignment.id };
     const see: AccessRequest[] = [{ action: "board.see", boardId: assignment.boardId }];
@@ -337,6 +344,22 @@ function calls(world: World): Call[] {
       body: { title: "New", settings: {}, questions: QUESTIONS, keys: KEYS, version: 1 },
     });
     add("DELETE /api/assignments/:assignmentId", at, { needs: change, body: {} });
+    add("POST /api/assignments/:assignmentId/share", at, { needs: change, body: {} });
+    add("DELETE /api/assignments/:assignmentId/share", at, { needs: change, body: {} });
+    // The link is the right to read it; who it goes to needs a place of their own for the copy.
+    for (const organizationId of [...world.orgs, id("noorg")]) {
+      add(
+        "POST /api/shared/copy",
+        {},
+        {
+          needs: [{ action: "board.create", organizationId }],
+          body: { token: token(assignment.id), organizationId },
+          // A link whose maker has left doesn't work.
+          absent: !member(assignment.org, assignment.owner),
+          variant: assignment.id === none.id ? "no such link" : "",
+        },
+      );
+    }
     const taken = givens.filter((g) => g.assignmentId === assignment.id).map((g) => g.classId);
     add("DELETE /api/assignments/:assignmentId", at, {
       needs: [...change, ...taken.map((classId): AccessRequest => ({ action: "class.delete", classId }))],
@@ -467,8 +490,10 @@ function foreign(world: World, actor: Actor): string[] {
   ];
 }
 
+let addresses = 0;
 const browserFor = (actor: Actor | null) => {
-  const browser = new Browser(mf);
+  // Each from its own address: copying by a link is limited by address, and these are many.
+  const browser = new Browser(mf, `198.51.${100 + Math.floor(addresses / 250)}.${addresses++ % 250}`);
   if (actor) {
     const who = actor.kind === "user" ? actor.userId : actor.studentId;
     browser.cookies.set("__Host-mathcanvas-session", token(who));
@@ -494,6 +519,7 @@ async function snapshot(): Promise<string> {
     "board_pictures",
     "assignments",
     "assignment_keys",
+    "assignment_shares",
     "givens",
     "given_keys",
     "works",

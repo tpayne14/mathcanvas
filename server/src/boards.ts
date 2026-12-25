@@ -46,10 +46,13 @@ export const workFits = (work: string, more: string) =>
   `(${workBytes(work)} + ${more} <= ${BOARD_BYTES_MAX} AND
     ${teacherBytes(workTeacher(work))} + ${more} <= ${TEACHER_BYTES_MAX})`;
 
+/** SQL: true if `more` bytes still fit in the teacher's room. */
+export const teacherFits = (owner: string, more: string) => `${teacherBytes(owner)} + ${more} <= ${TEACHER_BYTES_MAX}`;
+
 /** Whether the teacher has room for this many bytes more. */
 export async function teacherHasRoom(db: D1Database, userId: string, more: number): Promise<boolean> {
   const row = await db
-    .prepare(`SELECT ${teacherBytes("?1")} + ?2 <= ${TEACHER_BYTES_MAX} AS fits`)
+    .prepare(`SELECT ${teacherFits("?1", "?2")} AS fits`)
     .bind(userId, more)
     .first<{ fits: number }>();
   return row!.fits === 1;
