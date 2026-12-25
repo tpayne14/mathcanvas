@@ -6,9 +6,13 @@ import { checkName, type NameProblem } from "../../../shared/roster";
 import { noteStudent, settingsNow, studentRecord, wipeStudent } from "../../persistence/studentDevice";
 import { failureOf, type Failure } from "./api";
 import { takeCardFromAddress, type Card } from "./cardLink";
+import { sendWaiting } from "./boards/outbox";
+import { browserParts, studentNames } from "./boards/device";
 import { api } from "./endpoints";
 import { poll } from "./poll";
 import { noteSite, startFailure } from "./session";
+import { transportTo } from "./sync/transport";
+import { sendWaitingAnswers } from "./work/answers";
 
 export type StudentState =
   | { status: "loading" }
@@ -45,6 +49,21 @@ export function takeCard(): void {
 
 async function signedIn(me: StudentMe) {
   await noteStudent(me.student.id, me.sharedDevice, settingsBefore);
+  sendWhatWaits(me.student.id);
+}
+
+/**
+ * Whatever this student left unsent on this device (changes to their boards, answers, a hand-in) goes now, not when
+ * the work happens to be opened. Never waited for: the page doesn't stand still for it, and a failure only means it is
+ * tried again when the work is opened or this page is next opened.
+ */
+function sendWhatWaits(studentId: string): void {
+  void sendWaiting(
+    studentNames(studentId),
+    (board) => transportTo({ path: `work/${encodeURIComponent(board)}`, as: studentId, clocks: true }),
+    browserParts(),
+  ).catch(() => {});
+  void sendWaitingAnswers(studentId).catch(() => {});
 }
 
 /** Nobody is signed in: what a student left here goes, if their time is over. */
