@@ -31,7 +31,7 @@ export const EDITORS = [
   "question",
 ] as const;
 export type EditorKind = (typeof EDITORS)[number];
-export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work"] as const;
+export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work", "marks"] as const;
 export type ModeKind = (typeof MODES)[number];
 
 export type HintContext =
@@ -159,6 +159,8 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   ],
   // A student's class work (Q3d): the questions are reached in order with Tab.
   work: [key("Tab", "from question to question")],
+  // A teacher over a student's work (Phase 3, Q4b).
+  marks: [words("Draw or add a note to mark"), words("their work underneath can't be changed")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),

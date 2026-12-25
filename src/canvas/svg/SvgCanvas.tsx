@@ -121,6 +121,7 @@ import {
   type Box as GroupBox,
 } from "./groupResize";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
+import { withReference } from "./reference";
 import {
   flipChanges,
   geometryGridChange,
@@ -403,15 +404,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
   }, [props.grid]);
 
   // What's drawn above the HTML layer (equations, graphs, text with formulas): everything after the topmost of them.
-  // The locked background (step D2) is drawn first, under everything, and nothing in it is reachable.
-  const { drawn, backdropIds } = useMemo(() => {
-    const back = props.backdrop;
-    if (!back || back.order.length === 0) return { drawn: shown, backdropIds: undefined };
-    return {
-      drawn: { ...shown, objects: { ...back.objects, ...shown.objects }, order: [...back.order, ...shown.order] },
-      backdropIds: new Set(back.order),
-    };
-  }, [shown, props.backdrop]);
+  // The locked background (step D2) is drawn first, under everything, and an overlay last, over everything; nothing
+  // in either is reachable.
+  const { drawn, inertIds } = useMemo(
+    () => withReference(shown, props.backdrop, props.overlay),
+    [shown, props.backdrop, props.overlay],
+  );
   const aboveMath = useMemo(() => drawnAboveMath(drawn), [drawn]);
   /** The document as drawn (with the live object), for the selection's outline and handles. */
   const shownDoc = useRef(shown);
@@ -2927,8 +2925,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // Nothing animates yet, so Reduce motion has nothing to stop: fitting and scrolling are instant.
       fitToContent: () => {
         const v = vp();
-        const { document: doc } = latest.current;
-        const box = boundsOfObjects(objectsOf(doc.order));
+        const { document: doc, backdrop, overlay, fitBackdrop } = latest.current;
+        const reference = [fitBackdrop ? backdrop : null, overlay].flatMap((other) =>
+          other ? other.order.map((id) => other.objects[id]!) : [],
+        );
+        const box = boundsOfObjects([...objectsOf(doc.order), ...reference]);
         if (!v || !box) return;
         const { width, height } = v.size();
         v.set(fitView(box, width, height));
@@ -3019,11 +3020,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const el = board.current;
         const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
         if (!el || !svg) return null;
-        const { document: doc, backdrop } = latest.current;
-        const all = [
-          ...(backdrop?.order ?? []).map((id) => backdrop!.objects[id]),
-          ...doc.order.map((id) => doc.objects[id]),
-        ];
+        const { document: doc, backdrop, overlay } = latest.current;
+        const all = [backdrop, doc, overlay].flatMap((part) => (part ? part.order.map((id) => part.objects[id]) : []));
         return boardPicture(
           all.filter((o): o is DocObject => Boolean(o) && !(options?.withoutStudents && o!.byStudent)),
           svg,
@@ -3078,17 +3076,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
       ) : null}
       {/* Wires are behind every object (the owner's request); their points and letters are in the top layer. */}
       <div className="mc-board-wires" ref={wireLayer}>
-        <WireLines doc={props.document} />
+        <WireLines doc={inertIds ? drawn : props.document} />
       </div>
       <svg className="mc-board-svg" role="group" aria-label="Board">
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={drawn} except={aboveMath} inert={backdropIds} />
+            <Objects doc={drawn} except={aboveMath} inert={inertIds} />
           </g>
         </g>
       </svg>
       <div className="mc-board-html" ref={htmlLayer}>
-        <MathLayer doc={drawn} inert={backdropIds} {...mathCallbacks} />
+        <MathLayer doc={drawn} inert={inertIds} {...mathCallbacks} />
       </div>
       {/* What was put on the board after the topmost equation, graph or text with a formula (all drawn in the
           HTML layer) is drawn above that layer, so a newer drawing is on top of them (the owner's request);
@@ -3096,7 +3094,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       <svg className="mc-board-svg mc-board-top">
         <g className="mc-view-top" ref={topViewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={drawn} only={aboveMath} inert={backdropIds} />
+            <Objects doc={drawn} only={aboveMath} inert={inertIds} />
           </g>
           {draft ? (
             <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>

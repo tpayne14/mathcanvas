@@ -377,7 +377,7 @@ export const MathLayer = memo(function MathLayer({ doc, inert, ...callbacks }: M
         );
         // The background is behind the student's work: the pointer goes through it, sliders included.
         return inert?.has(id) ? (
-          <div key={id} className="contents mc-inert" data-inert="">
+          <div key={id} className="contents mc-inert" data-inert="" inert>
             {item}
           </div>
         ) : (
