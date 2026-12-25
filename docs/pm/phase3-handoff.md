@@ -17,12 +17,14 @@ Keep this section true: it is changed in the same push as the work it describes.
 | F3. Boards online                           | Done                       | My boards and boards saved online at `/class/board/:id`. Pictures stay inside the board. Nothing deployed.                                                     |
 | Q2b. Making and giving an assignment        | Done                       | `/class/assignments`, the assignment's board and form, settings, giving, the class's Work tab, supports. Nothing deployed.                                     |
 | Q3. Doing an assignment                     | Done                       | The student's home and `/join/work/:id`, browser tests in `e2e-class/`. Nothing deployed. See section 4, Q3.                                                   |
-| Everything after them                       | Not started                | Section 4, in order: Q4.                                                                                                                                       |
+| Q4. Marking and feedback                    | In progress                | Claimed 25 December 2026. See "Unfinished pieces".                                                                                                             |
+| Everything after them                       | Not started                | Section 4, in order: L1.                                                                                                                                       |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
 - Q3 is done (25 December 2026); what it left for the steps after it is under Q3 in section 4.
-- P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons); then step O1 (opens with no internet).
+- P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons): taken over 25 December 2026 by session_01DrsTcgVg3kd89gcrtD5GRr; then step O1 (opens with no internet).
+- Q4 (claimed 25 December 2026, session_01DrsTcgVg3kd89gcrtD5GRr): being planned.
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
 
