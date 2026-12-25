@@ -181,3 +181,60 @@ test("marks wait with the answers when the key is held back", async ({ page, peo
   await expect(student.getByRole("group", { name: "Your work" })).toContainText(MARKS, { timeout: 30_000 });
   await expect(reference(student)).toHaveCount(1);
 });
+
+test("a teacher's sticker, added from the + menu by keyboard, is named to the student, who can't change it", async ({
+  page,
+  people,
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { student, marking } = await setUp(page, browser, people);
+  const before = await types(student, own(student));
+  await openTheirBoard(page, marking);
+
+  await press(page, button(page, "Add object"));
+  const search = page.getByRole("combobox", { name: "Search what to add" });
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("group", { name: "Stickers", exact: true }).getByRole("option")).toHaveText([
+    "Well done",
+    "Good effort",
+    "Great thinking",
+    "Check this",
+    "Nearly there",
+    "Neat work",
+  ]);
+  await page.keyboard.type("good effort");
+  await page.keyboard.press("Enter");
+  await expect(own(page)).toHaveCount(1);
+  await expect(page.getByTestId("key-hint")).toContainText("to nudge");
+  await expect(page.locator(".mc-objects").getByText("Good effort", { exact: true })).toBeVisible();
+  await openList(page);
+  await expect(outlineItems(page)).toHaveText([/Sticker: Good effort/]);
+  await saved(page);
+  for (const theme of ["dark", "high-contrast", "light"]) {
+    await page.locator("html").evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
+    await expectAccessible(page, testInfo, `sticker-teacher-${theme}`);
+  }
+
+  await student.reload();
+  await expect(student.getByRole("group", { name: "Your work" })).toContainText(MARKS, { timeout: 30_000 });
+  await expect(reference(student)).toHaveCount(1);
+  await expect(reference(student)).toContainText("Good effort");
+  await expect(reference(student)).toHaveAttribute("aria-hidden", "true");
+  await openList(student);
+  const marks = student.getByRole("region", { name: "Your teacher's marks" });
+  await expect(marks).toContainText("Sticker: Good effort");
+  await expect(outlineItems(student).filter({ hasText: "Good effort" })).toHaveCount(0);
+  const sticker = await student.locator('.mc-objects > [data-object-type="sticker"]').boundingBox();
+  await student.mouse.click(sticker!.x + sticker!.width / 2, sticker!.y + sticker!.height / 2);
+  // Their own things under it may be chosen by that press; the sticker never is, even with everything chosen.
+  await boardElement(student).focus();
+  await student.keyboard.press("Control+a");
+  await expect(student.locator('#outline [role="option"]').filter({ hasText: "Sticker" })).toHaveCount(0);
+  await expect(reference(student)).toHaveCount(1);
+  expect(await types(student, own(student))).toEqual(before);
+  for (const theme of ["dark", "high-contrast", "light"]) {
+    await student.locator("html").evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
+    await expectAccessible(student, testInfo, `sticker-student-${theme}`);
+  }
+});

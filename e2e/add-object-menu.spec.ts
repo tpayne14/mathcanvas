@@ -31,6 +31,18 @@ const menu = (page: Page) => page.getByRole("group", { name: "Add", exact: true 
 const options = (page: Page) => menu(page).getByRole("option");
 
 test.describe("the Add menu", () => {
+  test("offers no stickers: they are a teacher's marks on a student's work, in the class area", async ({ page }) => {
+    await seed(page, { mode: "teacher" });
+    await openApp(page);
+    await page.getByRole("button", { name: "Add object" }).click();
+    await expect(menu(page).getByRole("group", { name: "For teachers" })).toBeVisible();
+    await expect(menu(page).getByRole("group", { name: "Stickers" })).toHaveCount(0);
+    await search(page).fill("good effort");
+    await expect(options(page)).toHaveCount(0);
+    await search(page).fill("sticker");
+    await expect(options(page)).toHaveCount(0);
+  });
+
   test("+ opens a searchable menu above it, named Add, with the search box focused and the rows in three groups", async ({
     page,
   }) => {
