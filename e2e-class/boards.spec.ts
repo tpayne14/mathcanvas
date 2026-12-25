@@ -291,6 +291,8 @@ test("My boards: rename, someone else first, duplicate with what is on it, delet
   // The other browser still has the old version: told, and may try again from the newest.
   const dialog = await rename(other, "First name", "Third name");
   await expect(dialog.getByRole("alert")).toContainText("Someone else changed this first");
+  // Once the newest has arrived behind the dialog.
+  await expect(other.locator("li a", { hasText: "Second name" })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Rename" }).click();
   await expect(button(other, "Options for Third name")).toBeVisible();
   await close();
