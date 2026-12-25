@@ -90,6 +90,12 @@ export interface WorkspaceState {
    * an ordinary board. View state, not part of the document.
    */
   readonly teacherLock: TeacherLock | null;
+  /**
+   * The board can't be changed from here at all (a student's work that is handed in and locked). View state: changes
+   * arriving from the server still come in. Every way to change the board goes through `execute`, `undo`, `redo`
+   * or `discard`, and each refuses while this is on (`load` is the app's startup restore and isn't used for this).
+   */
+  readonly readOnly: boolean;
   /** Undo steps, oldest first, in step with the UndoManager's undo stack. */
   readonly past: readonly HistoryEntry[];
   /** Redo steps, the next one to redo last, in step with its redo stack. */
@@ -120,6 +126,8 @@ export interface WorkspaceState {
    * background is locked again.
    */
   setTeacherLock(on: boolean): void;
+  /** Turns the whole-board lock on or off (`readOnly`). */
+  setReadOnly(on: boolean): void;
   /** Replaces the document without recording history (startup restore). */
   load(doc: WorkspaceDocument): void;
   /**
@@ -517,6 +525,7 @@ export function createWorkspaceStore(
       page: DEFAULT_PAGE_ID,
       editBackground: false,
       teacherLock: null,
+      readOnly: false,
       past: [],
       future: [],
       lastEvent: null,
@@ -525,6 +534,7 @@ export function createWorkspaceStore(
 
       execute(command, label, options) {
         const state = get();
+        if (state.readOnly) return false;
         // A student's additions are the student's, whatever the app's mode.
         if (state.teacherLock) command = stampAuthor(command, true);
         const result = applyCommand(state.doc, command);
@@ -571,6 +581,7 @@ export function createWorkspaceStore(
 
       undo() {
         const state = get();
+        if (state.readOnly) return false;
         const undone = takeBack();
         if (!undone) return nothingLeft();
         const { entry, undoType, doc } = undone;
@@ -586,6 +597,7 @@ export function createWorkspaceStore(
 
       discard(label) {
         const state = get();
+        if (state.readOnly) return false;
         const undone = takeBack();
         if (!undone) return nothingLeft();
         // What could be redone came after it, so it can't be any more.
@@ -603,6 +615,7 @@ export function createWorkspaceStore(
 
       redo() {
         const state = get();
+        if (state.readOnly) return false;
         const item = popStep("redo");
         if (!item) return nothingLeft();
         const entry = item.meta.get(ENTRY) as HistoryEntry;
@@ -649,6 +662,11 @@ export function createWorkspaceStore(
           selection: [],
           ...history(),
         });
+      },
+
+      setReadOnly(on) {
+        if (on === get().readOnly) return;
+        set({ readOnly: on, selection: [] });
       },
 
       load(doc) {

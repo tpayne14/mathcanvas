@@ -228,6 +228,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   editBackground(on: boolean): void;
   /** The student's state of an assignment's board: what the teacher placed can't be changed (teacherLock.ts). */
   lockTeachersWork(on: boolean): void;
+  /** The whole board can't be changed from here (handed-in work that is locked). Changes from the server still come in. */
+  setReadOnly(on: boolean): void;
   /**
    * Adds a template (templates.ts) to the locked background of the page being looked at, with its top-left corner
    * at `at`, or, with `newPage`, to a new page after this one that is then gone to. One undo step. Null if the
@@ -876,6 +878,10 @@ export function createActions(
 
     lockTeachersWork(on) {
       store.getState().setTeacherLock(on);
+    },
+
+    setReadOnly(on) {
+      store.getState().setReadOnly(on);
     },
 
     editBackground(on) {
