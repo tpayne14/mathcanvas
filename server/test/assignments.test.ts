@@ -822,6 +822,83 @@ describe("work boards", () => {
     );
   });
 
+  it("keeps a teacher's or aide's help on a layer of its own, read by the student at once", async () => {
+    // Nothing is checked until the teacher releases it, so the marks are held back.
+    const { samWork, leeWork } = await setUp({ settings: { check: "later" } });
+    await open(sam.browser, samWork);
+    await open(lee.browser, leeWork);
+    ok(await push(tess.browser, samWork, "teacher helps", "&layer=help"));
+    ok(await push(ada.browser, samWork, "aide helps", "&layer=help"));
+    ok(await push(tess.browser, samWork, "red pen", "&layer=marks"));
+    const help = ["aide helps", "teacher helps"];
+    expect(await boardText(sam.browser, samWork, "help")).toEqual(help);
+    expect(await boardText(sam.browser, samWork, "marks")).toEqual([]);
+    expect(await boardText(tess.browser, samWork, "help")).toEqual(help);
+    // Never in the student's work, and never written by a student: theirs or anyone's.
+    expect(await boardText(sam.browser, samWork)).toEqual(["what students see"]);
+    expect((await push(sam.browser, samWork, "forged", "&layer=help")).status).toBe(404);
+    expect((await push(lee.browser, samWork, "forged", "&layer=help")).status).toBe(404);
+    expect((await lee.browser.get(`/api/work/${samWork}/updates?layer=help`)).status).toBe(404);
+    expect((await push(tess.browser, samWork, "x", "&layer=Help")).status).toBe(400);
+    expect(await boardText(sam.browser, samWork, "help")).toEqual(help);
+    // Who wrote each change is recorded, and the history is the staff's.
+    const history = ok<{ entries: { by: string }[] }>(
+      await tess.browser.get(`/api/work/${samWork}/history?layer=help`),
+    );
+    expect(history.entries.map((e) => e.by)).toEqual([tess.id, ada.id]);
+    expect((await sam.browser.get(`/api/work/${samWork}/history?layer=help`)).status).toBe(404);
+    // Its bytes count toward the work's room.
+    const bytes = () =>
+      school.db.prepare("SELECT board_bytes FROM works WHERE id = ?1").bind(samWork).first<number>("board_bytes");
+    const before = (await bytes())!;
+    ok(await push(tess.browser, samWork, "more help", "&layer=help"));
+    expect(await bytes()).toBeGreaterThan(before);
+  });
+
+  it("lets a case manager read the help and not write it", async () => {
+    const { samWork } = await setUp();
+    await open(sam.browser, samWork);
+    ok(await push(tess.browser, samWork, "teacher helps", "&layer=help"));
+    const casey = await school.teacher(org, "casey");
+    ok(await tess.browser.post(`/api/students/${sam.id}/case-managers`, { email: casey.email }));
+    expect(await boardText(casey.browser, samWork, "help")).toEqual(["teacher helps"]);
+    expect((await push(casey.browser, samWork, "no", "&layer=help")).status).toBe(404);
+  });
+
+  it("takes no more help once the work is locked, from anyone, and still shows what is there", async () => {
+    const { samWork } = await setUp({ settings: { changeAfterHandIn: false } });
+    await open(sam.browser, samWork);
+    ok(await push(tess.browser, samWork, "before", "&layer=help", "help-before-lock"));
+    ok(await handIn(sam.browser, samWork));
+    for (const who of [tess.browser, ada.browser]) {
+      const reply = await push(who, samWork, "after", "&layer=help");
+      expect([reply.status, reply.text]).toEqual([409, '{"error":{"code":"locked"}}']);
+    }
+    // Sent again, and already kept: answered as kept.
+    ok(await push(tess.browser, samWork, "before", "&layer=help", "help-before-lock"));
+    expect(await boardText(sam.browser, samWork, "help")).toEqual(["before"]);
+  });
+
+  it("gives a student the help as it is now: nothing the teacher erased is in the bytes", async () => {
+    const { samWork } = await setUp();
+    await open(sam.browser, samWork);
+    const doc = new Y.Doc();
+    const sent: Uint8Array[] = [];
+    doc.on("update", (update: Uint8Array) => sent.push(update));
+    const map = doc.getMap<unknown>("m");
+    map.set("name", "erasedsecret-help");
+    map.delete("name");
+    map.set("kept", "start with the 3");
+    let n = 0;
+    for (const update of sent) {
+      const path = `/api/work/${samWork}/updates?layer=help&id=erased-help-${++n}&deviceAt=1&sentAt=1`;
+      ok(await tess.browser.send("POST", path, update));
+    }
+    const reply = await sam.browser.get(`/api/work/${samWork}/updates?layer=help`);
+    expect(reply.text).toContain("start with the 3");
+    expect(reply.text).not.toContain("erasedsecret-help");
+  });
+
   it("gives a student the marks as they are now: nothing the teacher erased is in the bytes", async () => {
     const { samWork } = await setUp();
     await open(sam.browser, samWork);
@@ -972,6 +1049,7 @@ describe("deleting", () => {
     await open(sam.browser, samWork);
     ok(await push(sam.browser, samWork, "sam writes"));
     ok(await sam.browser.send("POST", `/api/work/${samWork}/pictures?id=picture-0000009`, PNG));
+    ok(await push(tess.browser, samWork, "help", "&layer=help"));
     const { results } = await school.db
       .prepare("SELECT id FROM givens UNION SELECT id FROM works")
       .all<{ id: string }>();

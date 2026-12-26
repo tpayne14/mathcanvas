@@ -134,11 +134,16 @@ async function keep(
 }
 
 /**
- * The teacher's marks as a student gets them: as they are now, in one update, so that a comment or an answer written
+ * The teacher's marks, or help, as a student gets them: as they are now, in one update, so that a comment or an answer written
  * there and erased again never reaches the device. Staff and the history keep everything.
  */
-async function marksForStudent(context: RouteContext, row: WorkRow, from: number): Promise<Read> {
-  const room = layerRoom(context, row, "marks");
+async function teachersLayerForStudent(
+  context: RouteContext,
+  row: WorkRow,
+  layer: "marks" | "help",
+  from: number,
+): Promise<Read> {
+  const room = layerRoom(context, row, layer);
   let latest = 0;
   const content = await withoutErased(async (after) => {
     const page = await room.readKept(after, PAGE_BYTES);
@@ -169,14 +174,19 @@ async function startBoard(context: RouteContext, row: WorkRow): Promise<void> {
   }
 }
 
-/** "work": the student's board. "marks": the teacher's pen and comments on it, kept apart. */
-function layerOf(context: RouteContext): "work" | "marks" {
+/**
+ * "work": the student's board. The teacher's two layers over it are kept apart from it, and the student never writes
+ * them: "marks" (pen and comments, seen when the answers may be) and "help" (written in a live lesson, seen at once).
+ */
+const LAYERS = { work: "", marks: "-m", help: "-h" } as const;
+type Layer = keyof typeof LAYERS;
+function layerOf(context: RouteContext): Layer {
   const layer = context.url.searchParams.get("layer") ?? "work";
-  if (layer !== "work" && layer !== "marks") throw new ApiError("bad_request");
-  return layer;
+  if (!Object.hasOwn(LAYERS, layer)) throw new ApiError("bad_request");
+  return layer as Layer;
 }
-const layerRoom = (context: RouteContext, row: WorkRow, layer: "work" | "marks") =>
-  roomFor(context.env, layer === "work" ? row.id : `${row.id}-m`);
+const layerRoom = (context: RouteContext, row: WorkRow, layer: Layer) =>
+  roomFor(context.env, `${row.id}${LAYERS[layer]}`);
 
 function after(context: RouteContext): number {
   const value = Number(context.url.searchParams.get("after") ?? 0);
@@ -375,12 +385,12 @@ export const workRoutes: readonly Route[] = [
       const layer = layerOf(context);
       const from = after(context);
       let read: Read = { latest: 0, more: false, updates: [] };
-      // The teacher's pen says what is right, so it waits with the answers.
-      if (layer === "work" || actor.kind === "user" || maySeeMarks(await load(context.env.DB, row), context.now)) {
+      // The teacher's pen says what is right, so it waits with the answers. Help is never held back.
+      if (layer !== "marks" || actor.kind === "user" || maySeeMarks(await load(context.env.DB, row), context.now)) {
         if (layer === "work") await startBoard(context, row);
         read =
-          layer === "marks" && actor.kind === "student"
-            ? await marksForStudent(context, row, from)
+          layer !== "work" && actor.kind === "student"
+            ? await teachersLayerForStudent(context, row, layer, from)
             : await layerRoom(context, row, layer).readKept(from, PAGE_BYTES);
       }
       await logOpened(context, actor, row);
@@ -426,7 +436,7 @@ export const workRoutes: readonly Route[] = [
       const sentAt = timeOf("sentAt");
       const update = context.body as Uint8Array;
       if (!isClientId(id) || update.byteLength === 0) throw new ApiError("bad_request");
-      if (layer === "marks" && actor.kind !== "user") throw new ApiError("not_found");
+      if (layer !== "work" && actor.kind !== "user") throw new ApiError("not_found");
       const room = layerRoom(context, row, layer);
       const done = (seq: number) => json({ seq });
       // Sent again, and already kept: answered so, locked or full since or not.
@@ -446,6 +456,9 @@ export const workRoutes: readonly Route[] = [
         const copyable = copyableSince(factsOf(work));
         if (actor.kind === "student" && copyable !== null && now > copyable) late = true;
         await startBoard(context, row);
+      } else if (layer === "help" && lockedSince(await load(env.DB, row), now) !== null) {
+        // As the work itself: nothing more once it is locked, from anyone.
+        throw new ApiError("locked");
       }
       // The room is taken before the update is kept, so saves at once can't pass the limit between them.
       const taken = await env.DB.prepare(
@@ -472,6 +485,10 @@ export const workRoutes: readonly Route[] = [
       if (layer === "work")
         await classRoomFor(env, row.class_id)
           .poke(row.id, appended.seq)
+          .catch(() => {});
+      if (layer === "help")
+        await classRoomFor(env, row.class_id)
+          .helped(row.id)
           .catch(() => {});
       return done(appended.seq);
     },
