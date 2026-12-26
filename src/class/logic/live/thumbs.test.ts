@@ -35,6 +35,36 @@ describe("the wall's boards", () => {
     thumbs.close();
   });
 
+  it("reads a tile's answers only while it is in view", async () => {
+    const asked: string[] = [];
+    const work = async (workId: string) => {
+      asked.push(workId);
+      return {
+        questions: [],
+        keys: null,
+        entries: [],
+        results: {},
+        settings: { points: false, check: "now", tries: null },
+      } as never;
+    };
+    const thumbs = createThumbs(transport, 2000, work);
+    thumbs.answersIn("w", 1);
+    await later();
+    expect(asked).toEqual([]);
+    thumbs.seen("w", true);
+    await later();
+    expect(asked).toEqual(["w"]);
+    expect(thumbs.answered("w")).not.toBeNull();
+    thumbs.seen("w", false);
+    thumbs.answersIn("w", 2);
+    await later(5000);
+    expect(asked).toEqual(["w"]);
+    thumbs.seen("w", true);
+    await later(5000);
+    expect(asked).toEqual(["w", "w"]);
+    thumbs.close();
+  });
+
   it("reads a poked board at most once every two seconds", async () => {
     const thumbs = createThumbs(transport);
     thumbs.seen("w", true);

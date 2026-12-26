@@ -249,6 +249,7 @@ describe("what a teacher reads about students' work", () => {
     studentId: "s1",
     title: "Lines",
     status: "handed_in",
+    locked: true,
     settings: { check: "later", points: true },
     questions: [question, open],
     keys: { [question.id]: { answer: "4", form: "equal", tolerance: 0 } },

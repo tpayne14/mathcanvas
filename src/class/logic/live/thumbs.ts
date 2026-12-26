@@ -4,6 +4,10 @@
  * view, and a poked board is read at most every `gap` ms. Logic only.
  */
 import type { WorkspaceDocument } from "../../../doc/types";
+import type { StaffWork } from "../../../../shared/replies";
+import type { QuestionSetStore } from "../questions/set";
+import { lookSet } from "../marking/open";
+import { latestOf } from "./latest";
 import { createReader } from "../sync/reader";
 import { pokedFetches } from "../sync/live";
 import type { Transport } from "../sync/transport";
@@ -12,20 +16,34 @@ export const THUMB_GAP = 2000;
 /** How many are read at once, so a full wall doesn't ask for everything together. */
 const AT_ONCE = 4;
 
+/** A student's answers: the set their question boxes are drawn from, and the work they came in. */
+export interface Answered {
+  set: QuestionSetStore;
+  work: StaffWork;
+}
+
 export interface Thumbs {
   /** What is read of this work now; null when nothing is, or nothing has been written. */
   doc(workId: string): WorkspaceDocument | null;
+  /** The answers as last read; null until then, or with no way to read them. */
+  answered(workId: string): Answered | null;
   subscribe(workId: string, listener: () => void): () => void;
   /** Whether its tile can be seen. */
   seen(workId: string, on: boolean): void;
   /** The room says this work has a change. */
   poke(workId: string, seq: number): void;
+  /** The room says this work has new answers. */
+  answersIn(workId: string, n: number): void;
   /** Reads again what can be seen (back from being away, pokes may have been missed). */
   again(): void;
   close(): void;
 }
 
-export function createThumbs(transport: (workId: string) => Pick<Transport, "pull">, gap = THUMB_GAP): Thumbs {
+export function createThumbs(
+  transport: (workId: string) => Pick<Transport, "pull">,
+  gap = THUMB_GAP,
+  work?: (workId: string) => Promise<StaffWork>,
+): Thumbs {
   let closed = false;
   let running = 0;
   const queue: (() => void)[] = [];
@@ -66,6 +84,37 @@ export function createThumbs(transport: (workId: string) => Pick<Transport, "pul
         }),
       gap,
     );
+    let answers: Answered | null = null;
+    /** As `stale`, for the answers. */
+    let oldAnswers = true;
+    let heardAnswers = 0;
+    const answerFetches = pokedFetches(
+      () =>
+        turn(async () => {
+          if (closed || !visible || !work) {
+            oldAnswers = true;
+            return;
+          }
+          let now: StaffWork;
+          try {
+            now = await work(workId);
+          } catch (error) {
+            oldAnswers = true;
+            throw error;
+          }
+          if (closed || (answers && JSON.stringify(now) === JSON.stringify(answers.work))) return;
+          const latest = latestOf(now);
+          const set = answers?.set ?? lookSet(now);
+          set.setState(latest);
+          answers = { set, work: now };
+          listeners.forEach((listener) => listener());
+        }),
+      gap,
+    );
+    const readAnswers = () => {
+      oldAnswers = false;
+      answerFetches.poke(null);
+    };
     const read = () => {
       stale = false;
       fetches.poke(null);
@@ -73,9 +122,17 @@ export function createThumbs(transport: (workId: string) => Pick<Transport, "pul
     return {
       listeners,
       doc: () => shown,
+      answered: () => answers,
       seen(on: boolean) {
         visible = on;
         if (on && stale) read();
+        if (on && oldAnswers) readAnswers();
+      },
+      answersIn(n: number) {
+        if (n <= heardAnswers) return;
+        heardAnswers = n;
+        if (visible) readAnswers();
+        else oldAnswers = true;
       },
       poke(seq: number) {
         if (seq <= latest) return;
@@ -84,10 +141,15 @@ export function createThumbs(transport: (workId: string) => Pick<Transport, "pul
         else stale = true;
       },
       again() {
-        if (visible) read();
-        else stale = true;
+        if (visible) {
+          read();
+          readAnswers();
+        } else stale = oldAnswers = true;
       },
-      stop: () => fetches.stop(),
+      stop() {
+        fetches.stop();
+        answerFetches.stop();
+      },
     };
   }
 
@@ -100,6 +162,8 @@ export function createThumbs(transport: (workId: string) => Pick<Transport, "pul
 
   return {
     doc: (workId) => entries.get(workId)?.doc() ?? null,
+    answered: (workId) => entries.get(workId)?.answered() ?? null,
+    answersIn: (workId, n) => of(workId).answersIn(n),
     subscribe(workId, listener) {
       const { listeners } = of(workId);
       listeners.add(listener);

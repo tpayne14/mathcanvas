@@ -202,6 +202,7 @@ async function teacherView(context: RouteContext, actor: Actor, work: Loaded) {
     studentId: row.student_id,
     title: row.title,
     status: statusOf(work),
+    locked: lockedSince(work, context.now) !== null,
     settings: work.settings,
     questions: work.questions,
     keys,
@@ -219,6 +220,14 @@ async function teacherView(context: RouteContext, actor: Actor, work: Loaded) {
     round: row.round,
     returnedAt: row.returned_at,
   };
+}
+
+/** The class's wall, if anyone is watching: the answers are kept whether or not this gets through. */
+async function tellWall(env: RouteContext["env"], row: { id: string; class_id: string }, entries: number) {
+  if (entries)
+    await classRoomFor(env, row.class_id)
+      .answersIn(row.id)
+      .catch(() => {});
 }
 
 export const workRoutes: readonly Route[] = [
@@ -295,6 +304,7 @@ export const workRoutes: readonly Route[] = [
       const { env, now } = context;
       const by = actor.kind === "user" ? actor.userId : null;
       const { unknown } = await keep(env.DB, await load(env.DB, row), entries, sentAt, by, now);
+      await tellWall(env, row, entries.length);
       if (actor.kind !== "student") return json({ status: "ok", unknown });
       return json({ ...(await studentView(env.DB, await reload(env.DB, row.id), now)), unknown });
     },
@@ -314,6 +324,7 @@ export const workRoutes: readonly Route[] = [
       const by = actor.kind === "user" ? actor.userId : null;
       let work = await load(env.DB, row);
       const { unknown } = await keep(env.DB, work, handIn.answers, handIn.sentAt, by, now);
+      await tellWall(env, row, handIn.answers.length);
       // One made before the teacher sent the work back says nothing about this round.
       if (handIn.round === row.round) {
         // What was handed in matters only where handing in locks it: nothing else is stored with it.

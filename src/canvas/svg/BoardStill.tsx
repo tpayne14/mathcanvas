@@ -4,6 +4,7 @@
  * here edits, listens or keeps anything.
  */
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { QuestionSlotContext, type QuestionSlot } from "../../doc/questionSlot";
 import type { WorkspaceDocument } from "../../doc/types";
 import { boundsOfObjects } from "./drawing";
 import { drawnAboveMath } from "./layers";
@@ -27,9 +28,12 @@ function fit(doc: WorkspaceDocument, width: number, height: number) {
 export default memo(function BoardStill({
   document: doc,
   theme,
+  slot,
 }: {
   document: WorkspaceDocument;
   theme: "light" | "dark";
+  /** What fills this board's question boxes. */
+  slot?: QuestionSlot | null;
 }) {
   const here = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -61,7 +65,9 @@ export default memo(function BoardStill({
             className="mc-board-html"
             style={{ transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.s})` }}
           >
-            <MathLayer doc={doc} inert={inert} onEdit={none} onSetParameter={none} onTypeParameter={none} />
+            <QuestionSlotContext value={slot ?? null}>
+              <MathLayer doc={doc} inert={inert} onEdit={none} onSetParameter={none} onTypeParameter={none} />
+            </QuestionSlotContext>
           </div>
           <svg className="mc-board-svg mc-board-top">
             <g transform={transform}>

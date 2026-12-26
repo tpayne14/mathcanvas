@@ -6,7 +6,7 @@ import { decodeUpdates } from "../../shared/boards";
 import { parseServerMessage, type ServerMessage, type StaffState, type StudentState } from "../../shared/live";
 import { NOTICE_VERSION } from "../../shared/join";
 import { newId } from "../src/ids";
-import { KEYS, QUESTIONS } from "./assigned";
+import { KEYS, QUESTION, QUESTIONS } from "./assigned";
 import { Browser, sessionFor, SITE } from "./client";
 import { addStudents, makeClass, startSchool, type School } from "./school";
 
@@ -419,6 +419,35 @@ describe("the hour", () => {
     await nap();
     expect([staff.messages.length, mine.messages.length]).toEqual(heard);
     expect((await open(tess, cls.id)).state<StaffState>().students).toEqual([]);
+  });
+});
+
+describe("answers arriving", () => {
+  it("tell the staff's walls, and no student", async () => {
+    const cls = await classroom(2);
+    const [one, two] = cls.students as [Person, Person];
+    const workId = (await giveWork(cls.id)).get(one.id)!;
+    expect((await one.browser.post(`/api/work/${workId}/open`)).status).toBe(200);
+    const staff = await open(tess, cls.id);
+    const students = [await open(one, cls.id), await open(two, cls.id)];
+    const at = Date.now();
+    const answers = (entries: unknown[]) => one.browser.post(`/api/work/${workId}/answers`, { entries, sentAt: at });
+    const entry = {
+      id: "entry-wall-001",
+      questionId: QUESTION,
+      answer: { text: "5" },
+      check: false,
+      deviceAt: at,
+      n: 1,
+    };
+    const reply = await answers([entry]);
+    expect(reply.status, reply.text).toBe(200);
+    await staff.until(() => staff.messages.some((m) => m.type === "answers"));
+    expect(staff.messages.filter((m) => m.type === "answers")).toEqual([{ type: "answers", workId }]);
+    for (const socket of students) {
+      await socket.settled();
+      expect(socket.messages.map((m) => m.type)).toEqual(["state", "pong"]);
+    }
   });
 });
 
