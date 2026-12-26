@@ -16,5 +16,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "shared", "e2e-class/page"]
+  "include": ["src", "shared", "e2e-class/page"],
+  // The service worker has a worker's globals, not a page's: tsconfig.sw.json.
+  "exclude": ["src/pwa/sw.ts"]
 }

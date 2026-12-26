@@ -11,10 +11,14 @@ afterEach(() => {
 
 /** A stand-in for the browser's factory: policies just call their rules. */
 function fakeTrustedTypes() {
-  const policies = new Map<string, { createHTML(s: string): string }>();
+  type Fake = { createHTML(s: string): string; createScriptURL?(s: string): string };
+  const policies = new Map<string, Fake>();
   (window as unknown as { trustedTypes: unknown }).trustedTypes = {
-    createPolicy(name: string, rules: { createHTML(s: string): string }) {
-      const policy = { createHTML: (s: string) => rules.createHTML(s) };
+    createPolicy(name: string, rules: Fake) {
+      const policy = {
+        createHTML: (s: string) => rules.createHTML(s),
+        ...(rules.createScriptURL && { createScriptURL: (s: string) => rules.createScriptURL!(s) }),
+      };
       policies.set(name, policy);
       return policy;
     },
@@ -26,6 +30,15 @@ describe("Trusted Types", () => {
   it("without them, equation markup is still sanitized as a string", async () => {
     const { trustedMath } = await import("./trustedTypes");
     expect(trustedMath('<span>x</span><img src=x onerror="alert(1)">')).toBe("<span>x</span>");
+  });
+
+  it("makes one script address: the app's own service worker", async () => {
+    const policies = fakeTrustedTypes();
+    const { installTrustedTypes, serviceWorkerUrl } = await import("./trustedTypes");
+    installTrustedTypes();
+    expect(serviceWorkerUrl()).toBe("/sw.js");
+    expect(() => policies.get("mathcanvas")!.createScriptURL!("/other.js")).toThrow(TypeError);
+    expect(policies.get("default")!.createScriptURL).toBeUndefined();
   });
 
   it("makes the strict equation policy and the editor's default policy, which counts what it removed", async () => {

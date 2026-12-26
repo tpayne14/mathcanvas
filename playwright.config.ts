@@ -20,6 +20,8 @@ const chromium = {
 
 export default defineConfig({
   testDir: "e2e",
+  // Opening with no internet needs a build with the service worker: playwright.offline.config.ts.
+  testIgnore: "**/offline-open.spec.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

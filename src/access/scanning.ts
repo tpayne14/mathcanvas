@@ -52,6 +52,8 @@ const SHELL_REGIONS: readonly { label: string; find(root: ParentNode): Element[]
   { label: "Top corners", find: (root) => [...root.querySelectorAll("[data-canvas-bar=top]")] },
   // The reading strip and the focus banner, while they are showing (they have no place in the corners).
   { label: "Reading and focus", find: (root) => [...root.querySelectorAll("[data-scan-region=reading]")] },
+  // "A new version is ready", while it is showing.
+  { label: "New version", find: (root) => [...root.querySelectorAll("[data-scan-region=update]")] },
   { label: "Dock", find: (root) => [...root.querySelectorAll("[data-canvas-bar=bottom] nav[aria-label=Tools]")] },
   {
     label: "Bottom corners",

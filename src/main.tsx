@@ -11,6 +11,7 @@ import { workspace } from "./doc/workspace";
 import { MathCanvasDB } from "./persistence/autosave";
 import { watchStudentDevice } from "./persistence/studentDevice";
 import { enforceTrustedTypes, trustedTypesReport } from "./security/trustedTypes";
+import { startServiceWorker } from "./pwa/start";
 
 function openDatabase(): MathCanvasDB | null {
   try {
@@ -29,6 +30,8 @@ if (import.meta.env.VITE_E2E) {
 enforceTrustedTypes();
 // A student's things on a shared device whose time is over are cleared, whatever page is opened next.
 watchStudentDevice();
+// Opening and reloading with no internet: in a built app only (vite.config.ts says which builds).
+if (import.meta.env.VITE_SW_ON) startServiceWorker();
 
 const root = document.getElementById("root")!;
 
