@@ -2659,7 +2659,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       else return;
       stops ??= boardStops(el, latest.current.document);
       if (i === Number.POSITIVE_INFINITY) i = stops.length;
-      const target = stops[i + (back ? -1 : 1)]?.el ?? besideBoard(el, !back);
+      // With nothing on that side of the board (a board only watched), go round the page: left to itself, the browser
+      // goes on in the DOM's order, back into the board (a question box is often drawn before the objects read first).
+      const target = stops[i + (back ? -1 : 1)]?.el ?? besideBoard(el, !back) ?? besideBoard(el, !back, true);
       if (!target) return;
       e.preventDefault();
       target.focus({ preventScroll: el.contains(target) });

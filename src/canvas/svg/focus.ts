@@ -108,13 +108,14 @@ export function boardStops(board: Element, doc: WorkspaceDocument): Stop[] {
 
 /**
  * The last thing Tab reaches before the board (`after` false) or the first after it (`after` true),
- * outside the board, in the page's own order.
+ * outside the board, in the page's own order. `round`: either side will do, for when there's nothing
+ * on that one and the focus goes on from the page's other end.
  */
-export function besideBoard(board: Element, after: boolean): HTMLElement | SVGElement | undefined {
+export function besideBoard(board: Element, after: boolean, round = false): HTMLElement | SVGElement | undefined {
   const side = after ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
   const all = [...document.querySelectorAll(TABBABLE)].filter(
     (el): el is HTMLElement | SVGElement =>
-      !board.contains(el) && Boolean(board.compareDocumentPosition(el) & side) && isTabbable(el),
+      !board.contains(el) && (round || Boolean(board.compareDocumentPosition(el) & side)) && isTabbable(el),
   );
   return after ? all[0] : all[all.length - 1];
 }
