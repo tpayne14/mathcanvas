@@ -29,7 +29,7 @@ The Worker needs `GOOGLE_CLIENT_ID` and `OWNER_EMAILS` (variables) and `GOOGLE_C
 
 ## Inviting the first person
 
-Only invited addresses can make an account. There is no endpoint for the first invitation: whoever holds the Cloudflare account adds it to the database. On the preview, the deploy script does this for the addresses in `OWNER_EMAILS` ([`docs/hosting.md`](../docs/hosting.md), "Classes on the preview"). It lasts 14 days, and gives the person a space of their own.
+Only invited addresses can make an account. There is no endpoint for the first invitation: whoever holds the Cloudflare account adds it to the database. On the preview, the deploy script does this for the addresses in `OWNER_EMAILS` ([`docs/hosting.md`](../docs/hosting.md), "Classes on the preview"). It lasts 14 days, and gives the person a space of their own. The daily run deletes an invitation, address and all, once it is used, withdrawn or expired.
 
 ```sh
 npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --command \

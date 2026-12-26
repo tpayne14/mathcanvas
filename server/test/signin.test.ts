@@ -1,5 +1,6 @@
 // Sign-in and invitations (docs/phase3-plan.md, step B2), on the deployed bundle in workerd, against a made-up
 // provider that signs real tokens.
+import { deleteExpired } from "../src/cleanup";
 import type { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseErrorBody } from "../../shared/api";
@@ -514,6 +515,22 @@ describe("invitations", () => {
     expect(await late.signIn(provider, { sub: "l", email: "new@example.test", email_verified: true })).toBe(
       "/?sign-in=not-invited",
     );
+  });
+
+  it("forgets an invitation's address once it is used, withdrawn or out of time", async () => {
+    const used = await signedIn(person("used"), await school());
+    const boss = await signedIn(owner);
+    const made = await boss.post("/api/invitations", { email: "gone@example.test", organizationId: null });
+    await boss.post(`/api/invitations/${(made.json as { id: string }).id}/withdraw`);
+    await invite("late@example.test", null, { expires: -1 });
+    await invite("waiting@example.test");
+    await deleteExpired(db, Date.now());
+    const { results } = await db.prepare("SELECT email FROM invitations").all<{ email: string }>();
+    expect(results).toEqual([{ email: "waiting@example.test" }]);
+    // The account that the invitation made goes on working.
+    await used.post("/api/auth/sign-out");
+    await used.signIn(provider, person("used"));
+    expect((await me(used))!.user.name).toBe("used");
   });
 
   it("checks what is sent", async () => {

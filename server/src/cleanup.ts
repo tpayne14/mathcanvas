@@ -7,6 +7,8 @@ export async function deleteExpired(db: D1Database, now: number): Promise<void> 
       // With the names of people who were never let in.
       "DELETE FROM join_requests WHERE expires_at <= ?1",
       "DELETE FROM class_codes WHERE closes_at <= ?1",
+      // An invitation's email address is kept only while it can still be used: the account it made has its own.
+      `DELETE FROM invitations WHERE accepted_at IS NOT NULL OR withdrawn_at IS NOT NULL OR expires_at <= ?1`,
     ].map((sql) => db.prepare(sql).bind(now)),
   );
 }
