@@ -1,7 +1,7 @@
 /** Where one person's online boards are kept on this device, and the way to the server for each. */
 import { studentStorageName, UNSENT } from "../../../persistence/studentDevice";
 import type { Names, SyncOptions } from "../sync/sync";
-import { transportTo } from "../sync/transport";
+import { transportTo, type Address } from "../sync/transport";
 
 /**
  * A teacher's two databases. A student's unsent changes are kept under the name that stays when the device is cleared,
@@ -32,12 +32,21 @@ export function browserParts(): Pick<SyncOptions, "backup" | "locks"> {
 const MARKS = "marks-";
 export const marksBoard = (workId: string) => `${MARKS}${workId}`;
 
-/** Where a student's work is read (and a teacher's marks on it, in their own layer). */
-export const workTransport = (as: string, workId: string, layer?: "marks") =>
-  transportTo({ path: `work/${encodeURIComponent(workId)}`, as, clocks: true, ...(layer && { layer }) });
+/** Where a student's work is (and a teacher's marks on it, in their own layer). */
+export const workAddress = (as: string, workId: string, layer?: "marks"): Address => ({
+  path: `work/${encodeURIComponent(workId)}`,
+  as,
+  clocks: true,
+  ...(layer && { layer }),
+});
 
-/** The way to the server for anything in a teacher's queue: one of their boards, or their marks on a work. */
-export const boardTransport = (userId: string, boardId: string) =>
+export const workTransport = (as: string, workId: string, layer?: "marks") =>
+  transportTo(workAddress(as, workId, layer));
+
+/** Where anything in a teacher's queue is: one of their boards, or their marks on a work. */
+export const boardAddress = (userId: string, boardId: string): Address =>
   boardId.startsWith(MARKS)
-    ? workTransport(userId, boardId.slice(MARKS.length), "marks")
-    : transportTo({ path: `boards/${encodeURIComponent(boardId)}`, as: userId });
+    ? workAddress(userId, boardId.slice(MARKS.length), "marks")
+    : { path: `boards/${encodeURIComponent(boardId)}`, as: userId };
+
+export const boardTransport = (userId: string, boardId: string) => transportTo(boardAddress(userId, boardId));

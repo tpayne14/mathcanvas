@@ -1,13 +1,14 @@
 /**
  * A teacher's board opened from My boards: the same board as the free app's, with its own workspace, kept by the queue
  * (../sync) instead of the device's one board. It tells the queue when the page is hidden, shown or back online, and
- * looks for changes made elsewhere every so often while it is in view.
+ * fetches changes made elsewhere when its live socket says there are some, and also every so often while it is in view.
  */
 import { createWorkspace, type Workspace } from "../../../doc/workspace";
 import { useSaveStatus } from "../../../persistence/autosave";
+import { onNews, watchLive, type Watch } from "../sync/live";
 import { createSync, type Status, type Sync } from "../sync/sync";
 import type { Transport } from "../sync/transport";
-import { boardTransport, browserParts, namesFor } from "./device";
+import { boardAddress, boardTransport, browserParts, namesFor } from "./device";
 
 /** How often an open board is checked for changes made elsewhere, while it is in view (ms). */
 export const LOOK_EVERY = 30_000;
@@ -28,15 +29,18 @@ export function openBoard(
   userId: string,
   boardId: string,
   workspace: Workspace = createWorkspace(),
-  transport: Transport = boardTransport(userId, boardId),
+  transport?: Transport,
+  // No socket for a transport of the caller's own, unless one is asked for.
+  watch: Watch | null = transport ? null : watchLive,
 ): OpenBoard {
   const sync = createSync({
     ...browserParts(),
     board: boardId,
     names: namesFor(userId),
     doc: workspace.store.getState().ydoc,
-    transport,
+    transport: transport ?? boardTransport(userId, boardId),
   });
+  const stopNews = watch && onNews(watch, boardAddress(userId, boardId), () => sync.pull().then(() => sync.send()));
   const say = () => useSaveStatus.setState({ status: forApp(sync.status()) });
   sync.subscribe(say);
   say();
@@ -77,6 +81,7 @@ export function openBoard(
     },
     async close() {
       clearInterval(look);
+      stopNews?.();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("pagehide", onLeave);

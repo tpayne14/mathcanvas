@@ -20,6 +20,7 @@
  *   (`actions.setReadOnly`), and the set goes to "look". Changes from the server still arrive.
  * - The teacher's marks on the board are another layer (`marks`), read with every look and drawn over the student's
  *   board, never written by the student. The server alone says when they may be seen: until then it has nothing.
+ * - Live sockets (L1a) say when the board, or the marks once they may be seen, have something new.
  */
 import { failureOf, type Failure } from "../api";
 import { api as endpoints } from "../endpoints";
@@ -30,9 +31,10 @@ import type { Answer } from "../../../../shared/questions";
 import type { WorkspaceDocument } from "../../../doc/types";
 import { createWorkspace, type Workspace } from "../../../doc/workspace";
 import { studentStorageName } from "../../../persistence/studentDevice";
-import { studentNames, browserParts, workTransport } from "../boards/device";
+import { studentNames, browserParts, workAddress, workTransport } from "../boards/device";
 import { LOOK_EVERY } from "../boards/open";
 import { createQuestionSet, type QuestionSetStore } from "../questions/set";
+import { onNews, watchLive, type Watch } from "../sync/live";
 import { createSync, type Sync, type SyncOptions } from "../sync/sync";
 import { createReader } from "../sync/reader";
 import type { Transport } from "../sync/transport";
@@ -100,6 +102,8 @@ export interface WorkParts {
   transport?: Transport;
   /** Where the teacher's marks are read. Missing with `transport` given: there are none. */
   marksTransport?: Transport;
+  /** The live sockets. Missing with `transport` given: none. */
+  live?: Watch | null;
   workspace?: Workspace;
   /** What the queue is given besides the board and the transport (tests pass `auto: false` and the like). */
   sync?: Partial<SyncOptions>;
@@ -232,6 +236,8 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   const marksFrom = parts.marksTransport ?? (parts.transport ? null : workTransport(studentId, workId, "marks"));
   const marks = marksFrom && createReader(marksFrom, { whole: true });
   let shownMarks: WorkspaceDocument | null = null;
+  const watch = parts.live !== undefined ? parts.live : parts.transport ? null : watchLive;
+  let stopMarksNews: (() => void) | null = null;
 
   // 5. The clock.
   const timer = createTimer({ now });
@@ -302,6 +308,17 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     }
   });
 
+  /** The marks' socket is open only while the server would let it be: once they may be seen. */
+  function watchMarks() {
+    if (!watch || !marks || closed) return;
+    const may = held.key !== "held" || held.status === "returned" || held.round > 1;
+    if (may && !stopMarksNews) stopMarksNews = onNews(watch, workAddress(studentId, workId, "marks"), readMarks);
+    else if (!may) {
+      stopMarksNews?.();
+      stopMarksNews = null;
+    }
+  }
+
   // Views.
   const frozen = () => ranOut || isFrozen(held) || (handedRound === held.round && changesLocked(held.settings));
 
@@ -338,6 +355,7 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
       if (ranOut && (next.timeLeft === null || next.timeLeft > 0)) ranOut = false;
     }
     if (handedRound !== null && next.round > handedRound) handedRound = null;
+    watchMarks();
     apply();
     emit();
   }
@@ -392,6 +410,9 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   workspace.actions.lockTeachersWork(true);
   apply();
   void readMarks();
+  const stopWorkNews =
+    watch && onNews(watch, workAddress(studentId, workId), () => sync.pull().then(() => sync.send()));
+  watchMarks();
 
   const unsubscribeBoard = workspace.store.subscribe((state, before) => {
     if (state.doc !== before.doc) emit();
@@ -511,6 +532,8 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
       if (closed) return;
       closed = true;
       clearInterval(look);
+      stopWorkNews?.();
+      stopMarksNews?.();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("pagehide", leaving);

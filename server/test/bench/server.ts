@@ -13,6 +13,8 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
+import { connect } from "node:net";
+import type { Duplex } from "node:stream";
 import path from "node:path";
 import { onRequest } from "../../../functions/api/[[path]]";
 import { headersFor, parseHeaders, type HeaderRule } from "../../../scripts/pages-headers";
@@ -258,6 +260,37 @@ export async function startBench({ port, dist }: { port: number; dist: string })
     return serveFile(dist, rules, url.pathname, res);
   }
 
+  /**
+   * A live socket's upgrade goes to the Worker as it is, then bytes both ways: Cloudflare and the Pages Function pass
+   * an upgrade through unchanged, and the Worker sees this bench's address (from Host) and the page's Origin.
+   */
+  const workerAt = await mf.ready;
+  const open = new Set<Duplex>();
+  function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+    socket.on("error", () => socket.destroy());
+    if (!req.url?.startsWith("/api/") || req.headers["x-bench-no-server"]) return void socket.destroy();
+    const lines = [`${req.method} ${req.url} HTTP/1.1`];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const name = req.rawHeaders[i]!.toLowerCase();
+      if (name !== "cf-connecting-ip" && !name.startsWith("x-bench-"))
+        lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+    }
+    lines.push(`CF-Connecting-IP: ${String(req.headers["x-bench-address"] ?? "127.0.0.1")}`);
+    if (req.headers["x-bench-test-site"]) lines.push("x-bench-test-site: on");
+    const worker = connect(Number(workerAt.port), workerAt.hostname, () => {
+      worker.write(`${lines.join("\r\n")}\r\n\r\n`);
+      if (head.length) worker.write(head);
+      socket.pipe(worker).pipe(socket);
+    });
+    open.add(socket);
+    worker.on("error", () => socket.destroy());
+    worker.on("close", () => socket.destroy());
+    socket.on("close", () => {
+      open.delete(socket);
+      worker.destroy();
+    });
+  }
+
   const listen = (host: string) =>
     new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
       const server = createServer((req, res) => {
@@ -267,6 +300,7 @@ export async function startBench({ port, dist }: { port: number; dist: string })
           res.end();
         });
       });
+      server.on("upgrade", upgrade);
       server.once("error", reject);
       server.listen(port, host, () => resolve(server));
     });
@@ -282,6 +316,7 @@ export async function startBench({ port, dist }: { port: number; dist: string })
     first: sets[0]!,
     async close() {
       for (const server of servers) server.close();
+      for (const socket of open) socket.destroy();
       await mf.dispose();
     },
   };
