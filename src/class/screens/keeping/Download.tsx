@@ -61,13 +61,13 @@ function useDownload(
 }
 
 function Progress({
-  title,
+  heading,
   state,
   onRetry,
   onClose,
   returnFocus,
 }: {
-  title: string;
+  heading: string;
   state: State;
   onRetry(): void;
   onClose(): void;
@@ -76,7 +76,7 @@ function Progress({
   return (
     <Dialog
       open
-      title={title}
+      title={heading}
       returnFocus={returnFocus}
       onClose={onClose}
       footer={<Button onClick={onClose}>{state.at === "working" ? "Cancel" : "Close"}</Button>}
@@ -132,7 +132,7 @@ export function DownloadClass({
         {label}
       </Button>
       {state ? (
-        <Progress title="Download the class" state={state} onRetry={() => void start()} onClose={close} />
+        <Progress heading="Download the class" state={state} onRetry={() => void start()} onClose={close} />
       ) : null}
     </>
   );
@@ -156,7 +156,7 @@ export function DownloadRecord({
   if (state) {
     return (
       <Progress
-        title={`Download ${student.name}'s record`}
+        heading={`Download ${student.name}'s record`}
         state={state}
         onRetry={() => void start()}
         onClose={() => {
