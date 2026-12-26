@@ -55,9 +55,10 @@ function Segment<T extends string | number>(props: {
       <span id={id} className="text-(length:--mc-text-sm) text-muted">
         {props.legend}
       </span>
+      {/* The choices go onto more lines where they don't fit in one (a phone, large text). */}
       <SegmentedControl
         aria-labelledby={id}
-        className="self-start"
+        className="seg flex! max-w-full flex-wrap self-start [&>button]:min-w-(--mc-size-target) [&>button]:grow [&>button]:whitespace-normal [&_[data-reserve]]:after:whitespace-normal"
         options={props.options.map((o) => ({ value: String(o.value), label: o.label, style: o.style }))}
         value={String(props.value)}
         onValueChange={(v) => props.onChange(props.options.find((o) => String(o.value) === v)!.value)}
@@ -203,25 +204,30 @@ export function SettingsDialog({
               </nav>
             ) : null}
             {showSection ? (
-              <div className="flex min-h-0 min-w-0 flex-col">
+              <div className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
                 {/* On a phone the list (with the visible title) is behind the section: keep the dialog named. */}
                 {showList ? null : (
                   <h2 id={titleId} className="sr-only">
                     Settings
                   </h2>
                 )}
-                <header className="flex items-center justify-between gap-2 ps-7 pe-4 pt-4 pb-2 max-md:ps-3">
-                  <div className="flex min-w-0 items-center gap-2">
+                <header className="@container ps-7 pe-4 pt-4 pb-2 max-md:ps-3">
+                  {/* On a phone with large text the title goes under Back and Close. */}
+                  <div className="flex flex-wrap items-center justify-between gap-[max(0.5rem,var(--mc-size-gap))]">
                     {phone ? (
                       <Button icon={<ArrowLeft size={20} />} onClick={() => setSectionOpen(false)}>
                         Back
                       </Button>
                     ) : null}
-                    <h3 className="m-0 text-(length:--mc-text-lg) font-bold">{current.label}</h3>
+                    <h3
+                      className={`m-0 min-w-0 flex-1 text-(length:--mc-text-lg) font-bold ${phone ? "@max-[18rem]:order-last @max-[18rem]:basis-full" : ""}`}
+                    >
+                      {current.label}
+                    </h3>
+                    {closeButton}
                   </div>
-                  {closeButton}
                 </header>
-                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-7 pt-2 pb-6 max-md:px-4">
+                <div className="flex min-h-40 flex-1 flex-col gap-5 overflow-y-auto px-7 pt-2 pb-6 max-md:px-4">
                   <SectionBody id={section} open={open} onShortcuts={onShortcuts} />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-line px-7 py-3 text-(length:--mc-text-sm) text-muted max-md:px-4">

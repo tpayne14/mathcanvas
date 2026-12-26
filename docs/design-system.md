@@ -86,7 +86,7 @@ Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`.
 | `--mc-size-target`     | 40px    | 56px       | 64px    | The smallest thing anyone presses or types in (SPEC section 7) |
 | `--mc-size-target-key` | 44px    | 56px       | 64px    | Done, and the main action in a bar                             |
 | `--mc-size-gap`        | 4px     | 8px        | 16px    | The least space between two separate targets                   |
-| `--mc-size-swatch`     | 28px    | 44px       | 56px    | A color swatch in a style bar                                  |
+| `--mc-size-swatch`     | 40px    | 56px       | 64px    | A color swatch in a style bar: the same as the target          |
 | `--mc-size-icon`       | 1.35em  |            |         | Icons, beside or above their names                             |
 
 - **All in rem,** so at 150% text a compact target is 60px.

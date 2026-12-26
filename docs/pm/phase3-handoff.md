@@ -232,4 +232,4 @@ The administrator's document, the drafts for a lawyer, and the check against OWA
 
 ### Loose end: the largest sizes
 
-Done: where the floating rows run out of room they become two trays that wrap and scroll up and down, with the Board panel between them (`src/ui/shell/useCramped.ts`); `e2e/largest-sizes.spec.ts` runs the layout check on the board at the plan's sizes.
+Done: where the floating rows run out of room they become two trays that wrap and scroll up and down, with the Board panel between them (`src/ui/shell/useCramped.ts`); `e2e/largest-sizes.spec.ts` runs the layout check on the board at the plan's sizes. The check also covers the pen in hand (color swatches are now as big as any target) and Settings at 360x640, and the review board, the student's work board and the replay run the whole `checkScreen` (a Board panel open over a tool's style bar now stops above it, and a board that is only watched has no bar over a selection).
