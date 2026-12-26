@@ -23,6 +23,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 | L1b. The class's room                       | Done                       | Server and `src/class/logic/live/`, no screens: [`server/README.md`](../../server/README.md), "The class's room". Nothing deployed.                                                  |
 | L2a. The teacher's live screens             | Done                       | The class's Live tab (wall, stuck and away, pause, show, tools, quick question) and helping on one board. Browser tests, 35 students too.                                            |
 | L2b. A student in a live lesson             | Built                      | Paused, tools off, what is shown (a work with its answers), the quick question, "I'm stuck" (`src/class/logic/live/rooms.ts`, `screens/student/`; `e2e-class/live-student.spec.ts`). |
+| A pause stops a timed test's clock          | Done                       | The pauses are kept in D1 (`class_pauses`) and every check of a test's time counts them ([`server/README.md`](../../server/README.md)). The student's timer says Paused.             |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
