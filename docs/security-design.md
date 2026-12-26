@@ -56,7 +56,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 **Assurance for this design:**
 
 - OWASP ASVS level 2 (checked against the code, with what is still open: [`asvs-check.md`](asvs-check.md)).
-- Free automated scanning on every push: GitHub's CodeQL code scanning and Gitleaks. Each needs the owner to allow its action in the repository's Actions settings.
+- Free automated scanning on every push ([`security.yml`](../.github/workflows/security.yml)): GitHub's CodeQL code scanning of the JavaScript and TypeScript (free while the repository is public; the job is skipped if it is made private), and Gitleaks over the whole history (the released program, pinned by version and checksum). CodeQL's action is GitHub's own, which the repository's Actions settings must allow; its findings are in the repository's Security tab. A finding doesn't hold up a deploy.
 - A published security contact and disclosure policy.
 - Before the pilot in the owner's own classes: the school's written approval, the privacy documents and these checks. Before any money is taken and before any other school: the LLC and insurance (3.0). An outside security test (a penetration test of the app) is done only when a school or district asks for one. There is no cryptography of our own here, so no cryptographer is needed.
 

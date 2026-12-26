@@ -37,6 +37,12 @@ It is Claude's own reading of the code and its tests, not an independent audit, 
 - **A development tool:** `cross-spawn` 7.1.2 (a command injection on Windows; it isn't part of the app).
 - **Written down:** what the server connects to, logs, and uses for secrets (`server/README.md`).
 
+## Fixed after the check (step S1d)
+
+Their numbers are left out of the list below.
+
+- **16.** **CodeQL and Gitleaks** run on every push (`.github/workflows/security.yml`; the history was scanned with that version of Gitleaks: no secrets found). Still for the owner: GitHub's own secret scanning and push protection are off in the repository's settings.
+
 ## Open, for the owner
 
 Sizes: **S** under a day, **M** a few days, **L** more.
@@ -58,7 +64,6 @@ Sizes: **S** under a day, **M** a few days, **L** more.
 | 13  | **Student work stays in the browser** for offline use. It is cleared on sign-out, but not when a sign-in runs out or is ended from elsewhere, so the next user of a shared computer could dig it out. (14.3.1, 14.3.3)                                                    | Clear the copies when the server says the session ended (keeping unsent changes); keep the rest by design.                                                | M               |
 | 14  | **No time limit for fixing vulnerable libraries.** Four moderate ones remain in development tools (`npm audit`); none in the app. (15.1.1, 15.2.1)                                                                                                                        | Write limits (for example: critical 7 days, high 30, others at the next update), turn on Dependabot alerts, then update `vite-plugin-pwa`.                | S               |
 | 15  | **Nobody is alerted, and logs sit in one place.** An attack would be seen only if someone looks. (16.4.2, 16.4.3)                                                                                                                                                         | A Cloudflare alert on error and `429` spikes, or send Workers Logs to a second service (which the privacy notice must then name).                         | M               |
-| 16  | **CodeQL and Gitleaks aren't in CI**, although `security-design.md` section 0 says both run on every push. A leaked key or a flaw they would catch goes unnoticed.                                                                                                        | Add both to `.github/workflows/` (or correct the document). Turn on GitHub's secret scanning.                                                             | S               |
 | 17  | **Some limits can be passed by a little** when two requests arrive at once (roster, staff, goal links, classes taught). No one gains access by it. (2.3.4)                                                                                                                | Put the count inside the inserting statement, as the storage limits do.                                                                                   | S               |
 | 18  | **The rules aren't written in one place** (input rules, related fields, business limits, which fields each role sees), so a change can miss one. (2.1, 8.1.2)                                                                                                             | One page listing them, pointing at `shared/`.                                                                                                             | S               |
 | 19  | **A board file opened from the device has no size limit**, so a huge one can freeze the tab (only the person opening it is affected). The LaTeX typed in has no command allowlist; its output is filtered. (5.2.1, 1.2.8)                                                 | A size limit on opening a file.                                                                                                                           | S               |
