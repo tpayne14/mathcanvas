@@ -410,4 +410,14 @@ test("a quiet mark says whether the marks are saved, and the page takes in what 
   await expect(savedMark).toBeVisible({ timeout: 30_000 });
   await page.reload();
   await expect(comment).toHaveValue("Say how you know, please.");
+
+  // Wherever the teacher is on the page, on a narrow screen with large text too, the mark is on screen.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.locator("html").evaluate((el) => el.style.setProperty("--mc-text-scale", "2"));
+  await first.getByRole("heading", { name: "Question 1" }).evaluate((el) => el.scrollIntoView());
+  await comment.fill("Once more.");
+  await expect(button(page, "Saving…")).toBeInViewport();
+  await expect(savedMark).toBeInViewport();
+  await page.getByRole("region", { name: "The whole work" }).evaluate((el) => el.scrollIntoView());
+  await expect(savedMark).toBeInViewport();
 });

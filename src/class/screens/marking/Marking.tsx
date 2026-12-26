@@ -66,7 +66,8 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
           maxLength={COMMENT_MAX}
           value={draft.comment}
           onChange={(e) => marking.edit(id, { comment: e.target.value })}
-          className={`w-full px-3 py-2 ${FIELD_LOOK}`}
+          // Grows with what is typed where the browser can, so large text on a narrow screen isn't cut off.
+          className={`min-h-[calc(2lh+1rem)] w-full px-3 py-2 [field-sizing:content] ${FIELD_LOOK}`}
         />
       </label>
     </div>
@@ -158,7 +159,7 @@ function Marked({
     work.questions.map((q) => q.id),
   );
   const part = (id: string) => (offered.mark ? <Fields marking={marking} id={id} /> : <Written work={work} id={id} />);
-  return (
+  const page = (
     <Screen heading={studentName} page={work.title}>
       <p className={`m-0 font-bold ${WRAP}`}>{work.title}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="About this work">
@@ -186,7 +187,6 @@ function Marked({
       </section>
       {offered.mark ? (
         <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
-          <SaveMark state={typedSaveMark(save.kind)} trouble={savedLine} />
           {/* Not read out at each save: SaveMark says when something is wrong, and when it is right again. */}
           <p role="status" aria-live="off" className="m-0 font-bold">
             {savedLine}
@@ -256,6 +256,16 @@ function Marked({
         </Confirm>
       ) : null}
     </Screen>
+  );
+  if (!offered.mark) return page;
+  // The quiet mark has a column of its own, so it stays on screen at any scroll and lies over nothing.
+  return (
+    <div className="flex items-start gap-(--mc-size-gap)">
+      <div className="min-w-0 flex-1">{page}</div>
+      <div className="sticky top-2 shrink-0">
+        <SaveMark state={typedSaveMark(save.kind)} trouble={savedLine} />
+      </div>
+    </div>
   );
 }
 
