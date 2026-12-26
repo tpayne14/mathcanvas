@@ -145,6 +145,8 @@ export async function checkScreen(page: Page, testInfo: TestInfo, label: string)
     await page.setViewportSize({ width, height: 800 });
     for (const scale of ["1", "2"]) {
       await page.locator("html").evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
+      // The board lays its trays out again a frame or two after the sizes change (useCramped).
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       expect(await findLayoutProblems(page), `${label} at ${width} wide, text ${scale}00%`).toEqual([]);
     }
   }
