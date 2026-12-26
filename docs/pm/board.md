@@ -37,8 +37,6 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3, L2: the live screens** (the teacher's Live tab, the student's side), claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
-
 ---
 
 ## Up next
@@ -54,6 +52,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, L2: the live screens** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): the class's Live tab (a wall of every student's board live, with their answers; who is stuck first, who is away; pause, which also stops a timed test's clock (the owner's decision); math tools on or off; showing the teacher's board or a student's work without a name; a quick question with answers) and helping on one board, on a layer of the teacher's own that the student sees at once (the owner's decision); the student's side (the paused page, tools, the shown board, the quick question, "I'm stuck", a button to show or hide the teacher's marks, the owner's ask). Also fixed: Tab going round a watched board, Tab stalling at a question's math answer, Escape out of it. Tested with 35 made-up students on a computer; nothing deployed. Open for the owner: whether a teacher's help shows when a student's work is shown to the class.
 
 - **The last of the largest sizes** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): color swatches the same target size as other buttons at every size (compact swatches grow from 28 to 40 px, accessible ones from 44 to 56 px); the Settings panel and dialog fit at 360 wide with 200% text; the review board, the student's work board and replay pass the full layout check. Still shaky now and then: `e2e-class/student-work.spec.ts` "practice checked right away" ("That's right"), and an axe contrast finding in `e2e-class/questions.spec.ts:444` caught mid-fade.
 
