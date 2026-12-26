@@ -1,5 +1,5 @@
 /** The class area: who is signed in, which screen the address names, and the header every screen shares. */
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LiveRegions } from "../../a11y/LiveRegions";
 import { useApplySettings, useResolvedSettings } from "../../settings/settings";
 import { Button, Dialog } from "../../ui/base";
@@ -9,6 +9,7 @@ import type { MeBody } from "../../../shared/auth";
 import { clearSearch, currentPath, parsePath, refusalFrom, subscribe, type Route } from "../logic/router";
 import { loadSession, signOut, useSession, type Session } from "../logic/session";
 import { useStudent } from "../logic/student";
+import { viewingShown } from "../logic/live/rooms";
 import { Approval, ApprovalDocument } from "./Approval";
 import { AssignmentBoard } from "./assignments/AssignmentBoard";
 import { AssignmentList } from "./assignments/AssignmentList";
@@ -22,6 +23,8 @@ import { ClassPage } from "./ClassPage";
 import { Display } from "./Display";
 import { Failed, SignIn, Unavailable } from "./Entry";
 import { StudentPages } from "./student/StudentPages";
+import { ShownBoard } from "./student/ShownBoard";
+import { useInRooms, useRooms } from "./student/useRooms";
 import { useAccess } from "./access";
 import { namesFor } from "../logic/boards/device";
 import { sendAll } from "../logic/boards/library";
@@ -62,15 +65,45 @@ export function ClassApp() {
       </Signed>
     );
   // A student's work is the whole page too, once they are signed in and past the notice.
-  if (route.name === "student-work") return <StudentWork key={route.workId} workId={route.workId} />;
+  if (route.name === "student-work") return <Student key="student" workId={route.workId} />;
+  if (route.name === "join") return <Student key="student" />;
   return <Pages />;
 }
 
-function StudentWork({ workId }: { workId: string }) {
+/**
+ * A student's pages, and their class's live room for as long as they are signed in: the class of the work that is
+ * open, or each of their classes on their home. What the teacher shows takes the page's place.
+ */
+function Student({ workId }: { workId?: string }) {
   const { state, card } = useStudent();
-  if (state.status === "in" && !card && !state.me.notice.needed)
-    return <WorkBoard studentId={state.me.student.id} workId={workId} />;
-  return <Pages />;
+  const me = state.status === "in" && !card && !state.me.notice.needed ? state.me : null;
+  const [work, setWork] = useState<{ workId: string; classIds: string } | null>(null);
+  const all = me ? me.classes.map((c) => c.id).join(" ") : "";
+  const viewing = viewingShown(useRooms());
+  const onClass = useCallback(
+    (classId: string | undefined) => setWork({ workId: workId!, classIds: classId ?? all }),
+    [workId, all],
+  );
+  // A work's class is known once it is open; until then the rooms stay as they were.
+  const classIds = workId ? (work?.workId === workId ? work.classIds : null) : all;
+  if (!me) return <Pages />;
+  return (
+    <>
+      <InRooms studentId={me.student.id} classIds={classIds} />
+      {workId ? (
+        <WorkBoard key={workId} studentId={me.student.id} workId={workId} onClass={onClass} />
+      ) : viewing ? (
+        <ShownBoard studentId={me.student.id} />
+      ) : (
+        <Pages />
+      )}
+    </>
+  );
+}
+
+function InRooms({ studentId, classIds }: { studentId: string; classIds: string | null }) {
+  useInRooms(studentId, classIds);
+  return null;
 }
 
 /** Who opens it is settled once: the board isn't taken away if the sign-in ends while it is open. */

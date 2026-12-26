@@ -1,7 +1,7 @@
 /** /join/work/:id: a student's piece of work, the app's own board with the work's questions in its boxes. */
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
-import { ArrowLeft, ArrowRight, ClipboardList, Clock, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, ClipboardList, Clock, MonitorPlay, Pause, Send } from "lucide-react";
 import { App, type BoardKeeper } from "../../../App";
 import { announce } from "../../../a11y/announcer";
 import { LiveRegions } from "../../../a11y/LiveRegions";
@@ -12,13 +12,20 @@ import { changesLocked } from "../../../../shared/marking";
 import { objectOfQuestion } from "../../logic/work/view";
 import { worthSaying } from "../../logic/work/timer";
 import type { OpenWork } from "../../logic/work/open";
+import { showingIn, studentRooms } from "../../logic/live/rooms";
+import { allowedTools } from "../../logic/live/tools";
 import { watchSignedIn } from "../../logic/student";
 import { createQuestionSlot } from "../questions/slot";
 import { Go, Problem, Screen, WRAP } from "../ui";
 import { useTimeLeft, useWork, useWorkState } from "./useWork";
+import { QuestionButton } from "./QuickQuestion";
+import { ShownBoard } from "./ShownBoard";
+import { StuckButtons } from "./StuckButton";
+import { sayStuck, useEndedNote, useRooms, useSaidOfLesson } from "./useRooms";
+import { PAUSED, PAUSED_WORK_SAFE, SEE_SHOWN } from "./words";
 import { MARKS_SHOWN, TIMES_UP, timeSaid, timeWords, workWords } from "./workWords";
 
-function Kept({ open }: { open: OpenWork }) {
+function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
   const state = useWorkState(open);
   const board = useSyncExternalStore(open.board.sync.subscribe, open.board.sync.status);
   const doc = useStore(open.board.workspace.store, (s) => s.doc);
@@ -29,10 +36,25 @@ function Kept({ open }: { open: OpenWork }) {
   const [show, setShow] = useState<{ id: string; seq: number } | null>(null);
   const goes = useRef(0);
 
+  // The live lesson: a pause, what is shown, the tools the class has.
+  const rooms = useRooms();
+  const { paused, words: pausedWords, showing: viewing } = useSaidOfLesson();
+  const ended = useEndedNote();
+  const stepped = !viewing && Boolean(showingIn(rooms));
+  const isPaused = Boolean(paused);
+  // Before the board's own effects, which take the keyboard to the pause's words.
+  useLayoutEffect(() => {
+    // What is being typed on the board is finished first, or the pause would lose it.
+    if (isPaused && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    open.setPaused(isPaused);
+  }, [open, isPaused]);
+  if (isPaused && asking) setAsking(false);
+
   useEffect(() => {
+    if (viewing) return;
     setQuestionSlot(createQuestionSlot(open.set));
     return () => setQuestionSlot(null);
-  }, [open]);
+  }, [open, viewing]);
 
   // "Back online. Sent." once what waited has gone, until something is sent again.
   const offline = state.offline || board.server === "offline";
@@ -85,7 +107,13 @@ function Kept({ open }: { open: OpenWork }) {
   const extra = (supports?.extraTime ?? 1) > 1;
   const handLabel = test ? "Hand in the test" : shows.handInAgain ? "Hand in again" : "Hand in";
   const locks = changesLocked(view.settings);
-  const may = shows.handIn || shows.handInAgain;
+  const may = !isPaused && (shows.handIn || shows.handInAgain);
+  const [classId] = Object.keys(rooms.classes);
+  const tools = allowedTools(
+    test,
+    supports,
+    Object.values(rooms.classes).flatMap((now) => now.room?.tools ?? []),
+  );
 
   const hand = async () => {
     setHanding(true);
@@ -101,12 +129,24 @@ function Kept({ open }: { open: OpenWork }) {
     work: true,
     over: state.marks,
     show,
-    hideAdd: test && !supports?.calculator ? ["calculator"] : [],
-    hints: !(test && !supports?.hints),
+    hideAdd: tools.calculator ? [] : ["calculator"],
+    hints: tools.hints,
+    ...(classId && { stuck: (on: boolean) => sayStuck(classId, on) }),
+    ...(pausedWords && {
+      paused: (
+        <>
+          <Pause size={32} aria-hidden="true" className="shrink-0" />
+          <p className="m-0 font-bold">{pausedWords}</p>
+          {pausedWords === PAUSED ? null : <p className="m-0">{PAUSED}</p>}
+          <p className="m-0">{PAUSED_WORK_SAFE}</p>
+        </>
+      ),
+    }),
     note: (
       <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
         <span className="font-bold">{view.title}</span>
         <span>{words}</span>
+        {ended ? <span>{ended}</span> : null}
         {marked ? <span>{marked}</span> : null}
         {time && !ranOut && timeShown ? <span>{timeWords(time, extra)}</span> : null}
       </div>
@@ -119,6 +159,7 @@ function Kept({ open }: { open: OpenWork }) {
       >
         <span className={`min-w-0 font-bold ${WRAP}`}>{view.title}</span>
         <span className={`min-w-0 ${WRAP}`}>{words}</span>
+        {ended ? <span className={`min-w-0 ${WRAP}`}>{ended}</span> : null}
         {marked ? <span className={`min-w-0 ${WRAP}`}>{marked}</span> : null}
         {time && !ranOut ? (
           <>
@@ -128,12 +169,23 @@ function Kept({ open }: { open: OpenWork }) {
             </Button>
           </>
         ) : null}
-        {state.order.length > 1 ? (
+        {stepped ? (
+          <Button
+            className="max-w-full whitespace-normal"
+            icon={<MonitorPlay size={20} />}
+            onClick={() => studentRooms.lookAgain()}
+          >
+            {SEE_SHOWN}
+          </Button>
+        ) : null}
+        {isPaused ? null : <QuestionButton />}
+        <StuckButtons />
+        {state.order.length > 1 && !isPaused ? (
           <ToggleButton pressed={state.one} onPressedChange={(on) => open.setOne(on)}>
             One at a time
           </ToggleButton>
         ) : null}
-        {state.one && state.order.length > 1 ? (
+        {state.one && state.order.length > 1 && !isPaused ? (
           <>
             <Button icon={<ArrowLeft size={20} />} disabled={state.place.n <= 1} onClick={() => move(-1)}>
               Previous question
@@ -158,6 +210,7 @@ function Kept({ open }: { open: OpenWork }) {
     ],
   };
 
+  if (viewing) return <ShownBoard studentId={studentId} />;
   return (
     <>
       <App workspace={open.board.workspace} keeper={keeper} />
@@ -185,11 +238,25 @@ function Kept({ open }: { open: OpenWork }) {
   );
 }
 
-export function WorkBoard({ studentId, workId }: { studentId: string; workId: string }) {
+export function WorkBoard({
+  studentId,
+  workId,
+  onClass,
+}: {
+  studentId: string;
+  workId: string;
+  /** Told whose class the work is, once it is open (undefined: a copy kept by an older version doesn't say). */
+  onClass(classId: string | undefined): void;
+}) {
   useApplySettings(useResolvedSettings());
   const { open, failure, retry } = useWork(studentId, workId);
   useEffect(() => watchSignedIn(), []);
-  if (open) return <Kept open={open} />;
+  const ready = Boolean(open);
+  const classId = open?.state().view.classId;
+  useEffect(() => {
+    if (ready) onClass(classId);
+  }, [ready, classId, onClass]);
+  if (open) return <Kept open={open} studentId={studentId} />;
   return (
     <main className="flex min-h-dvh flex-col items-start gap-(--mc-size-gap) bg-bg p-4 font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg">
       <Screen heading={failure ? "This work couldn't be opened" : "Opening your work…"}>
