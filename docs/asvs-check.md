@@ -9,7 +9,7 @@ It is Claude's own reading of the code and its tests, not an independent audit, 
 | Chapter                                 | Pass    | Fail  | Partly | N/A    |
 | --------------------------------------- | ------- | ----- | ------ | ------ |
 | V1 Encoding and Sanitization            | 16      | 0     | 1      | 10     |
-| V2 Validation and Business Logic        | 5       | 0     | 6      | 0      |
+| V2 Validation and Business Logic        | 6       | 0     | 5      | 0      |
 | V3 Web Frontend Security                | 18      | 0     | 0      | 1      |
 | V4 API and Web Service                  | 4       | 0     | 2      | 4      |
 | V5 File Handling                        | 6       | 1     | 1      | 1      |
@@ -25,7 +25,7 @@ It is Claude's own reading of the code and its tests, not an independent audit, 
 | V15 Secure Coding and Architecture      | 9       | 1     | 3      | 0      |
 | V16 Security Logging and Error Handling | 13      | 1     | 2      | 0      |
 | V17 WebRTC                              | 0       | 0     | 0      | 7      |
-| **All 253**                             | **132** | **9** | **40** | **72** |
+| **All 253**                             | **133** | **9** | **39** | **72** |
 
 ## Fixed in this check
 
@@ -41,7 +41,8 @@ It is Claude's own reading of the code and its tests, not an independent audit, 
 
 Their numbers are left out of the list below.
 
-- **16.** **CodeQL and Gitleaks** run on every push (`.github/workflows/security.yml`; the history was scanned with that version of Gitleaks: no secrets found). Still for the owner: GitHub's own secret scanning and push protection are off in the repository's settings.
+- (16) **CodeQL and Gitleaks** run on every push (`.github/workflows/security.yml`; the history was scanned with that version of Gitleaks: no secrets found). Still for the owner: GitHub's own secret scanning and push protection are off in the repository's settings.
+- (9) **The storage limit can't be stepped around:** where a class has no teacher, its students' work (and the class, for the 100-class limit) counts toward its co-teacher (2.3.2).
 
 ## Open, for the owner
 
@@ -57,7 +58,6 @@ Sizes: **S** under a day, **M** a few days, **L** more.
 | 6   | **Personal codes are stored as a plain SHA-256.** Someone who copies the database could work each code out quickly. They could already read the class work in that copy, but not sign in as the student without this. (6.5.2)                                             | An HMAC with a secret kept outside the database (a Worker secret; an audited standard, no cryptography of our own). Old codes would need remaking.        | S               |
 | 7   | **Uploaded pictures aren't scanned for viruses.** Only real PNG, JPEG, GIF and WebP files are kept and they are never run, so the risk is low. (5.4.3)                                                                                                                    | Accept and record it, or scan with an outside service (which would see student pictures).                                                                 | S (accept) or M |
 | 8   | **Sessions don't end when left alone.** A teacher stays signed in 30 days on an unattended computer; there's no list of sessions, no limit on how many, and a school admin can't end a teacher's sessions without removing them. (7.1, 7.3.1, 7.4.4, 7.4.5, 7.5.2, 7.6.1) | An inactivity end (for example 12 hours for teachers, 1 on a shared device); write down the lifetimes and why; later a session list.                      | M               |
-| 9   | **A storage limit can be stepped around.** A lead who changes the class's teacher to co-teacher leaves a class with no `teacher`, and then student work there counts toward no 1 GB limit (each board is still at most 20 MB). (2.3.2)                                    | Refuse a change that leaves a class without a teacher, with a test.                                                                                       | S               |
 | 10  | **No rotation plan for secrets.** If the Google client secret or a deploy token leaks, there are no written steps. (11.1.1, 11.2.2)                                                                                                                                       | A short "if a secret leaks" section in `hosting.md`, and a yearly rotation.                                                                               | S               |
 | 11  | **Data isn't sorted into protection levels**, so there's no rule for how each kind must be handled. IEP-related data deserves the strictest. (14.1.1, 14.1.2, 14.2.4)                                                                                                     | A table in `security-design.md`: each kind of data, its level, who, how long, what is logged.                                                             | S               |
 | 12  | **Voice input and online voices leave the site.** The browser sends the student's speech, or the board's words, to Google or Microsoft. (14.2.3)                                                                                                                          | Decide for classes: keep (and say so in the privacy notice), or off unless the school turns it on.                                                        | S               |
@@ -113,7 +113,7 @@ Sizes: **S** under a day, **M** a few days, **L** more.
 | 2.2.2 | 1   | Checked on the server                            | Pass   | The same `shared/` parsers run in the Worker; the client is never trusted.                                                                                                                                                                                    |
 | 2.2.3 | 2   | Related items are reasonable together            | Pass   | End not before start (`shared/classes.ts`, `license.ts`), a point's body must fit its goal's measure (`shared/goals.ts`), ids must belong together (`server/src/access/load.ts`).                                                                             |
 | 2.3.1 | 1   | Steps only in order                              | Pass   | Notice before anything (`server/src/http.ts`), work opened before answering (`routes/work.ts` `opened`), join asked, then let in, then collected once (`routes/join.ts`; `join.test.ts`). `server/src/routes/work.ts:70`.                                     |
-| 2.3.2 | 2   | Business limits enforced as documented           | Partly | Most are (`server/src/boards.ts`, the caps in the routes). **The teacher's 1 GB and 100-class limits count only a class's `teacher`, and that role can be changed to co-teacher** (open item 9). `server/src/routes/people.ts:70`.                            |
+| 2.3.2 | 2   | Business limits enforced as documented           | Pass   | `server/src/boards.ts` and the caps in the routes. A class's work and the class itself count toward its teacher, or toward a co-teacher where there is none (`assignments.test.ts`). `server/src/boards.ts:13`.                                               |
 | 2.3.3 | 2   | All or nothing                                   | Pass   | D1 batches (`deletion.ts`, `account.ts`, `routes/cards.ts`); where the database, a room and R2 are involved, what is left is noted and cleared (`boards.ts`, `board_cleanups`).                                                                               |
 | 2.3.4 | 2   | Limited resources can't be double booked         | Partly | Room on boards and works is taken inside the statement; a card for one's own device is used in one statement. Some counts (roster, staff, goal links, classes) are read, then written, so two at once can pass them slightly. `server/src/routes/join.ts:80`. |
 | 2.4.1 | 2   | Protection against excessive calls               | Partly | Sign-in, joining, share links and the deploy check are rate limited; per-account quotas cap stored data. Signed-in requests have no rate limit (open item 4). `server/src/routes/join.ts:42`.                                                                 |

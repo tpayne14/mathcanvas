@@ -12,13 +12,19 @@ const boardBytes = (board: string) =>
   `((SELECT update_bytes FROM boards WHERE id = ${board}) +
     (SELECT COALESCE(SUM(bytes), 0) FROM board_pictures WHERE board_id = ${board}))`;
 
-/** SQL: the classes `owner` is the teacher of: what their students' work takes counts toward the teacher's room. */
-const taught = (owner: string) =>
-  `(SELECT class_id FROM class_staff WHERE user_id = ${owner} AND role = 'teacher' AND removed_at IS NULL)`;
+/**
+ * SQL: the classes whose work counts toward `owner`'s room: those they are the teacher of, and those they are a
+ * co-teacher of that have no teacher (a teacher may become a co-teacher, or leave a co-teacher behind). A class always
+ * keeps one of the two (routes/people.ts), so its work always counts toward someone's limit.
+ */
+export const taught = (owner: string) =>
+  `(SELECT s.class_id FROM class_staff s WHERE s.user_id = ${owner} AND s.removed_at IS NULL
+    AND (s.role = 'teacher' OR (s.role = 'co-teacher' AND NOT EXISTS (SELECT 1 FROM class_staff t
+      WHERE t.class_id = s.class_id AND t.role = 'teacher' AND t.removed_at IS NULL))))`;
 
 /**
  * SQL: the bytes of all boards of `owner`, in the organizations they belong to now, and of everything given out in the
- * classes they are the teacher of (the given copies and the students' work).
+ * classes that count toward them (the given copies and the students' work).
  */
 const teacherBytes = (owner: string) =>
   `((SELECT COALESCE(SUM(b.update_bytes +
@@ -36,10 +42,11 @@ const workBytes = (work: string) =>
   `((SELECT board_bytes FROM works WHERE id = ${work}) +
     (SELECT COALESCE(SUM(bytes), 0) FROM work_pictures WHERE work_id = ${work}))`;
 
-/** SQL: the teacher of the class work `work` belongs to. */
+/** SQL: whose room the class work `work` belongs to counts toward: the teacher's, else a co-teacher's. */
 const workTeacher = (work: string) =>
   `(SELECT cs.user_id FROM works w JOIN givens g ON g.id = w.given_id JOIN class_staff cs ON cs.class_id = g.class_id
-    AND cs.role = 'teacher' AND cs.removed_at IS NULL WHERE w.id = ${work} LIMIT 1)`;
+    AND cs.role IN ('teacher', 'co-teacher') AND cs.removed_at IS NULL WHERE w.id = ${work}
+    ORDER BY cs.role = 'teacher' DESC, cs.added_at, cs.user_id LIMIT 1)`;
 
 /** SQL: true if `more` bytes still fit in the work's board and in its class teacher's room. */
 export const workFits = (work: string, more: string) =>

@@ -1012,6 +1012,37 @@ describe("work boards", () => {
     ok(await handIn(sam.browser, samWork, [entry("number", { text: SECRET.number }, { check: true })]));
     expect((await review(samWork)).mark).toMatchObject({ done: true, points: 2 });
   });
+
+  it("counts students' work toward a co-teacher when a class is left with no teacher", async () => {
+    const { assignment, samWork } = await setUp();
+    await open(sam.browser, samWork);
+    const used = async (who: typeof tess) => ok<{ used: number }>(await who.browser.get("/api/boards")).used;
+    const before = await used(tess);
+    // The lead makes themselves a co-teacher: the class has no `teacher` now.
+    ok(await tess.browser.post(`/api/classes/${klass}/staff`, { email: tess.email, role: "co-teacher" }));
+    expect(await used(tess)).toBe(before);
+    ok(await push(sam.browser, samWork, "counted"));
+    expect(await used(tess)).toBeGreaterThan(before);
+    // And that room still stops the work when it is full.
+    await school.db
+      .prepare("UPDATE boards SET update_bytes = ?2 WHERE id = ?1")
+      .bind(assignment.boardId, TEACHER_BYTES_MAX)
+      .run();
+    const full = await push(sam.browser, samWork, "no room");
+    expect([full.status, full.text]).toEqual([409, '{"error":{"code":"full"}}']);
+  });
+
+  it("moves the count to the co-teacher when the teacher leaves the class", async () => {
+    const { samWork } = await setUp();
+    await open(sam.browser, samWork);
+    const bea = await school.teacher(org, "bea");
+    ok(await tess.browser.post(`/api/classes/${klass}/staff`, { email: bea.email, role: "co-teacher" }));
+    const used = async () => ok<{ used: number }>(await bea.browser.get("/api/boards")).used;
+    // With a teacher in the class, it isn't the co-teacher's.
+    expect(await used()).toBe(0);
+    ok(await bea.browser.send("DELETE", `/api/classes/${klass}/staff/${tess.id}`));
+    expect(await used()).toBeGreaterThan(0);
+  });
 });
 
 describe("supports", () => {

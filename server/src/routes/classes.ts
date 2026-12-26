@@ -14,7 +14,7 @@ import { todayFor } from "../access/dates";
 import { visibleClassIds, visibleRoster } from "../access/lists";
 import { logStatement } from "../accessLog";
 import { ApiError, json, type Route, type RouteContext } from "../app";
-import { retryCleanups } from "../boards";
+import { retryCleanups, taught } from "../boards";
 import { deleteClass } from "../deletion";
 import { isTestSite } from "../env";
 import { requireAccess, requireUser } from "../http";
@@ -24,7 +24,7 @@ import { disconnectClass } from "../liveRooms";
 import { schoolYearEnd } from "../yearEnd";
 
 const LIST_MAX = 200;
-/** Classes one person may be the teacher of at once. */
+/** Classes one person may be the teacher of at once (or the co-teacher of, where there is no teacher). */
 const TEACHING_MAX = 100;
 
 interface Row {
@@ -109,9 +109,7 @@ export const classRoutes: readonly Route[] = [
       // Before asking an individual teacher to confirm anything: without a license there is nothing to confirm for.
       await requireLicense(env.DB, { organizationId: wanted.organizationId }, now);
       if (!decision.allowed) throw new ApiError("approval_needed");
-      const teaching = await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM class_staff WHERE user_id = ?1 AND role = 'teacher' AND removed_at IS NULL",
-      )
+      const teaching = await env.DB.prepare(`SELECT COUNT(*) AS n FROM classes WHERE id IN ${taught("?1")}`)
         .bind(userId)
         .first<number>("n");
       if (teaching! >= TEACHING_MAX) throw new ApiError("limit");
