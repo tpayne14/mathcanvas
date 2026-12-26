@@ -1,7 +1,7 @@
 /** Opening the replay of one student's work: who they are, the work, and every change kept on their board. */
 import type { StaffWork } from "../../../../shared/replies";
 import { api } from "../endpoints";
-import { createReplay, loadHistory, type Replay } from "./replay";
+import { answerSteps, createReplay, loadHistory, type Replay } from "./replay";
 
 export interface OpenedReplay {
   studentName: string;
@@ -25,7 +25,7 @@ export async function openReplay(userId: string, classId: string, workId: string
   return {
     studentName: students.find((s) => s.id === work.studentId)?.name ?? "A student",
     work,
-    replay: createReplay(history),
+    replay: createReplay(history, answerSteps(work)),
     names: Object.fromEntries(staff.map((s) => [s.userId, s.name])),
   };
 }
