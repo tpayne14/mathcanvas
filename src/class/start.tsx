@@ -2,11 +2,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
-import { parsePath } from "./logic/router";
+import { inDemo, parsePath } from "./logic/router";
 import { takeShareLink } from "./logic/shareLink";
 import { ClassApp } from "./screens/ClassApp";
 
-export function start(root: HTMLElement): void {
+export async function start(root: HTMLElement): Promise<void> {
+  // The demo class answers for the server itself, before any screen asks anything.
+  if (inDemo()) (await import("./logic/demo/install")).startDemo();
   // A share link's token leaves the address before anything else happens.
   const takeShared = () => {
     if (parsePath(window.location.pathname).name === "shared-copy") takeShareLink();

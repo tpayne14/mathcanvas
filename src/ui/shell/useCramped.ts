@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 
 /** A menu or field open in the top row (not the Board panel's button, which stays expanded while the panel is). */
-const OPEN_POPUP = '[aria-expanded="true"]:not([aria-controls="board-panel"])';
+const OPEN_POPUP = '[aria-expanded="true"]:not([aria-controls="board-panel"], [aria-controls="class-panel"])';
 
 type Panel = "floating" | "drawer" | null;
 
@@ -11,7 +11,8 @@ function scrollTray(tray: Element, y: number) {
 
 /** The top of the lowest rows' style bar, if it lies across the floating Board panel's side of the window. */
 function styleBarUnderPanel(foot: HTMLElement): number | null {
-  const panel = document.getElementById("board-panel");
+  // The class panel sits where the Board panel does.
+  const panel = document.querySelector<HTMLElement>("#board-panel, #class-panel");
   if (!panel?.offsetWidth) return null;
   // Where the panel comes to rest, not where it is while it slides in: offsets leave transforms out.
   const left = (panel.offsetParent?.getBoundingClientRect().left ?? 0) + panel.offsetLeft;

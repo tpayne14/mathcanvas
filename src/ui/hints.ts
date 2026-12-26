@@ -48,6 +48,9 @@ export const MODES = [
   "goals",
   "goal",
   "report",
+  "license",
+  "demo",
+  "classPanel",
 ] as const;
 export type ModeKind = (typeof MODES)[number];
 
@@ -192,6 +195,10 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   goals: [key("Tab", "from goal to goal"), key("Enter", "opens one")],
   goal: [key("Tab", "through the goal"), words("Data points are added at the bottom")],
   report: [key("Tab", "through the choices"), key("Space", "ticks a box"), words("The preview is at the bottom")],
+  // Without a license (the page the Class button opens), the demo class, and the class panel over a board.
+  license: [key("Tab", "to Try the demo class"), key("Enter", "opens it")],
+  demo: [key("Tab", "through the demo"), key("Enter", "opens")],
+  classPanel: [key("Tab", "through the class panel"), key("Esc", "closes it")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
@@ -250,6 +257,9 @@ export function hintText(hint: Hint): string {
  * (Shift for even sides, Esc to stop) go.
  */
 const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
+  "mode:license": [words("Tap Try the demo class to look around")],
+  "mode:demo": [words("Tap to look around the demo")],
+  "mode:classPanel": [words("Tap the X to close the class panel")],
   selection: [words("Tap to select"), words("Drag to move"), words("Tap again for more")],
   list: [words("Tap a row to select it"), words("tap it again for its details")],
   "editing:text": [words("Type"), words("tap outside when finished")],

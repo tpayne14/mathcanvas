@@ -25,6 +25,7 @@ export const FAILURES: Record<Failure, string> = {
   locked: "This is locked. The change was not taken.",
   license_ended: "There is no live license, so classes can be read and downloaded but not changed.",
   internal: "Something went wrong on our side. Try again in a moment.",
+  demo: "In the demo, this isn't saved.",
 };
 
 export const REFUSALS: Record<SignInRefusal, string> = {
