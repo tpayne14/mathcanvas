@@ -244,6 +244,7 @@ export async function studentView(db: D1Database, work: Loaded, now: number): Pr
   const known = mayKnow(work, now);
   return {
     id: row.id,
+    classId: row.class_id,
     title: row.title,
     status: statusOf(work),
     settings,

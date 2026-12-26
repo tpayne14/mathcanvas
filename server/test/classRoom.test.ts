@@ -272,6 +272,7 @@ describe("changes", () => {
       tools: { calculator: true, hints: true },
       question: null,
       shown: null,
+      shownKind: null,
       stuck: false,
     });
     expect((await live(tess, cls.id, "pause", { paused: true, words: "Eyes up, please." })).status).toBe(200);

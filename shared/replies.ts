@@ -547,6 +547,7 @@ export function parseStudentWork(value: unknown): StudentWorkBody & { unknown?: 
   const key = item.key === "held" ? ("held" as const) : record(item.key);
   return {
     id: text(item.id),
+    ...(item.classId !== undefined && { classId: text(item.classId) }),
     title: text(item.title),
     status: among(item.status, STATUSES),
     settings: parseSettings(item.settings),
