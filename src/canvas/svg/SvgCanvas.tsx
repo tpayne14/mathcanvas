@@ -2866,13 +2866,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
       v.set(zoomAround(s.view, zoom, at, shift));
     };
     const origin = () => vp()?.local(0, 0) ?? { x: 0, y: 0 };
-    /** Moves the view to `to`: eased over FOCUS_MS, or at once with Reduce motion. Any new move cancels it. */
-    const animateTo = (to: Viewport) => {
+    /** Moves the view to `to`: eased over FOCUS_MS, or at once with `atOnce` or Reduce motion. A new move cancels it. */
+    const animateTo = (to: Viewport, atOnce = false) => {
       const v = vp();
       if (!v) return;
       cancelAnimationFrame(s.focusFrame);
       s.focusFrame = 0;
-      if (latest.current.reducedMotion) {
+      if (atOnce || latest.current.reducedMotion) {
         v.set(to);
         return;
       }
@@ -2990,7 +2990,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (!v || !box) return;
         const { width, height } = v.size();
         if (!s.focusFrom) s.focusFrom = s.view;
-        animateTo(focusView(box, width, height, options));
+        animateTo(focusView(box, width, height, options), options.atOnce);
       },
       bringIntoView: (box, area, options) => {
         const v = vp();

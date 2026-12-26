@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import type { CardKind } from "../../../shared/join";
 import type { ClassBody } from "../../../shared/classes";
 import { Button, Dialog, SegmentedControl } from "../../ui/base";
-import type { Failure } from "../logic/api";
+import { failureOf, type Failure } from "../logic/api";
 import { api } from "../logic/endpoints";
 import { inHalves, makeClassCards, watchWaitingList, type Asking, type PrintedCard } from "../logic/joining";
 import { may } from "../logic/permissions";
 import { CardSheet } from "./CardSheet";
-import { focusHeading } from "./focus";
+import { focusHeading, focusHeadingIfLost } from "./focus";
 import { useAction, useLoad } from "./hooks";
 import { Confirm, Go, LIST, Problem, ROW, Select, STACK, WRAP } from "./ui";
 import { dayOf } from "./words";
@@ -182,7 +182,7 @@ function Waiting({ classId }: { classId: string }) {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [said, setSaid] = useState("");
-  const action = useAction();
+  const [refused, setRefused] = useState<Failure | null>(null);
   const watch = useRef<ReturnType<typeof watchWaitingList> | null>(null);
 
   // Every few seconds, only while this is on screen.
@@ -201,20 +201,29 @@ function Waiting({ classId }: { classId: string }) {
   const waiting = list?.waiting;
   const students = list?.students ?? [];
 
-  const answer = (person: Person, admit: boolean) =>
-    void action.run(async () => {
-      await api.answer(classId, person.id, admit, (admit && chosen[person.id]) || undefined);
-      setSaid(admit ? `${person.name} is in.` : `${person.name} was not let in.`);
-      await watch.current?.look();
-      focusHeading();
-    });
+  // Not one at a time through useAction: a teacher may press the next person's button before this one is answered.
+  const answer = (person: Person, admit: boolean) => {
+    const watching = watch.current;
+    if (!watching) return;
+    setRefused(null);
+    void watching.answer(person.id, admit, (admit && chosen[person.id]) || undefined).then(
+      async (sent) => {
+        if (!sent) return;
+        setSaid(admit ? `${person.name} is in.` : `${person.name} was not let in.`);
+        // A failed look says so itself.
+        await watching.look().catch(() => {});
+        focusHeadingIfLost();
+      },
+      (caught) => setRefused(failureOf(caught)),
+    );
+  };
 
   return (
     <section className={CARD} aria-labelledby="waiting-heading">
       <h2 id="waiting-heading" className="m-0 text-(length:--mc-text-lg)">
         Waiting to join
       </h2>
-      <Problem failure={failure ?? action.failure} />
+      <Problem failure={failure ?? refused} />
       <p role="status" className="m-0 font-bold">
         {said}
       </p>

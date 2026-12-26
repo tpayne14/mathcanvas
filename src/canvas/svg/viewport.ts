@@ -180,6 +180,8 @@ export interface FocusOptions {
   readonly top?: number;
   /** The most it zooms in (a wide, short equation shouldn't be blown up to fill the room). */
   readonly maxZoom?: number;
+  /** Move there without the glide: for keeping up with something that has just moved on the screen at once. */
+  readonly atOnce?: boolean;
 }
 
 /**
