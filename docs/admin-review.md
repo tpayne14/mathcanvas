@@ -48,9 +48,10 @@ A display name, chosen by the teacher or typed by the student, is the only thing
 - A class is deleted on 31 August at the end of the school year it was made in. A class made from 1 July on counts for the coming school year. The daily run that deletes it may finish a day later.
 - With the class go its given work, students' work boards and their history, answers, marks and pictures. A student who is in no other class is deleted too, with their supports and goals. A student who is also in a later class is kept, with their goals.
 - Teachers see warnings in MathCanvas from 1 August, and a stronger one from 24 August. No email is sent. There is no archive, so a teacher downloads what must be kept.
-- A teacher's own boards and assignments, staff accounts, school records, licenses and invitations are not deleted on 31 August. There is no automatic limit on how long they are kept.
-- A teacher stays signed in for 30 days, or 8 hours on a shared computer. A student stays signed in on their own device until their classes end, or 8 hours on a shared device.
-- A class code closes after 8 hours. A request to join lasts 30 minutes. A sign-in in progress lasts 10 minutes. An invitation can be used for 14 days. A daily run removes expired sessions, sign-ins, join requests and class codes. Expired invitations are not removed by it.
+- A teacher's own boards and assignments, staff accounts, school records and licenses are not deleted on 31 August. There is no automatic limit on how long they are kept.
+- An invitation, with the invited email address, is deleted by the daily run once it has been accepted, withdrawn or has expired.
+- A teacher or other staff member stays signed in for at most 30 days, or 8 hours on a shared computer. A staff sign-in also ends after 14 days in which nothing used it (measured to within an hour). A page left open that keeps checking for changes counts as use. A student stays signed in on their own device until their classes end, or 8 hours on a shared device.
+- A class code closes after 8 hours. A request to join lasts 30 minutes. A sign-in in progress lasts 10 minutes. An invitation can be used for 14 days. A daily run removes expired and unused sessions, sign-ins, join requests and class codes.
 - The access log has no time limit. Lines about a deleted class or student are removed with it, and a line saying that something was deleted stays, without the name or id of what was deleted.
 - Deleted data may stay recoverable in the hosting company's database backups for up to 30 days.
 - Server logs: our server writes the kind of request, the general address pattern, the result and the time taken. It does not write names, codes, cookies or content. Internet addresses (IP addresses) are not stored by MathCanvas. They are given to Cloudflare to limit repeated sign-in and join attempts, and Cloudflare sees them as the host.
@@ -65,9 +66,10 @@ The server enforces these rules on every request for class or student records.
 - Case managers: the students linked to them, including their work, supports and goals. They can set, change and delete those goals and add goal data.
 - School administrators: they add and remove teachers, see the license, and read the school's access log. The log does not name classes or students to them. They cannot open students' work or goals.
 - Other schools and other students: nothing.
-- The server and its operator: the server can read everything it stores. The data is encrypted while it travels, and Cloudflare states that it encrypts it where it is stored. It is not end-to-end encrypted. Whoever runs MathCanvas has access to the hosting account and so can technically read stored content. MathCanvas's access log does not record access made that way.
+- The server and its operator: the server can read everything it stores. The data is encrypted while it travels, and Cloudflare states that it encrypts it where it is stored. It is not end-to-end encrypted. Whoever runs MathCanvas has access to the hosting account and so can technically read stored content.
+- Looks by the operator: MathCanvas's rule is to look at stored records only to fix a reported problem, carry out a school's request, keep the service secure or because the law requires it. The operator has a tool for this. Before it shows anything, it writes a line with the reason in the school's access log, and the operator then tells the school. The tool covers the database only, not what is on boards or in pictures. Nothing can technically stop the operator from reading the database, boards or pictures without the tool, and then no line is written.
 
-The access log records when a teacher, aide or case manager opens a student's work or goals (at most once an hour for the same person and student), downloads a class, makes a goals report or file, or deletes something, and records license changes and account deletions. It does not record viewing class lists, the table of marks or a student's supports.
+The access log records when a teacher, aide or case manager opens a student's work or goals (at most once an hour for the same person and student), downloads a class or one student's record, makes a goals report or file, or deletes something. It also records license changes, account deletions and the operator's looks made with the tool. It does not record viewing class lists, the table of marks or a student's supports.
 
 ## Where it is stored
 
@@ -114,7 +116,7 @@ There has been no outside accessibility audit, and there is no accessibility con
 There is no sign-in for parents, and no button for a student or parent to download or delete their data. A parent or student asks the teacher or school, who can do the following.
 
 - See: a teacher sees the student's work, supports and goals, and can print or export a goals report. A student sees their own work and, when released, the marks.
-- Download: a teacher can download a class as one file with the class list, marks, each student's given work with answers, and goals reports. It does not include every stored item, for example the change-by-change history.
+- Download: a teacher can download a class as one file with the class list, marks, each student's given work with answers, and goals reports. A teacher or co-teacher can also download one student's record: a zip with that student's work from the class (board pictures, answers and marks), their supports, and their goals and reports. Neither file includes every stored item, for example the change-by-change history.
 - Correct: a teacher can rename a student and change goals and goal data.
 - Delete: a teacher of all the student's classes can delete the student. This removes their card and code, class work, supports, goals and reports. Backups may keep it for up to 30 days.
 - A teacher can delete their own account when no class would be left without a teacher and no school without an administrator.
