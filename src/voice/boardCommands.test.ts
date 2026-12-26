@@ -696,3 +696,36 @@ describe("a student's test that turns the calculator and hints off", () => {
     expect(say("x box hint")).toMatchObject({ ok: true, message: expect.stringContaining("Multiply") });
   });
 });
+
+describe("read board with a teacher's marks and a student's work drawn with the board", () => {
+  const made = (text: string) => {
+    const other = createWorkspace();
+    other.actions.addText({ text, position: { x: 0, y: 0 } });
+    return other.store.getState().doc;
+  };
+  const read = (spoken: string, extra: Partial<BoardContext>) => {
+    const workspace = createWorkspace();
+    workspace.actions.addText({ text: "My own words", position: { x: 0, y: 0 } });
+    let said = "";
+    const ctx = { workspace, canvas: null, read: (t: string) => (said = t), ...extra } as unknown as BoardContext;
+    const parsed = boardCommand([spoken]);
+    if (parsed?.kind !== "command") throw new Error(`not a command: ${spoken}`);
+    runBoardCommand(parsed.command, ctx);
+    return said;
+  };
+
+  it("says the board's own objects, then the teacher's marks", () => {
+    const said = read("read the board", { over: made("Check line 2") });
+    expect(said).toContain("My own words");
+    expect(said).toMatch(/My own words[\s\S]*Your teacher's marks: .*Check line 2/);
+  });
+
+  it("says a student's locked work as the List names it, to the teacher", () => {
+    const said = read("read the board", { under: made("Their answer"), over: made("Nice") });
+    expect(said).toMatch(/My own words[\s\S]*The student's work: [\s\S]*Your teacher's marks: /);
+  });
+
+  it("adds nothing when nothing is drawn with the board", () => {
+    expect(read("read the board", {})).not.toContain("teacher");
+  });
+});

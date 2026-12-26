@@ -14,7 +14,7 @@ import { endFocus, moveFocus, startFocus } from "../ui/focusMode";
 import { announce } from "../a11y/announcer";
 import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
 import { playGraph, requestJump, stopSound, useGraphSound } from "../audio/graphSound";
-import { textForBoard, textForObjects } from "../audio/useReadAloud";
+import { textForObjects, textForSeen } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
 import { calculateLine } from "../doc/calculatorKeys";
 import { calculatorSize, DEFAULT_CALCULATOR_UNIT } from "../doc/calculator";
@@ -83,6 +83,9 @@ import { spokenToLatex } from "./spokenMath";
 
 export interface BoardContext {
   readonly workspace: Workspace;
+  /** What is drawn with the board and read with it: a student's work under a teacher's marks, and the marks over. */
+  readonly under?: WorkspaceDocument | null;
+  readonly over?: WorkspaceDocument | null;
   readonly canvas: CanvasController | null;
   /** Opens a formula field in the middle of the view, holding `latex`. */
   newFormula(latex: string): void;
@@ -432,7 +435,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         ctx.read(textForObjects(objects, doc));
         return { ok: true, message: `Reading ${namesOf(objects)}`, announce: false };
       }
-      ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
+      ctx.read(textForSeen(doc, shownPage(state), backdropDoc(state), ctx));
       return { ok: true, message: "Reading the board", announce: false };
     }
     case "snapToGrid": {
@@ -555,7 +558,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         const objects = selected(doc, selection);
         const text = objects.length
           ? textForObjects(objects, doc)
-          : textForBoard(doc, shownPage(state), backdropDoc(state));
+          : textForSeen(doc, shownPage(state), backdropDoc(state), ctx);
         const out = startParts(text);
         return { ok: out.ok, message: out.message, announce: false };
       }
