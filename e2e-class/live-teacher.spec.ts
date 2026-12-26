@@ -1,6 +1,7 @@
 // The teacher's Live tab (handoff step L2a): the wall of boards, who is stuck or away, what the teacher does to every
 // screen, and helping on one board. Keyboard alone on the teacher's screens. Made-up names only.
-import type { Browser, Page, TestInfo } from "@playwright/test";
+import { request, type APIRequestContext, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { NOTICE_VERSION } from "../shared/join";
 import { chooseAdd, expectAccessible } from "../e2e/helpers";
 import { findLayoutProblems } from "../scripts/check-overlap.mjs";
 import type { BenchSet } from "../server/test/bench/types";
@@ -11,6 +12,7 @@ import {
   expect,
   heading,
   link,
+  newCode,
   press,
   schoolClass,
   signedIn,
@@ -235,4 +237,73 @@ test("opening a board and writing on it", async ({ page, browser, people }, test
   await expect(heading(page, "Algebra 1")).toBeVisible();
   await expect(tile(page, "Ana R.").locator('[data-object-type="shape"]')).toHaveCount(1, { timeout: 8000 });
   await s.context.close();
+});
+
+/** A student with no browser: signed in by their code, with a socket to the class's room, from Node. */
+async function roomOnly(
+  page: Page,
+  people: BenchSet,
+  classId: string,
+  studentId: string,
+  n: number,
+): Promise<{ ask: APIRequestContext; close(): void }> {
+  const origin = new URL(page.url()).origin;
+  const ask = await request.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: {
+      "x-bench-set": String(people.set),
+      "x-bench-address": `10.77.${people.set}.${n}`,
+      Origin: origin,
+    },
+  });
+  const code = await newCode(page, classId, studentId);
+  expect((await ask.post("/api/join/code", { data: { code, shared: false } })).ok()).toBe(true);
+  expect((await ask.post("/api/student/notice", { data: { version: NOTICE_VERSION } })).ok()).toBe(true);
+  const { cookies } = await ask.storageState();
+  const url = `${origin.replace(/^http/, "ws")}/api/classes/${classId}/live?as=${studentId}`;
+  // Node's socket takes headers; a browser's can't.
+  const Socket = WebSocket as unknown as new (url: string, options: { headers: Record<string, string> }) => WebSocket;
+  const socket = new Socket(url, {
+    headers: { Cookie: cookies.map((c) => `${c.name}=${c.value}`).join("; "), Origin: origin },
+  });
+  await new Promise<void>((open, failed) => {
+    socket.onmessage = () => open();
+    socket.onerror = () => failed(new Error(`Student ${n} didn't reach the room.`));
+  });
+  return {
+    ask,
+    close() {
+      socket.close();
+      void ask.dispose();
+    },
+  };
+}
+
+test("a class of 35: every tile is there, and stuck goes first within two seconds", async ({ page, people }) => {
+  test.setTimeout(240_000);
+  const names = Array.from({ length: 35 }, (_, i) => `Student ${String(i + 1).padStart(2, "0")}`);
+  const cls = await setUp(page, people, names);
+  await openLiveTab(page, cls.id);
+  const students = [];
+  for (const [i, s] of cls.students.entries()) students.push(await roomOnly(page, people, cls.id, s.id, i + 1));
+  const tiles = page.getByRole("list", { name: "Student boards" }).locator(":scope > li");
+  await expect(tiles).toHaveCount(35);
+  await expect(page.locator('li[data-presence="here"]')).toHaveCount(35, { timeout: 10_000 });
+  // What is on screen is drawn; what is far below isn't read until it is scrolled to.
+  await expect(tiles.first().locator('[data-object-type="question"]').first()).toBeAttached({ timeout: 15_000 });
+  await expect(tiles.last().locator("[data-still]")).toHaveCount(0);
+  await tiles.last().scrollIntoViewIfNeeded();
+  await expect(tiles.last().locator('[data-object-type="question"]').first()).toBeAttached({ timeout: 15_000 });
+
+  const last = cls.students[34]!;
+  const reply = await students[34]!.ask.post(`/api/classes/${cls.id}/live/stuck?as=${last.id}`, {
+    data: { stuck: true },
+  });
+  expect(reply.ok()).toBe(true);
+  await expect(tiles.first()).toContainText(last.name, { timeout: 2000 });
+  await expect(tiles.first()).toHaveAttribute("data-presence", "stuck");
+  await press(page, button(page, `Clear stuck for ${last.name}`));
+  await expect(page.locator('li[data-presence="stuck"]')).toHaveCount(0, { timeout: 2000 });
+  for (const s of students) s.close();
+  await expect(page.locator('li[data-presence="away"]')).toHaveCount(35, { timeout: 10_000 });
 });

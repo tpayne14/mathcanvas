@@ -138,6 +138,8 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
   if (order.asked !== asked || nextIds.join() !== order.ids.join()) setOrder({ asked, ids: nextIds });
 
   const [open, setOpen] = useState<Open>(null);
+  // Who needs you: open unless the screen is narrow (a phone), and then as they leave it.
+  const [wide, setWide] = useState(() => window.matchMedia("(width >= 48rem)").matches);
   const [shownName, setShownName] = useState("");
   const action = useAction();
   const close = () => {
@@ -177,9 +179,11 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
       {room?.shown ? (
         <div className={BANNER}>
           <p className={`m-0 font-bold ${WRAP}`}>
-            {room.shown.kind === "board"
-              ? `Your board${shownName ? ` "${shownName}"` : ""} is showing on every screen.`
-              : "A student's board is showing on every screen, without a name."}
+            {room.shown.kind === "work"
+              ? "A student's board is showing on every screen, without a name."
+              : shownName
+                ? `Your board "${shownName}" is showing on every screen.`
+                : "A teacher's board is showing on every screen."}
           </p>
           <Button aria-disabled={action.busy} onClick={() => show(null)}>
             Stop showing
@@ -229,25 +233,12 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
         <p className="m-0">Nothing has been given to this class yet. Give work to see boards here.</p>
       ) : null}
       {roster.data && !students.length ? <p className="m-0">This class has no students yet.</p> : null}
-      <ul
-        className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-(--mc-size-gap) p-0"
-        aria-label="Student boards"
-      >
-        {thumbs
-          ? tiles.map((tile) => (
-              <Tile
-                key={tile.studentId}
-                tile={tile}
-                thumbs={thumbs}
-                theme={canvasTheme}
-                onOpen={() => openBoard(tile)}
-                onOptions={() => setOpen({ what: "tile", tile })}
-              />
-            ))
-          : null}
-      </ul>
       <aside aria-label="Who needs you">
-        <details open className="rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-2">
+        <details
+          open={wide}
+          onToggle={(e) => setWide(e.currentTarget.open)}
+          className="rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-2"
+        >
           <summary className={`flex items-center font-bold ${TARGET} ${FOCUS_RING}`}>
             Stuck: {stuck.length}. Not on MathCanvas now: {away.length}.
           </summary>
@@ -281,6 +272,23 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
           {away.length ? null : <p className="m-0 text-muted">Everyone is here</p>}
         </details>
       </aside>
+      <ul
+        className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-(--mc-size-gap) p-0"
+        aria-label="Student boards"
+      >
+        {thumbs
+          ? tiles.map((tile) => (
+              <Tile
+                key={tile.studentId}
+                tile={tile}
+                thumbs={thumbs}
+                theme={canvasTheme}
+                onOpen={() => openBoard(tile)}
+                onOptions={() => setOpen({ what: "tile", tile })}
+              />
+            ))
+          : null}
+      </ul>
 
       {open?.what === "pause" ? (
         <PauseDialog
