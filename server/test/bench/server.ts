@@ -12,6 +12,8 @@
  * X-Bench-No-Server makes /api answer as it does before the server exists.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { connect } from "node:net";
+import type { Duplex } from "node:stream";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { onRequest } from "../../../functions/api/[[path]]";
@@ -258,6 +260,40 @@ export async function startBench({ port, dist }: { port: number; dist: string })
     return serveFile(dist, rules, url.pathname, res);
   }
 
+  const worker = await mf.ready;
+  const tunnels = new Set<Duplex>();
+
+  /**
+   * A socket under /api (the class's room): as the Pages Function and the service binding pass an upgrade on, with the
+   * visitor's address. The request goes to the Worker as the browser wrote it, so its Host and Origin are this bench's.
+   */
+  function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+    if (!req.url?.startsWith("/api/")) return void socket.destroy();
+    const headers: string[] = [];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const name = req.rawHeaders[i]!;
+      if (/^(cf-connecting-ip|x-bench-(set|address|no-server))$/i.test(name)) continue;
+      headers.push(`${name}: ${req.rawHeaders[i + 1]}`);
+    }
+    headers.push(`CF-Connecting-IP: ${String(req.headers["x-bench-address"] ?? "127.0.0.1")}`);
+    const onward = connect(Number(worker.port), worker.hostname, () => {
+      onward.write(`GET ${req.url} HTTP/1.1\r\n${headers.join("\r\n")}\r\n\r\n`);
+      onward.write(head);
+      socket.pipe(onward).pipe(socket);
+    });
+    for (const [end, other] of [
+      [socket, onward],
+      [onward, socket],
+    ] as const) {
+      tunnels.add(end);
+      end.on("error", () => other.destroy());
+      end.on("close", () => {
+        tunnels.delete(end);
+        other.destroy();
+      });
+    }
+  }
+
   const listen = (host: string) =>
     new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
       const server = createServer((req, res) => {
@@ -267,6 +303,7 @@ export async function startBench({ port, dist }: { port: number; dist: string })
           res.end();
         });
       });
+      server.on("upgrade", upgrade);
       server.once("error", reject);
       server.listen(port, host, () => resolve(server));
     });
@@ -282,6 +319,7 @@ export async function startBench({ port, dist }: { port: number; dist: string })
     first: sets[0]!,
     async close() {
       for (const server of servers) server.close();
+      for (const tunnel of tunnels) tunnel.destroy();
       await mf.dispose();
     },
   };

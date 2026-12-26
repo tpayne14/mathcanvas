@@ -18,11 +18,15 @@ if (!dist) {
   process.env.VITE_CLASSES = "on";
   // As the e2e build: a production build with a read-only test hook.
   await build({ mode: "e2e", logLevel: "warn", build: { outDir: dist } });
-  // The bench's own page of question boxes, built beside the app (and never part of any other build).
+  // The bench's own pages (question boxes, the class's room), built beside the app (and never part of any other build).
   await build({
     mode: "e2e",
     logLevel: "warn",
-    build: { outDir: dist, emptyOutDir: false, rollupOptions: { input: "e2e-class/page/questions.html" } },
+    build: {
+      outDir: dist,
+      emptyOutDir: false,
+      rollupOptions: { input: ["e2e-class/page/questions.html", "e2e-class/page/live.html"] },
+    },
   });
 }
 const { module } = await runnerImport(path.join(root, "server/test/bench/server.ts"), { configFile: false });
