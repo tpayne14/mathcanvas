@@ -2,7 +2,9 @@
  * What the server answers to sign-in, classes and people, checked as it arrives in the app, by hand like the rest of
  * shared/. The types are those the server's routes use.
  */
+import { LOG_ACTIONS, LOG_ACTORS, LOG_TARGETS, type AccessLogBody } from "./accessLog";
 import { ApiFormatError, record } from "./api";
+import type { LicenseBody, LicensedOrganization, LicenseState, OrganizationLicensesBody } from "./license";
 import type { BoardBody, BoardList } from "./boards";
 import type { InvitationBody, InvitationsBody, MeBody, ProvidersBody } from "./auth";
 import type { ClassBody, StaffBody, StudentBody } from "./classes";
@@ -83,8 +85,68 @@ export function parseMe(value: unknown): MeBody {
         name: text(item.name),
         kind: among(item.kind, ["school", "individual"] as const),
         admin: flag(item.admin),
+        // Absent in what a device remembered before these were sent (logic/boards/identity.ts).
+        ...(item.license !== undefined && { license: parseLicenseState(item.license) }),
       };
     }),
+    ...(body.deletions !== undefined && {
+      deletions: list(body.deletions, (entry) => {
+        const item = record(entry);
+        return { classId: text(item.classId), name: text(item.name), deleteOn: text(item.deleteOn) };
+      }),
+    }),
+  };
+}
+
+function parseLicenseState(value: unknown): LicenseState {
+  const item = record(value);
+  return { live: flag(item.live), until: maybe(item.until, text) };
+}
+
+export function parseLicense(value: unknown): LicenseBody {
+  const item = record(value);
+  return {
+    id: text(item.id),
+    startsOn: text(item.startsOn),
+    endsOn: text(item.endsOn),
+    endedAt: maybe(item.endedAt, number),
+    ...(item.note !== undefined && { note: text(item.note) }),
+  };
+}
+
+export function parseOrganizationLicenses(value: unknown): OrganizationLicensesBody {
+  return { ...parseLicenseState(value), licenses: list(record(value).licenses, parseLicense) };
+}
+
+export const parseAllLicenses = (value: unknown): { organizations: LicensedOrganization[] } => ({
+  organizations: list(record(value).organizations, (entry) => {
+    const item = record(entry);
+    return {
+      id: text(item.id),
+      name: text(item.name),
+      kind: among(item.kind, ["school", "individual"] as const),
+      ...parseOrganizationLicenses(entry),
+    };
+  }),
+});
+
+export function parseAccessLog(value: unknown): AccessLogBody {
+  const body = record(value);
+  return {
+    lines: list(body.lines, (entry) => {
+      const item = record(entry);
+      const actor = record(item.actor);
+      const target = record(item.target);
+      return {
+        id: text(item.id),
+        at: number(item.at),
+        actor: { kind: among(actor.kind, LOG_ACTORS), name: maybe(actor.name, text) },
+        action: among(item.action, LOG_ACTIONS),
+        target: { kind: among(target.kind, LOG_TARGETS), name: maybe(target.name, text) },
+        classId: maybe(item.classId, text),
+      };
+    }),
+    next: maybe(body.next, text),
   };
 }
 

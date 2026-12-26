@@ -9,7 +9,8 @@ const KEY = "mathcanvas-class-me";
 
 export function rememberMe(me: MeBody): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(me));
+    // Which classes are about to be deleted is asked anew each time; their names aren't kept here.
+    localStorage.setItem(KEY, JSON.stringify({ ...me, deletions: undefined }));
   } catch {
     // Blocked or full: boards then need the internet to open.
   }

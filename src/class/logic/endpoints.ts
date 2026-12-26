@@ -32,6 +32,10 @@ import {
   parseMembers,
   parsePersonalCodeMade,
   parseProviders,
+  parseAccessLog,
+  parseAllLicenses,
+  parseLicense,
+  parseOrganizationLicenses,
   parseStaffAdded,
   parseStaffList,
   parseStatus,
@@ -65,6 +69,7 @@ import {
   type PointWrite,
 } from "../../../shared/goals";
 import { call, fetchBytes, fetchText } from "./api";
+import type { NewLicense } from "../../../shared/license";
 
 const id = encodeURIComponent;
 
@@ -80,6 +85,29 @@ export const api = {
   me: () => call("GET", "auth/me", parseMe),
   signOut: () => call("POST", "auth/sign-out", parseStatus),
   signOutEverywhere: () => call("POST", "auth/sign-out-everywhere", parseStatus),
+  /** One's own account and what is only theirs (logic/session.ts deleteAccount clears the device too). */
+  deleteAccount: () => call("DELETE", "me", parseStatus),
+
+  // Licenses: an organization's admin reads theirs; the rest is the app's owner's.
+  licenses: (organizationId: string) =>
+    call("GET", `organizations/${id(organizationId)}/licenses`, parseOrganizationLicenses),
+  allLicenses: () => call("GET", "licenses", parseAllLicenses),
+  addLicense: (organizationId: string, license: NewLicense) =>
+    call("POST", `organizations/${id(organizationId)}/licenses`, parseLicense, license),
+  changeLicense: (organizationId: string, licenseId: string, license: NewLicense) =>
+    call("PATCH", `organizations/${id(organizationId)}/licenses/${id(licenseId)}`, parseLicense, license),
+  endLicense: (organizationId: string, licenseId: string) =>
+    call("POST", `organizations/${id(organizationId)}/licenses/${id(licenseId)}/end`, parseLicense),
+
+  // The access log, newest first; `before` is the last page's `next`.
+  classAccessLog: (classId: string, before?: string) =>
+    call("GET", `classes/${id(classId)}/access-log${before ? `?before=${id(before)}` : ""}`, parseAccessLog),
+  organizationAccessLog: (organizationId: string, before?: string) =>
+    call(
+      "GET",
+      `organizations/${id(organizationId)}/access-log${before ? `?before=${id(before)}` : ""}`,
+      parseAccessLog,
+    ),
 
   classes: () => call("GET", "classes", parseClasses),
   class: (classId: string) => call("GET", `classes/${id(classId)}`, parseClass),
@@ -87,6 +115,8 @@ export const api = {
   changeClass: (classId: string, details: ClassDetails & { version: number }) =>
     call("PATCH", `classes/${id(classId)}`, parseClass, details),
   endClass: (classId: string, version: number) => call("POST", `classes/${id(classId)}/end`, parseClass, { version }),
+  reopenClass: (classId: string, version: number) =>
+    call("POST", `classes/${id(classId)}/reopen`, parseClass, { version }),
   deleteClass: (classId: string) => call("DELETE", `classes/${id(classId)}`, parseStatus),
   classList: (classId: string) => fetchText(`classes/${id(classId)}/export`, "text/csv"),
   approve: (organizationId: string, version: string) =>

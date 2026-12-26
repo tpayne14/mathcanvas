@@ -101,6 +101,11 @@ export async function signOut(everywhere: boolean): Promise<void> {
     stayed();
     throw caught;
   }
+  await leaveDevice(session);
+}
+
+/** What this device keeps of a sign-in that is over, and the signed-out page. */
+async function leaveDevice(session: Session): Promise<void> {
   forgetMe();
   forgetShareLink();
   // Copies of boards and assignments that are all online go with the sign-in; anything not sent yet stays.
@@ -110,6 +115,22 @@ export async function signOut(everywhere: boolean): Promise<void> {
   }
   const { providers } = await api.providers();
   set({ status: "signed-out", providers, ended: false });
+}
+
+/**
+ * Deletes the account. Refused (an ApiFailure: `last_teacher` or `last_admin`) while a class would be left without a
+ * teacher or a school without an admin; then nothing has changed, here or there.
+ */
+export async function deleteAccount(): Promise<void> {
+  if (!(await mayLeave())) return;
+  const { session } = useSession.getState();
+  try {
+    await api.deleteAccount();
+  } catch (caught) {
+    stayed();
+    throw caught;
+  }
+  await leaveDevice(session);
 }
 
 /** Where signing in starts: an address to go to, not one to fetch. */
