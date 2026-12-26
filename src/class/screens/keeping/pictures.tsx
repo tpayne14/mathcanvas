@@ -7,6 +7,12 @@ import { Suspense } from "react";
 import { BoardStill, loadPicture } from "../../../canvas";
 import { referenceOn } from "../../../doc/pages";
 import { pagesOf, type WorkspaceDocument } from "../../../doc/types";
+import { questionSlot, setQuestionSlot, type PrintLine } from "../../../doc/questionSlot";
+import type { StaffWork } from "../../../../shared/replies";
+import { answerWords } from "../../logic/live/answerWords";
+import { latestOf } from "../../logic/live/latest";
+import { lookSet } from "../../logic/marking/open";
+import { createQuestionSlot } from "../questions/slot";
 import { boundsOfObjects } from "../../../canvas/svg/drawing";
 import type { PictureOfBoard } from "../../logic/classDownload";
 
@@ -38,7 +44,7 @@ async function picturePage(doc: WorkspaceDocument) {
     const svg = host.querySelector<SVGSVGElement>(".mc-board-svg");
     const board = host.querySelector<HTMLElement>(".mc-board");
     if (!svg || !board) throw new Error("The board couldn't be drawn.");
-    const picture = await boardPicture(objects, svg, board);
+    const picture = await boardPicture(objects, svg, board, { printQuestions: true });
     if (!picture) return null;
     try {
       const png = await pictureAsPng(picture, Math.min(1, SIDE / Math.max(picture.width, picture.height)));
@@ -53,12 +59,45 @@ async function picturePage(doc: WorkspaceDocument) {
   }
 }
 
-export const boardPictures: PictureOfBoard = async (doc) => {
-  const found = [];
-  for (const page of pagesOf(doc)) {
-    const shown = referenceOn(doc, doc, page.id);
-    const picture = shown && (await picturePage(shown));
-    if (picture) found.push(picture);
+/** The question boxes as printed, with the student's answer and the teacher's mark under each question. */
+function answered(work: StaffWork) {
+  const base = createQuestionSlot(lookSet(work), { theirs: true });
+  const { answers } = latestOf(work);
+  return {
+    ...base,
+    printLines: (id: string): readonly PrintLine[] | null => {
+      const lines = base.printLines(id);
+      const question = work.questions.find((q) => q.id === id);
+      if (!lines || !question) return lines;
+      const answer = answers[id];
+      const mark = work.marks[id];
+      const said = [
+        mark?.done === true ? "Done" : mark?.done === false ? "Not yet" : "",
+        mark?.points === null || mark?.points === undefined ? "" : `${mark.points} points`,
+        mark?.comment ?? "",
+      ].filter(Boolean);
+      return [
+        // The student's answer follows, so the line left blank for writing one on paper goes.
+        ...lines.filter((line) => !("text" in line && /^(Answer|Measure): _+$/.test(line.text))),
+        { text: `Answer: ${answer ? answerWords(question, answer) || "nothing written" : "none"}`, bold: true },
+        ...(said.length ? [{ text: `Teacher's mark: ${said.join(". ")}` }] : []),
+      ];
+    },
+  };
+}
+
+export const boardPictures: PictureOfBoard = async (doc, work) => {
+  const before = questionSlot();
+  if (work) setQuestionSlot(answered(work));
+  try {
+    const found = [];
+    for (const page of pagesOf(doc)) {
+      const shown = referenceOn(doc, doc, page.id);
+      const picture = shown && (await picturePage(shown));
+      if (picture) found.push(picture);
+    }
+    return found;
+  } finally {
+    setQuestionSlot(before);
   }
-  return found;
 };

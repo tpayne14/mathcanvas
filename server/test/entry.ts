@@ -8,6 +8,7 @@ import { createApp, json, type Route } from "../src/app";
 import { ClassRoom as Room } from "../src/classRoom";
 import type { Env } from "../src/env";
 import { routes } from "../src/routes";
+import { comingDeletions } from "../src/yearEnd";
 
 const TEST_ONLY_MARKER = "mathcanvas-test-only";
 
@@ -39,7 +40,15 @@ const app = createApp([...routes, ...testRoutes], () => {});
 
 // One bench serves both kinds of site: a test asks for the preview's with a header of its own.
 export default {
-  fetch: (request, env) => app(request, request.headers.has("x-bench-test-site") ? { ...env, TEST_SITE: "on" } : env),
+  async fetch(request, env) {
+    const response = await app(request, request.headers.has("x-bench-test-site") ? { ...env, TEST_SITE: "on" } : env);
+    // The test clock of the year's end: what `me` would list on that day. Only the list; sign-ins keep real time.
+    const day = request.headers.get("x-bench-now");
+    if (!day || !response.ok || new URL(request.url).pathname !== "/api/auth/me") return response;
+    const me = (await response.json()) as { user: { id: string } };
+    const deletions = await comingDeletions(env.DB, me.user.id, Number(day));
+    return new Response(JSON.stringify({ ...me, deletions }), response);
+  },
 } satisfies ExportedHandler<Env>;
 
 export { BoardRoom } from "../src/boardRoom";

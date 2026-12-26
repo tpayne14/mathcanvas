@@ -46,12 +46,15 @@ const PAGE_TITLES: Record<ClassPageName, string> = {
 export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageName; classId: string }) {
   const loaded = useLoad(classId, () => api.class(classId));
   const c = loaded.data;
+  // The same shape while loading, so what was said on the screen before is still shown once it has.
   if (!c) {
     return (
-      <Screen heading={loaded.failure ? "This class couldn't be opened" : null}>
-        <Problem failure={loaded.failure} onRetry={() => void loaded.reload()} />
-        <Go to={{ name: "classes" }}>Go to your classes</Go>
-      </Screen>
+      <ReadOnly organizationId="">
+        <Screen heading={loaded.failure ? "This class couldn't be opened" : null}>
+          <Problem failure={loaded.failure} onRetry={() => void loaded.reload()} />
+          <Go to={{ name: "classes" }}>Go to your classes</Go>
+        </Screen>
+      </ReadOnly>
     );
   }
   const school = me.organizations.find((o) => o.id === c.organizationId);

@@ -8,7 +8,8 @@
  * be reachable from anywhere else.
  *
  * Two request headers, both only for tests: X-Bench-Set picks which set of made-up people the provider's page offers,
- * X-Bench-Address stands in for the visitor's address (so tests running together don't share a rate limit), and
+ * X-Bench-Address stands in for the visitor's address (so tests running together don't share a rate limit),
+ * X-Bench-Now (milliseconds) is the day the year-end list in `me` is worked out for (server/test/entry.ts), and
  * X-Bench-No-Server makes /api answer as it does before the server exists.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -45,7 +46,8 @@ const LABELS: Record<Role, [label: string, name: string]> = {
 
 async function seed(db: D1Database, set: number): Promise<BenchSet> {
   const now = Date.now();
-  const school = { id: newId(), name: "Hollowbrook Consolidated Secondary School of the Northern Valley" };
+  // Each set's school has a name of its own, so the owner's list of licenses can be searched for it.
+  const school = { id: newId(), name: `Hollowbrook Consolidated Secondary School of the Northern Valley ${set}` };
   const people = {} as Record<Role, BenchPerson>;
   for (const role of Object.keys(LABELS) as Role[]) {
     const [label, name] = LABELS[role];
@@ -202,6 +204,7 @@ export async function startBench({ port, dist }: { port: number; dist: string })
       headers.set(name, Array.isArray(value) ? value.join(", ") : value);
     }
     if (req.headers["x-bench-test-site"]) headers.set("x-bench-test-site", "on");
+    if (req.headers["x-bench-now"]) headers.set("x-bench-now", String(req.headers["x-bench-now"]));
     headers.set("CF-Connecting-IP", String(req.headers["x-bench-address"] ?? "127.0.0.1"));
     const method = req.method ?? "GET";
     const body = method === "GET" || method === "HEAD" ? undefined : await bodyOf(req);

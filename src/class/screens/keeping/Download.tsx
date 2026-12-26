@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ClassBody } from "../../../../shared/classes";
 import { announce } from "../../../a11y/announcer";
 import { Button, Dialog } from "../../../ui/base";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
+import { Hint } from "../goals/fields";
 import { failureOf, type Failure } from "../../logic/api";
 import type { Step } from "../../logic/classDownload";
 import { saveFile } from "../../logic/download";
@@ -99,7 +99,7 @@ export function DownloadClass({
               </div>
             ) : null}
             {state.at === "failed" ? <Problem failure={state.failure} onRetry={() => void start()} /> : null}
-            <ShellKeyHint context={{ kind: "mode", mode: "download" }} />
+            <Hint context={{ kind: "mode", mode: "download" }} />
           </div>
         </Dialog>
       ) : null}

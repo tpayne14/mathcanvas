@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import type { MeBody } from "../../../../shared/auth";
 import { Button, Field } from "../../../ui/base";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
+import { Hint } from "../goals/fields";
 import { failureOf, type Failure } from "../../logic/api";
 import { onlyAdminOf, onlyTeacherOf } from "../../logic/accountBlockers";
 import { deleteAccount } from "../../logic/session";
@@ -104,7 +104,7 @@ export function DeleteAccount({ me }: { me: MeBody }) {
         <Button type="submit" variant="danger" aria-disabled={!ready || busy}>
           Delete my account
         </Button>
-        <ShellKeyHint context={{ kind: "mode", mode: "deleteAccount" }} />
+        <Hint context={{ kind: "mode", mode: "deleteAccount" }} />
       </form>
     </Screen>
   );

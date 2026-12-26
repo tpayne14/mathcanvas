@@ -22,8 +22,14 @@ import { commentsOf, linkedWorkIds, localDay, mistakesOf, reportInput } from "./
 import { buildReport, DEFAULT_INCLUDE, toCsv, toText } from "./reports/layout";
 import { createReader } from "./sync/reader";
 
-/** One board as pictures, one per page with something on it; `type` is the file's ending. */
-export type PictureOfBoard = (doc: WorkspaceDocument) => Promise<{ type: "png" | "svg"; data: Uint8Array }[]>;
+/**
+ * One board as pictures, one per page with something on it; `type` is the file's ending. With `work`, its question
+ * boxes show their questions, the student's answers and the marks.
+ */
+export type PictureOfBoard = (
+  doc: WorkspaceDocument,
+  work: StaffWork | null,
+) => Promise<{ type: "png" | "svg"; data: Uint8Array }[]>;
 
 export interface Step {
   /** Which part is being made, in words. */
@@ -177,7 +183,7 @@ export async function makeClassDownload(
       ]);
       const doc = mergeDocs(mergeDocs(under, help), marks);
       if (!doc?.order.length) return;
-      const pages = await parts.picture(doc);
+      const pages = await parts.picture(doc, staff);
       pages.forEach((page, i) => {
         const suffix = pages.length > 1 ? ` page ${i + 1}` : "";
         files[`${path}${suffix}.${page.type}`] = [page.data, { level: page.type === "png" ? 0 : 6 }];

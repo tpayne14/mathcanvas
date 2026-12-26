@@ -2,15 +2,18 @@
  * Licenses: an organization's admin sees theirs on the school page; the app's owner switches them on, changes their
  * days and ends them, for any organization, on a page of their own.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MeBody } from "../../../../shared/auth";
 import { LICENSE_NOTE_MAX, type LicensedOrganization, type LicenseBody } from "../../../../shared/license";
-import { Button, Dialog, Field } from "../../../ui/base";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
+import { Button } from "../../../ui/base";
+import { DateField } from "../assignments/DateField";
+import { focusHeading } from "../focus";
+import { FOCUS_RING } from "../../../ui/base/styles";
+import { Hint } from "../goals/fields";
 import { api } from "../../logic/endpoints";
 import { refreshMe } from "../../logic/session";
 import { useAction, useLoad } from "../hooks";
-import { Confirm, Go, LIST, Problem, ROW, Screen, STACK, WRAP } from "../ui";
+import { Confirm, Go, LIST, NameField, Problem, ROW, Screen, STACK, WRAP } from "../ui";
 import { day } from "../words";
 import { licenseWords } from "./words";
 
@@ -78,71 +81,75 @@ export function Licenses({ me }: { me: MeBody }) {
         {said}
       </p>
       <Problem failure={failure} onRetry={() => void reload()} />
-      <Field
-        label="Find a school"
-        value={find}
-        data-text-entry=""
-        containerClassName="w-full max-w-md"
-        onChange={(e) => setFind(e.target.value)}
-      />
-      <ShellKeyHint context={{ kind: "mode", mode: "licenses" }} />
-      {data ? (
-        <p className="m-0 text-muted">
-          {found.length > SHOWN ? `The first ${SHOWN} of ${found.length}. Type more to narrow them.` : null}
-        </p>
-      ) : null}
-      <ul className={LIST} aria-label="Organizations">
-        {found.slice(0, SHOWN).map((organization) => (
-          <li key={organization.id} className={ROW}>
-            <span className={WRAP}>
-              <b>{organization.name}</b>
-              <br />
-              {organization.kind === "school" ? "School" : "A teacher's own space"}. {licenseWords(organization)}
-            </span>
-            <Button aria-haspopup="dialog" onClick={() => setAsking({ what: "add", organization })}>
-              Switch a license on<span className="sr-only"> for {organization.name}</span>
-            </Button>
-            {organization.licenses.map((license) => (
-              <span key={license.id} className="flex w-full flex-wrap items-center gap-(--mc-size-gap)">
-                <span className={WRAP}>
-                  {periodWords(license)}
-                  {license.note ? `: ${license.note}` : ""}
-                </span>
-                {license.endedAt === null ? (
-                  <>
-                    <Button aria-haspopup="dialog" onClick={() => setAsking({ what: "change", organization, license })}>
-                      Change<span className="sr-only"> the license from {day(license.startsOn)}</span>
-                    </Button>
-                    <Button
-                      variant="danger"
-                      aria-haspopup="dialog"
-                      onClick={() => setAsking({ what: "end", organization, license })}
-                    >
-                      End it<span className="sr-only">, the license from {day(license.startsOn)}</span>
-                    </Button>
-                  </>
-                ) : null}
-              </span>
-            ))}
-          </li>
-        ))}
-      </ul>
-      {asking?.what === "add" || asking?.what === "change" ? (
-        <LicenseDialog
+      {asking && asking.what !== "end" ? (
+        <LicenseForm
+          key={asking.what === "change" ? asking.license.id : "new"}
           asking={asking}
           busy={action.busy}
           failure={action.failure}
-          onClose={close}
+          onClose={() => {
+            close();
+            focusHeading();
+          }}
           onSave={(license) =>
             void action.run(async () => {
               const { organization } = asking;
               if (asking.what === "add") await api.addLicense(organization.id, license);
               else await api.changeLicense(organization.id, asking.license.id, license);
               await done(`Saved the license for ${organization.name}.`);
+              focusHeading();
             })
           }
         />
-      ) : null}
+      ) : (
+        <>
+          <div className="w-full max-w-md">
+            <NameField label="Find a school" value={find} maxLength={200} onChange={setFind} />
+          </div>
+          <Hint context={{ kind: "mode", mode: "licenses" }} />
+          {data ? (
+            <p className="m-0 text-muted">
+              {found.length > SHOWN ? `The first ${SHOWN} of ${found.length}. Type more to narrow them.` : null}
+            </p>
+          ) : null}
+          <ul className={LIST} aria-label="Organizations">
+            {found.slice(0, SHOWN).map((organization) => (
+              <li key={organization.id} className={ROW}>
+                <span className={WRAP}>
+                  <b>{organization.name}</b>
+                  <br />
+                  {organization.kind === "school" ? "School" : "A teacher's own space"}. {licenseWords(organization)}
+                </span>
+                <Button onClick={() => setAsking({ what: "add", organization })}>
+                  Switch a license on<span className="sr-only"> for {organization.name}</span>
+                </Button>
+                {organization.licenses.map((license) => (
+                  <span key={license.id} className="flex w-full flex-wrap items-center gap-(--mc-size-gap)">
+                    <span className={WRAP}>
+                      {periodWords(license)}
+                      {license.note ? `: ${license.note}` : ""}
+                    </span>
+                    {license.endedAt === null ? (
+                      <>
+                        <Button onClick={() => setAsking({ what: "change", organization, license })}>
+                          Change<span className="sr-only"> the license from {day(license.startsOn)}</span>
+                        </Button>
+                        <Button
+                          variant="danger"
+                          aria-haspopup="dialog"
+                          onClick={() => setAsking({ what: "end", organization, license })}
+                        >
+                          End it<span className="sr-only"> for the license from {day(license.startsOn)}</span>
+                        </Button>
+                      </>
+                    ) : null}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {asking?.what === "end" ? (
         <Confirm
           heading="End this license?"
@@ -167,7 +174,8 @@ export function Licenses({ me }: { me: MeBody }) {
   );
 }
 
-function LicenseDialog({
+/** On the page rather than in a dialog: date fields need the width, at large text on a narrow screen. */
+function LicenseForm({
   asking,
   busy,
   failure,
@@ -185,42 +193,38 @@ function LicenseDialog({
   const [endsOn, setEndsOn] = useState(before?.endsOn ?? "");
   const [note, setNote] = useState(before?.note ?? "");
   const ready = startsOn !== "" && endsOn !== "" && startsOn <= endsOn;
-  const save = () => {
-    if (ready && !busy) onSave({ startsOn, endsOn, note });
-  };
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const title = before ? "Change the license" : "Switch a license on";
   return (
-    <Dialog
-      open
-      title={before ? "Change the license" : "Switch a license on"}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" aria-disabled={!ready || busy} onClick={save}>
-            Save
-          </Button>
-        </>
-      }
+    <form
+      noValidate
+      aria-label={`${title} for ${asking.organization.name}`}
+      className={`${STACK} w-full`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready && !busy) onSave({ startsOn, endsOn, note });
+      }}
     >
-      <div className="flex flex-col gap-3">
-        <p className={`m-0 font-bold ${WRAP}`}>{asking.organization.name}</p>
-        <Field label="First day" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-        <Field
-          label="Last day"
-          type="date"
-          value={endsOn}
-          error={startsOn && endsOn && startsOn > endsOn ? "The last day is before the first day." : ""}
-          onChange={(e) => setEndsOn(e.target.value)}
-        />
-        <Field
-          label="Note (only you see it)"
-          value={note}
-          maxLength={LICENSE_NOTE_MAX}
-          data-text-entry=""
-          onChange={(e) => setNote(e.target.value)}
-        />
-        <Problem failure={failure} />
+      <h2 ref={heading} tabIndex={-1} className={`m-0 text-(length:--mc-text-lg) ${FOCUS_RING}`}>
+        {title}
+      </h2>
+      <p className={`m-0 font-bold ${WRAP}`}>{asking.organization.name}</p>
+      <DateField label="First day" value={startsOn} onChange={setStartsOn} />
+      <DateField label="Last day" value={endsOn} onChange={setEndsOn} />
+      {startsOn && endsOn && startsOn > endsOn ? (
+        <p role="alert" className="m-0 rounded-(--mc-radius) bg-warn-bg p-3">
+          The last day is before the first day.
+        </p>
+      ) : null}
+      <NameField label="Note (only you see it)" value={note} maxLength={LICENSE_NOTE_MAX} onChange={setNote} />
+      <Problem failure={failure} />
+      <div className="flex flex-wrap gap-(--mc-size-gap)">
+        <Button type="submit" variant="primary" aria-disabled={!ready || busy}>
+          Save
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
       </div>
-    </Dialog>
+    </form>
   );
 }

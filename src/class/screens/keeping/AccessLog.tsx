@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { LOG_ACTIONS, type AccessLogBody } from "../../../../shared/accessLog";
 import { Button } from "../../../ui/base";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
+import { Hint } from "../goals/fields";
 import { failureOf, type Failure } from "../../logic/api";
 import { useLoad } from "../hooks";
 import { LIST, Problem, ROW, Select, WRAP } from "../ui";
@@ -34,7 +34,7 @@ export function LogList({ load }: { load(before?: string): Promise<AccessLogBody
 
   const shown = lines?.filter((l) => !kind || l.action === kind);
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex w-full min-w-0 flex-col items-start gap-3">
       <Select
         label="Show"
         value={kind}
@@ -64,7 +64,7 @@ export function LogList({ load }: { load(before?: string): Promise<AccessLogBody
           Load more
         </Button>
       ) : null}
-      <ShellKeyHint context={{ kind: "mode", mode: "accessLog" }} />
+      <Hint context={{ kind: "mode", mode: "accessLog" }} />
     </div>
   );
 }
