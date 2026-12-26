@@ -25,7 +25,7 @@ import { requireAccess, requireStudent, requireUser } from "../http";
 import { newId, toBase64Url } from "../ids";
 import { keepPicture, picturePrefix, pictureResponse, pictureType } from "../pictures";
 import type { Read } from "../boardLog";
-import { roomFor } from "../rooms";
+import { classRoomFor, roomFor } from "../rooms";
 import {
   factsOf,
   findWork,
@@ -68,7 +68,7 @@ function opened(actor: Actor, row: WorkRow): void {
 const whoIs = (actor: Actor) => (actor.kind === "user" ? actor.userId : actor.studentId);
 
 /** Records that a teacher or aide opened this student's work, once an hour at most. */
-async function logOpened(context: RouteContext, actor: Actor, row: WorkRow): Promise<void> {
+export async function logOpened(context: RouteContext, actor: Actor, row: WorkRow): Promise<void> {
   if (actor.kind !== "user") return;
   await context.env.DB.prepare(
     `INSERT INTO access_log (id, organization_id, class_id, actor_kind, actor_id, action, target_kind, target_id, at)
@@ -441,6 +441,11 @@ export const workRoutes: readonly Route[] = [
         await room.destroy();
         return errorResponse("not_found");
       }
+      // The class's wall, if anyone is watching (classRoom.ts). The change is kept whether or not this gets through.
+      if (layer === "work")
+        await classRoomFor(env, row.class_id)
+          .poke(row.id, appended.seq)
+          .catch(() => {});
       return done(appended.seq);
     },
   },

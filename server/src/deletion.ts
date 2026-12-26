@@ -32,6 +32,8 @@ export async function deleteClass(
   now: number,
 ): Promise<void> {
   await db.batch([
+    // Its live room is cleared after (boards.ts). First in line, so it doesn't wait behind the class's boards.
+    db.prepare("INSERT OR IGNORE INTO board_cleanups (board_id, deleted_at) VALUES ('class:' || ?1, 0)").bind(classId),
     db
       .prepare(`DELETE FROM access_log WHERE class_id = ?1 OR target_id = ?1 OR target_id IN (${ONLY_HERE})`)
       .bind(classId),

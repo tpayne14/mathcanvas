@@ -34,7 +34,12 @@ export async function startWorker({ script, bindings, outbound }: WorkerSetup = 
       script: script ?? "export default { fetch: () => new Response(null, { status: 404 }) };",
       d1Databases: ["DB"],
       // The Worker's own bundle has the rooms.
-      ...(script?.includes("BoardRoom") && { durableObjects: { ROOMS: { className: "BoardRoom", useSQLite: true } } }),
+      ...(script?.includes("BoardRoom") && {
+        durableObjects: {
+          ROOMS: { className: "BoardRoom", useSQLite: true },
+          CLASS_ROOMS: { className: "ClassRoom", useSQLite: true },
+        },
+      }),
       r2Buckets: ["PICTURES"],
       compatibilityDate: "2026-12-01",
       bindings,

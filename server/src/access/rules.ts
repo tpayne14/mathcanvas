@@ -58,6 +58,10 @@ export type AccessRequest =
   | { action: "board.change"; boardId: string }
   /** Make a board of one's own. */
   | { action: "board.create"; organizationId: string }
+  /** Run the class's live screens: watch them, and pause, show, set tools and ask. */
+  | { action: "live.run"; classId: string }
+  /** Take part in them, for a student themself: watch, say they are stuck, answer. */
+  | { action: "live.join"; classId: string; studentId: string }
   /** Make a class. */
   | { action: "class.create"; organizationId: string }
   /** Confirm one's school has approved MathCanvas (an individual teacher). */
@@ -216,6 +220,10 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
       if (role(cls) === "aide") return ALLOW_RECORDED;
       return when(oneself);
     }
+    case "live.run":
+      return when(!!cls && open(cls, today) && works(role(cls)));
+    case "live.join":
+      return when(!!cls?.studentEnrolled && open(cls, today) && oneself);
     case "join.student":
       return when(!!cls?.studentEnrolled && open(cls, today) && leads(role(cls)));
     case "join.manage":
