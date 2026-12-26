@@ -8,3 +8,6 @@ export { CANVAS_TOOLS } from "./types";
  * the outline and toolbar work while the board's bundle downloads. Nothing else in the app imports it.
  */
 export const Canvas = lazy(() => import("./svg/SvgCanvas"));
+
+/** A board drawn small and read-only, fitted to its box: the live wall's tiles. Loaded with the board. */
+export const BoardStill = lazy(() => import("./svg/BoardStill"));

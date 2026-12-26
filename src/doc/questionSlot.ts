@@ -3,7 +3,7 @@
  * in it is given by whoever opens the board (the class area, src/class). With nothing given, as in the free app, a box
  * reads "A question from a class assignment" and is otherwise an ordinary object. Nothing here ever holds a key.
  */
-import { useSyncExternalStore, type ComponentType } from "react";
+import { createContext, useContext, useSyncExternalStore, type ComponentType } from "react";
 import type { QuestionBox } from "./types";
 
 /** What a box reads with no content to show. */
@@ -58,4 +58,11 @@ export function questionWordsChanged(): void {
 /** Renders again when a question's words change. */
 export const useQuestionWords = (): number => useSyncExternalStore(subscribe, wordsNow);
 
-export const useQuestionSlot = (): QuestionSlot | null => useSyncExternalStore(subscribe, questionSlot);
+/** A slot for one part of the screen only, in place of the board's: a wall tile's, with that student's answers. */
+export const QuestionSlotContext = createContext<QuestionSlot | null>(null);
+
+export function useQuestionSlot(): QuestionSlot | null {
+  const own = useContext(QuestionSlotContext);
+  const shared = useSyncExternalStore(subscribe, questionSlot);
+  return own ?? shared;
+}

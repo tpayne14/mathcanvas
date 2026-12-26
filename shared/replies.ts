@@ -400,6 +400,8 @@ export interface StaffWork {
   studentId: string;
   title: string;
   status: WorkStatus;
+  /** Nothing more is taken from the student or anyone else (handed in and locked, or out of time). */
+  locked: boolean;
   settings: Settings;
   /** This student's own: their numbers, and without the questions left out for them. */
   questions: Question[];
@@ -446,6 +448,7 @@ export function parseStaffWork(value: unknown): StaffWork {
     studentId: text(item.studentId),
     title: text(item.title),
     status: among(item.status, STATUSES),
+    locked: flag(item.locked),
     settings: parseSettings(item.settings),
     questions,
     keys: item.keys === null ? null : parseKeys(questions, item),

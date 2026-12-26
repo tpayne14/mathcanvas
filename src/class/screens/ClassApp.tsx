@@ -33,6 +33,7 @@ import { useAction } from "./hooks";
 import { LeaveGuard } from "./LeaveGuard";
 import { MarkingPage } from "./marking/Marking";
 import { ReviewBoard } from "./marking/ReviewBoard";
+import { HelpBoard } from "./live/HelpBoard";
 import { ReplayBoard } from "./marking/Replay";
 import { Invitations, School } from "./School";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
@@ -53,6 +54,12 @@ export function ClassApp() {
     return (
       <Signed key={route.workId}>
         {(userId) => <ReviewBoard userId={userId} classId={route.classId} workId={route.workId} />}
+      </Signed>
+    );
+  if (route.name === "live-board")
+    return (
+      <Signed key={route.workId}>
+        {(userId) => <HelpBoard userId={userId} classId={route.classId} workId={route.workId} />}
       </Signed>
     );
   if (route.name === "work-replay")
@@ -202,6 +209,7 @@ function Content({
     case "joining":
     case "class-settings":
     case "work":
+    case "live":
       return <ClassPage me={me} page={route.name} classId={route.classId} />;
     case "marking":
       return <MarkingPage me={me} classId={route.classId} workId={route.workId} />;
