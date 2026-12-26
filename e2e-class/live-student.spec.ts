@@ -146,6 +146,46 @@ test("tools the class turned off are gone, access supports stay, and they come b
   await offered(1);
 });
 
+test("a calculator already on the board stops working while the class has calculators off", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { student, say } = await inLesson(page, people, browser);
+  const search = await openAddMenu(student);
+  await search.fill("Calculator");
+  await student.keyboard.press("Enter");
+  const calculator = student.locator('#canvas-region [data-object-id]:has([data-part="calculator-input"])');
+  await expect(calculator).toHaveCount(1);
+  const typing = student.getByTestId("calculator-math");
+  const note = student.locator('#canvas-region [data-part="calculator-off"]');
+  const tryToType = () => calculator.dblclick();
+  await tryToType();
+  await expect(typing).toBeVisible();
+  await student.keyboard.press("Escape");
+  await expect(typing).toHaveCount(0);
+
+  await say("tools", { calculator: false, hints: true });
+  await expect(note).toHaveText("Your teacher has turned the calculator off.", { timeout: 2000 });
+  await expect(calculator).toHaveCount(1);
+  await tryToType();
+  await expect(typing).toHaveCount(0);
+  // Its details say so too, and the field there can't be typed in.
+  await button(student, "Board panel").click();
+  await student.getByRole("tab", { name: /^List/ }).click();
+  await student.getByRole("tabpanel").getByText("Calculator").first().click();
+  await student.getByRole("tab", { name: "Details" }).click();
+  await expect(student.getByTestId("calculator-off")).toBeVisible();
+  await expect(student.getByRole("textbox", { name: "Sum to work out" })).toHaveAttribute("readonly");
+  await button(student, "Board panel").click();
+
+  await say("tools", { calculator: true, hints: true });
+  await expect(note).toHaveCount(0, { timeout: 2000 });
+  await tryToType();
+  await expect(typing).toBeVisible();
+});
+
 test("what the teacher shows is seen read-only, without a name, and one can step back and return", async ({
   page,
   people,
