@@ -89,9 +89,11 @@ export function pictureResponse(body: ReadableStream, type: string): Response {
     headers: {
       ...API_HEADERS,
       "Content-Type": type,
-      // Opened by itself, it can do nothing.
-      "Content-Security-Policy": "sandbox; default-src 'none'",
-      "Cache-Control": "private, max-age=3600",
+      // Opened by itself, it can do nothing, and is saved rather than shown. It may be a student's photo, so no copy
+      // is left in the browser's cache after signing out.
+      "Content-Security-Policy": "sandbox; default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Disposition": `attachment; filename="picture.${type.slice("image/".length)}"`,
+      "Cache-Control": "private, no-store",
     },
   });
 }
