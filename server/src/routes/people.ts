@@ -2,6 +2,7 @@
 import { parseEmail, parseStaff, type StaffBody } from "../../../shared/classes";
 import { ApiError, json, type Route } from "../app";
 import { requireAccess, requireUser } from "../http";
+import { disconnect } from "../liveRooms";
 
 const STAFF_MAX = 30;
 const CASE_MANAGERS_MAX = 20;
@@ -98,6 +99,7 @@ export const peopleRoutes: readonly Route[] = [
           .first();
         throw new ApiError(there ? "last_teacher" : "not_found");
       }
+      await disconnect(env, { role: "staff", id: userId }, [classId]);
       return json({ status: "ok" });
     },
   },

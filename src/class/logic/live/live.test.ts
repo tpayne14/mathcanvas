@@ -227,6 +227,17 @@ describe("the class's room on this device", () => {
     expect(live.store.getState().joined).toBe(2);
   });
 
+  it("keeps the latest change to what is shown, until something else is shown", () => {
+    const { live } = open();
+    last().opens();
+    last().says({ ...STUDENT, shown: 7 });
+    last().says({ type: "shown", seq: 3 });
+    last().says({ ...STUDENT, shown: 7, paused: true });
+    expect(live.store.getState().shownSeq).toBe(3);
+    last().says({ ...STUDENT, shown: 8 });
+    expect(live.store.getState().shownSeq).toBeNull();
+  });
+
   it("says stuck and the answer again after a reconnect, the answer only to the same question", async () => {
     const { live, calls } = open();
     last().opens();

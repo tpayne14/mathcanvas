@@ -569,3 +569,237 @@ describe("deleting the class", () => {
     expect(await (await room(cls.id)).kept()).toMatchObject({ entries: [], alarm: null, open: 0 });
   });
 });
+
+/**
+ * Does `act`, then changes the pause: the pages that lost their right hear nothing of it or of anything else, the rest
+ * do, and the room holds only the rest.
+ */
+async function cuts(
+  classId: string,
+  lost: Socket[],
+  keeps: Socket[],
+  act: () => Promise<{ status: number; text: string }>,
+) {
+  const reply = await act();
+  expect(reply.status, reply.text).toBeLessThan(300);
+  for (const socket of keeps) await socket.settled();
+  const heard = lost.map((s) => s.messages.length);
+  expect((await live(tess, classId, "pause", { paused: true, words: "after" })).status).toBe(200);
+  for (const socket of keeps) await socket.until(() => socket.state().words === "after");
+  await nap();
+  expect(lost.map((s) => s.messages.length)).toEqual(heard);
+  expect((await (await room(classId)).kept()).open).toBe(keeps.length);
+}
+
+/** A second class of tess's with one of these students in it too. */
+async function alsoIn(who: Person) {
+  const other = await makeClass(tess.browser, org, "Geometry");
+  await addStudents(tess.browser, other.id, { studentId: who.id });
+  return other.id;
+}
+
+describe("a right that ends closes the pages that had it", () => {
+  it("a staff member taken out of the class", async () => {
+    const cls = await classroom(1);
+    const [mine, hers, pupil] = [
+      await open(cole, cls.id),
+      await open(ann, cls.id),
+      await open(cls.students[0]!, cls.id),
+    ];
+    await cuts(cls.id, [mine], [hers, pupil], () =>
+      tess.browser.send("DELETE", `/api/classes/${cls.id}/staff/${cole.id}`, {}),
+    );
+  });
+
+  it("someone removed from the organization, in every class of theirs", async () => {
+    const zed = await school.teacher(org, "zed");
+    const rooms = [await classroom(1), await classroom(1)];
+    const theirs: Socket[] = [];
+    for (const cls of rooms) {
+      const added = await tess.browser.post(`/api/classes/${cls.id}/staff`, { email: zed.email, role: "aide" });
+      expect(added.status, added.text).toBeLessThan(300);
+      theirs.push(await open(zed, cls.id));
+    }
+    const kept = [await open(tess, rooms[0]!.id), await open(tess, rooms[1]!.id)];
+    await cuts(rooms[0]!.id, [theirs[0]!], [kept[0]!], () =>
+      ada.browser.send("DELETE", `/api/organizations/${org}/members/${zed.id}`, {}),
+    );
+    await cuts(rooms[1]!.id, [theirs[1]!], [kept[1]!], async () => ({ status: 200, text: "" }));
+  });
+
+  it("a student signed out by the teacher, by themself, or by another signing in on their device", async () => {
+    const cls = await classroom(2);
+    const [one, two] = cls.students as [Person, Person];
+    const otherClass = await alsoIn(one);
+    const staff = await open(tess, cls.id);
+    const other = await open(two, cls.id);
+    const acts: ((who: Person) => Promise<{ status: number; text: string }>)[] = [
+      (who) => tess.browser.post(`/api/students/${who.id}/sign-out`),
+      (who) => who.browser.post("/api/auth/sign-out"),
+      (who) => who.browser.post("/api/auth/sign-out-everywhere"),
+      async (who) => {
+        const code = await tess.browser.post(`/api/classes/${cls.id}/students/${two.id}/code`);
+        return who.browser.post("/api/join/code", { code: (code.json as { code: string }).code, shared: true });
+      },
+    ];
+    for (const act of acts) {
+      // Signed in afresh each time.
+      const who = await student(one.id);
+      const mine = await open(who, cls.id);
+      const elsewhere = await open(who, otherClass);
+      await cuts(cls.id, [mine], [staff, other], () => act(who));
+      expect((await (await room(otherClass)).kept()).open).toBe(0);
+      expect(elsewhere.status).toBe(101);
+      expect((await live(tess, cls.id, "pause", { paused: false, words: "" })).status).toBe(200);
+    }
+  });
+
+  it("a staff member who signs out", async () => {
+    const cls = await classroom(1);
+    for (const path of ["sign-out", "sign-out-everywhere"]) {
+      const again = { id: ann.id, browser: await sessionFor(school.mf, school.db, { userId: ann.id }) };
+      const theirs = await open(again, cls.id);
+      const staff = await open(tess, cls.id);
+      await cuts(cls.id, [theirs], [staff], () => again.browser.post(`/api/auth/${path}`));
+      staff.close();
+      await nap();
+      expect((await live(tess, cls.id, "pause", { paused: false, words: "" })).status).toBe(200);
+    }
+    // Signing out everywhere ended ann's other sign-in too.
+    ann = { ...ann, browser: await sessionFor(school.mf, school.db, { userId: ann.id }) };
+  });
+
+  it("a student taken out of the class, or deleted, their answer with them", async () => {
+    const cls = await classroom(2);
+    const [one, two] = cls.students as [Person, Person];
+    const otherClass = await alsoIn(one);
+    const staff = await open(tess, cls.id);
+    const mine = await open(one, cls.id);
+    const stays = await open(two, cls.id);
+    const elsewhere = await open(one, otherClass);
+    expect((await live(tess, cls.id, "question", { question: CHOICE })).status).toBe(200);
+    const asked = (await mine.until(() => mine.state().question))!.asked;
+    expect((await live(one, cls.id, "answer", { asked, answer: { chosen: ["a"] } })).status).toBe(200);
+    await staff.until(() => seen(staff, one.id)?.answer);
+    await cuts(cls.id, [mine], [staff, stays], () =>
+      tess.browser.send("DELETE", `/api/classes/${cls.id}/students/${one.id}`, {}),
+    );
+    await staff.until(() => seen(staff, one.id) === null);
+    expect((await (await room(otherClass)).kept()).open).toBe(1);
+    expect(elsewhere.status).toBe(101);
+    await cuts(otherClass, [elsewhere], [], () => tess.browser.send("DELETE", `/api/students/${one.id}`, {}));
+  });
+
+  it("a class that ends, by the button or by its last day", async () => {
+    for (const end of [
+      (id: string) => tess.browser.post(`/api/classes/${id}/end`, { version: 1 }),
+      (id: string) =>
+        tess.browser.send("PATCH", `/api/classes/${id}`, {
+          name: "Over",
+          startsOn: null,
+          endsOn: "2020-01-01",
+          version: 1,
+        }),
+    ]) {
+      const cls = await classroom(1);
+      const sockets = [await open(tess, cls.id), await open(cls.students[0]!, cls.id)];
+      const reply = await end(cls.id);
+      expect(reply.status, reply.text).toBe(200);
+      const heard = sockets.map((s) => s.messages.length);
+      await nap();
+      expect(sockets.map((s) => s.messages.length)).toEqual(heard);
+      expect((await (await room(cls.id)).kept()).open).toBe(0);
+    }
+  });
+
+  it("a sign-in that runs out before the hour", async () => {
+    const cls = await classroom(1);
+    const [one] = cls.students as [Person];
+    await school.db
+      .prepare("UPDATE sessions SET expires_at = ?2 WHERE student_id = ?1")
+      .bind(one.id, Date.now() + 10 * 60_000)
+      .run();
+    await open(one, cls.id);
+    await open(tess, cls.id);
+    const its = await room(cls.id);
+    await its.closeExpired(Date.now() + 9 * 60_000);
+    expect((await its.kept()).open).toBe(2);
+    await its.closeExpired(Date.now() + 11 * 60_000);
+    expect((await its.kept()).open).toBe(1);
+  });
+});
+
+describe("telling the class what is shown has changed", () => {
+  const shown = (socket: Socket) => socket.messages.filter((m) => m.type === "shown");
+  const update = () => {
+    const doc = new Y.Doc();
+    doc.getMap("m").set("a", Math.random());
+    return Y.encodeStateAsUpdate(doc);
+  };
+  let n = 0;
+  const save = async (who: Person, path: string) => {
+    const at = Date.now();
+    const reply = await who.browser.send(
+      "POST",
+      `${path}?id=update-poke-${String(++n).padStart(4, "0")}&deviceAt=${at}&sentAt=${at}`,
+      update(),
+    );
+    expect(reply.status, reply.text).toBe(200);
+  };
+  const rows = async (classId: string) =>
+    (await school.db.prepare("SELECT board_id FROM live_shown WHERE class_id = ?1").bind(classId).all()).results;
+
+  it("for a student's work: everyone, with a number and nothing else, and only for the work shown", async () => {
+    const cls = await classroom(2);
+    const [one, two] = cls.students as [Person, Person];
+    const works = await giveWork(cls.id);
+    for (const who of [one, two])
+      expect((await who.browser.post(`/api/work/${works.get(who.id)}/open`)).status).toBe(200);
+    const sockets = [await open(tess, cls.id), await open(one, cls.id), await open(two, cls.id)];
+    expect((await live(tess, cls.id, "show", { shown: { kind: "work", workId: works.get(one.id) } })).status).toBe(200);
+    await save(two, `/api/work/${works.get(two.id)}/updates`);
+    await save(one, `/api/work/${works.get(one.id)}/updates`);
+    for (const socket of sockets) {
+      await socket.until(() => shown(socket).length === 1);
+      await socket.settled();
+      expect(Object.keys(shown(socket)[0]!)).toEqual(["type", "seq"]);
+    }
+    expect((await live(tess, cls.id, "show", { shown: null })).status).toBe(200);
+    await save(one, `/api/work/${works.get(one.id)}/updates`);
+    for (const socket of sockets) {
+      await socket.settled();
+      expect(shown(socket)).toHaveLength(1);
+    }
+  });
+
+  it("for the teacher's own board, while it is shown", async () => {
+    const cls = await classroom(1);
+    const second = await classroom(1);
+    const made = await tess.browser.post("/api/boards", { organizationId: org, name: "Shown" });
+    const boardId = (made.json as { id: string }).id;
+    const sockets = [
+      await open(tess, cls.id),
+      await open(cls.students[0]!, cls.id),
+      await open(second.students[0]!, second.id),
+    ];
+    const counts = () => sockets.map((s) => shown(s).length);
+    const saveBoard = async () => {
+      await save(tess, `/api/boards/${boardId}/updates`);
+      for (const socket of sockets) await socket.settled();
+    };
+    await saveBoard();
+    expect(counts()).toEqual([0, 0, 0]);
+    for (const id of [cls.id, second.id]) {
+      expect((await live(tess, id, "show", { shown: { kind: "board", boardId } })).status).toBe(200);
+    }
+    await saveBoard();
+    expect(counts()).toEqual([1, 1, 1]);
+    // Showing something else, or nothing, takes the class off the list.
+    expect((await live(tess, second.id, "show", { shown: null })).status).toBe(200);
+    expect(await rows(second.id)).toEqual([]);
+    await saveBoard();
+    expect(counts()).toEqual([2, 2, 1]);
+    expect((await tess.browser.send("DELETE", `/api/classes/${cls.id}`, {})).status).toBe(200);
+    expect(await rows(cls.id)).toEqual([]);
+  });
+});

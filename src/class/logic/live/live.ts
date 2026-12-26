@@ -18,7 +18,12 @@ export interface LiveStore {
   room: StaffState | StudentState | null;
   /** Staff: the latest change number of each student's work poked about. */
   pokes: Record<string, number>;
+  /** The number of the latest change to what is shown: read it again when this moves. */
+  shownSeq: number | null;
 }
+
+const sinceOf = (room: LiveStore["room"]) =>
+  room?.role === "staff" ? (room.shown?.since ?? null) : (room?.shown ?? null);
 
 export interface LiveOptions {
   classId: string;
@@ -29,7 +34,7 @@ export interface LiveOptions {
 }
 
 export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
-  const store = createStore<LiveStore>(() => ({ connected: false, joined: 0, room: null, pokes: {} }));
+  const store = createStore<LiveStore>(() => ({ connected: false, joined: 0, room: null, pokes: {}, shownSeq: null }));
   // What this student has said, to say again.
   let stuck = false;
   let answered: { asked: number; answer: Answer } | null = null;
@@ -64,7 +69,12 @@ export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
   const heard = (message: ServerMessage) => {
     if (message.type === "state") {
       if (message.role === "student") student(message);
-      store.setState(({ joined }) => ({ room: message, ...(fresh && { joined: joined + 1 }) }));
+      store.setState(({ joined, room }) => ({
+        room: message,
+        ...(fresh && { joined: joined + 1 }),
+        // Something else is shown now: its changes are numbered afresh.
+        ...(sinceOf(room) !== sinceOf(message) && { shownSeq: null }),
+      }));
       fresh = false;
     } else if (message.type === "student") {
       store.setState(({ room }) => {
@@ -72,6 +82,8 @@ export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
         const others = room.students.filter((s) => s.id !== message.id);
         return { room: { ...room, students: message.student ? [...others, message.student] : others } };
       });
+    } else if (message.type === "shown") {
+      store.setState({ shownSeq: message.seq });
     } else if (message.type === "poke") {
       store.setState(({ pokes }) => ({ pokes: { ...pokes, [message.workId]: message.seq } }));
     }
@@ -93,7 +105,7 @@ export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
     close();
     stuck = false;
     answered = null;
-    store.setState({ connected: false, joined: 0, room: null, pokes: {} });
+    store.setState({ connected: false, joined: 0, room: null, pokes: {}, shownSeq: null });
   };
   const unlisten = onSignedOut(() => stop());
 

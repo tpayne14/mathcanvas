@@ -103,14 +103,14 @@ export const liveRoutes: readonly Route[] = [
       }
       // A socket isn't covered by SameSite, so this is what stops another site opening one with the cookie.
       if (request.headers.get("Origin") !== url.origin) throw new ApiError("forbidden");
-      const { actor } = await context.requireSession();
+      const { actor, expiresAt } = await context.requireSession();
       const who: Who =
         actor.kind === "user"
           ? { role: "staff", id: await staff(context) }
           : { role: "student", id: await student(context) };
       // A request of our own: nothing the browser sent goes on to the room.
       return room(context).fetch("https://class-room/live", {
-        headers: { Upgrade: "websocket", [WHO_HEADER]: JSON.stringify(who) },
+        headers: { Upgrade: "websocket", [WHO_HEADER]: JSON.stringify({ ...who, expiresAt }) },
       });
     },
   },
@@ -135,7 +135,16 @@ export const liveRoutes: readonly Route[] = [
       if (work?.class_id !== params.classId) throw new ApiError("not_found");
       await requireAccess(context, { action: "work.see", classId: work!.class_id, studentId: work!.student_id });
     }
-    await room(context).show(shown);
+    const since = await room(context).show(shown);
+    // While a teacher's board is shown, saving to it pokes the class (liveRooms.ts). Work is poked as it is saved.
+    await (
+      shown?.kind === "board"
+        ? env.DB.prepare(
+            `INSERT INTO live_shown (class_id, board_id, since) VALUES (?1, ?2, ?3)
+           ON CONFLICT (class_id) DO UPDATE SET board_id = excluded.board_id, since = excluded.since`,
+          ).bind(params.classId, shown.boardId, since)
+        : env.DB.prepare("DELETE FROM live_shown WHERE class_id = ?1").bind(params.classId)
+    ).run();
   }),
   {
     method: "POST",

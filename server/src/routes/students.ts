@@ -7,6 +7,7 @@ import { retryCleanups } from "../boards";
 import { deleteStudent } from "../deletion";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
+import { classesOf, disconnect } from "../liveRooms";
 import { findClass } from "./classes";
 
 export const studentRoutes: readonly Route[] = [
@@ -105,6 +106,7 @@ export const studentRoutes: readonly Route[] = [
           .first();
         throw new ApiError(there ? "last_class" : "not_found");
       }
+      await disconnect(env, { role: "student", id: studentId }, [classId]);
       return json({ status: "ok" });
     },
   },
@@ -132,7 +134,10 @@ export const studentRoutes: readonly Route[] = [
       const userId = await requireUser(context);
       const studentId = context.params.studentId!;
       await requireAccess(context, { action: "student.delete", studentId });
+      const who = { role: "student", id: studentId } as const;
+      const classes = await classesOf(context.env.DB, who);
       await deleteStudent(context.env.DB, studentId, userId, context.now);
+      await disconnect(context.env, who, classes);
       await retryCleanups(context.env, 40);
       return json({ status: "ok" });
     },

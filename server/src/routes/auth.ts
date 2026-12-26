@@ -13,14 +13,8 @@ import { isTestSite, ownerEmails } from "../env";
 import { requireUser } from "../http";
 import { dropWaiting } from "./join";
 import { newToken } from "../ids";
-import {
-  CLEARED_SESSION_COOKIE,
-  createSession,
-  hashToken,
-  revokeAllSessions,
-  revokeSession,
-  sessionToken,
-} from "../sessions";
+import { disconnectEverywhere, endSession, endSessionByHash } from "../liveRooms";
+import { CLEARED_SESSION_COOKIE, createSession, hashToken, revokeAllSessions, sessionToken } from "../sessions";
 
 export const SIGN_IN_COOKIE = "__Host-mathcanvas-signin";
 const SIGN_IN_LASTS = 10 * 60 * 1000;
@@ -144,7 +138,7 @@ export const authRoutes: readonly Route[] = [
       if ("refused" in account) return back(account.refused);
 
       if (row.old_session_hash) {
-        await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?1").bind(row.old_session_hash).run();
+        await endSessionByHash(env, row.old_session_hash);
       }
       // Always a new token: one that was in the browser before is never taken up.
       const session = await createSession(
@@ -183,7 +177,7 @@ export const authRoutes: readonly Route[] = [
     path: "/api/auth/sign-out",
     async handler({ env, request }) {
       const token = sessionToken(request);
-      if (token) await revokeSession(env.DB, token);
+      if (token) await endSession(env, token);
       const response = json({ status: "ok" }, 200, { "Set-Cookie": CLEARED_SESSION_COOKIE });
       // A class code asked with on this browser goes too.
       const cleared = await dropWaiting(env.DB, request);
@@ -197,6 +191,10 @@ export const authRoutes: readonly Route[] = [
     async handler({ env, requireSession }) {
       const { actor } = await requireSession();
       await revokeAllSessions(env.DB, actor);
+      await disconnectEverywhere(
+        env,
+        actor.kind === "user" ? { role: "staff", id: actor.userId } : { role: "student", id: actor.studentId },
+      );
       return json({ status: "ok" }, 200, { "Set-Cookie": CLEARED_SESSION_COOKIE });
     },
   },

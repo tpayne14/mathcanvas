@@ -31,6 +31,8 @@ const SOCKETS_EACH = 5;
 const AWAKE_EVERY = 20_000;
 /** What each socket carries while the room sleeps. It goes with the socket. */
 type Attached = Who & { until: number; here: boolean; stuck: boolean };
+/** Who is connecting, and when their sign-in ends. */
+type Arriving = Who & { expiresAt: number };
 
 interface Saved {
   paused: boolean;
@@ -62,7 +64,7 @@ export class ClassRoom extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const who = JSON.parse(request.headers.get(WHO_HEADER)!) as Who;
+    const who = JSON.parse(request.headers.get(WHO_HEADER)!) as Arriving;
     const before = this.sockets(tagOf(who.id)).filter((s) => s.data.role === who.role);
     before.sort((a, b) => a.data.until - b.data.until);
     for (const old of before.slice(0, Math.max(0, before.length - SOCKETS_EACH + 1))) old.ws.close(1008);
@@ -72,7 +74,8 @@ export class ClassRoom extends DurableObject<Env> {
     server.serializeAttachment({
       role: who.role,
       id: who.id,
-      until: Date.now() + SOCKET_LIFETIME,
+      // The sign-in's end, if that comes first.
+      until: Math.min(Date.now() + SOCKET_LIFETIME, who.expiresAt),
       here: true,
       stuck: before.some((s) => s.data.stuck),
     } satisfies Attached);
@@ -129,12 +132,14 @@ export class ClassRoom extends DurableObject<Env> {
     await this.change((saved) => ({ ...saved, tools: { calculator: tools.calculator, hints: tools.hints } }));
   }
 
-  async show(shown: Shown | null): Promise<void> {
-    await this.change((saved) => ({
+  /** Returns since when, for the list of boards being shown. */
+  async show(shown: Shown | null): Promise<number | null> {
+    const saved = await this.change((saved) => ({
       ...saved,
       // Later than any before, so a device can tell that what is shown has changed.
       shown: shown && { ...shown, since: Math.max(Date.now(), (saved.shown?.since ?? 0) + 1) },
     }));
+    return saved.shown?.since ?? null;
   }
 
   async ask(question: Question | null): Promise<void> {
@@ -174,13 +179,38 @@ export class ClassRoom extends DurableObject<Env> {
     return "ok";
   }
 
-  /** A student's work has a change: the wall is told, and no student. */
-  poke(workId: string, seq: number): void {
+  /** A student's work has a change: the wall is told; and if it is the one shown, everyone that what is shown is new. */
+  async poke(workId: string, seq: number): Promise<void> {
     this.tellStaff({ type: "poke", workId, seq });
+    const { shown } = await this.saved();
+    if (shown?.kind === "work" && shown.workId === workId) this.tellAll({ type: "shown", seq });
+  }
+
+  async shownBoardChanged(boardId: string, seq: number): Promise<void> {
+    const { shown } = await this.saved();
+    if (shown?.kind === "board" && shown.boardId === boardId) this.tellAll({ type: "shown", seq });
+  }
+
+  /** Someone's right to this room has ended: their pages are closed, and hear nothing more. */
+  async disconnect(who: Who): Promise<void> {
+    const theirs = this.sockets(tagOf(who.id)).filter((s) => s.data.role === who.role);
+    for (const { ws } of theirs) ws.close(1008);
+    if (who.role === "student") {
+      this.answers.delete(who.id);
+    }
+    await this.gone(who);
+    await this.schedule();
+  }
+
+  /** The class has ended. */
+  async disconnectAll(): Promise<void> {
+    for (const { ws } of this.sockets()) ws.close(1008);
+    this.forgetAnswers();
+    await this.schedule();
   }
 
   async destroy(): Promise<void> {
-    for (const { ws } of this.sockets()) ws.close(1000);
+    for (const { ws } of this.sockets()) ws.close(1008);
     this.forgetAnswers();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
@@ -190,13 +220,14 @@ export class ClassRoom extends DurableObject<Env> {
     return (await this.ctx.storage.get<Saved>("state")) ?? FRESH;
   }
 
-  private async change(next: (saved: Saved) => Saved): Promise<void> {
+  private async change(next: (saved: Saved) => Saved): Promise<Saved> {
     const saved = next(await this.saved());
     await this.ctx.storage.put("state", saved);
     const staff = this.staffState(saved);
     for (const { ws, data } of this.sockets()) {
       this.send(ws, data.role === "staff" ? staff : this.studentState(saved, data.id));
     }
+    return saved;
   }
 
   private sockets(tag?: string): { ws: WebSocket; data: Attached }[] {
@@ -220,6 +251,10 @@ export class ClassRoom extends DurableObject<Env> {
 
   private tellStaff(message: ServerMessage): void {
     for (const { ws } of this.sockets("staff")) this.send(ws, message);
+  }
+
+  private tellAll(message: ServerMessage): void {
+    for (const { ws } of this.sockets()) this.send(ws, message);
   }
 
   private studentNow(id: string): LiveStudent | null {
@@ -259,7 +294,7 @@ export class ClassRoom extends DurableObject<Env> {
     this.awake = null;
   }
 
-  private async gone(data: Attached): Promise<void> {
+  private async gone(data: Who): Promise<void> {
     if (data.role === "student") this.tellStaffOf(data.id);
     // Nobody left: nothing about anyone is kept.
     if (!this.sockets().length) this.forgetAnswers();

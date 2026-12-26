@@ -10,6 +10,7 @@ import {
 import { classListCsv } from "../../../shared/roster";
 import { API_HEADERS } from "../../../shared/api";
 import { authorize } from "../access";
+import { todayFor } from "../access/dates";
 import { visibleClassIds, visibleRoster } from "../access/lists";
 import { logStatement } from "../accessLog";
 import { ApiError, json, type Route, type RouteContext } from "../app";
@@ -18,6 +19,7 @@ import { deleteClass } from "../deletion";
 import { isTestSite } from "../env";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
+import { disconnectClass } from "../liveRooms";
 
 const LIST_MAX = 200;
 /** Classes one person may be the teacher of at once. */
@@ -155,7 +157,7 @@ export const classRoutes: readonly Route[] = [
       const userId = await requireUser(context);
       const details = parseClassDetails(context.body);
       await requireAccess(context, { action: "class.change", classId: context.params.classId! });
-      return edit(
+      const response = await edit(
         context,
         userId,
         "name = ?3, starts_on = ?4, ends_on = ?5",
@@ -163,6 +165,10 @@ export const classRoutes: readonly Route[] = [
         details.startsOn,
         details.endsOn,
       );
+      if (details.endsOn !== null && details.endsOn < todayFor(context.now)) {
+        await disconnectClass(context.env, context.params.classId!);
+      }
+      return response;
     },
   },
   {
@@ -172,7 +178,9 @@ export const classRoutes: readonly Route[] = [
       const userId = await requireUser(context);
       parseVersion(context.body);
       await requireAccess(context, { action: "class.change", classId: context.params.classId! });
-      return edit(context, userId, "status = 'ended'");
+      const response = await edit(context, userId, "status = 'ended'");
+      await disconnectClass(context.env, context.params.classId!);
+      return response;
     },
   },
   {

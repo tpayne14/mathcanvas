@@ -15,6 +15,7 @@ import { deleteBoard, fits, usage } from "../boards";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
 import { keepPicture, picturePrefix, pictureResponse, pictureType } from "../pictures";
+import { pokeShown } from "../liveRooms";
 import { roomFor } from "../rooms";
 
 /** About how much one read gives. */
@@ -163,6 +164,8 @@ export const boardRoutes: readonly Route[] = [
         await room.destroy();
         return errorResponse("not_found");
       }
+      // Classes being shown this board (liveRooms.ts).
+      await pokeShown(env, boardId, appended.seq);
       return done(appended.seq);
     },
   },

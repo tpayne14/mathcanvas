@@ -2,6 +2,7 @@
 import { todayFor } from "../access/dates";
 import { ApiError, json, type Route } from "../app";
 import { requireAccess, requireUser } from "../http";
+import { classesOf, disconnect } from "../liveRooms";
 
 const LIST_MAX = 500;
 
@@ -83,7 +84,10 @@ export const memberRoutes: readonly Route[] = [
       await requireUser(context);
       const { organizationId, userId } = context.params as { organizationId: string; userId: string };
       await requireAccess(context, { action: "teachers.manage", organizationId });
+      const who = { role: "staff", id: userId } as const;
+      const classes = await classesOf(context.env.DB, who, organizationId);
       await removeMember(context.env.DB, organizationId, userId, context.now);
+      await disconnect(context.env, who, classes);
       return json({ status: "ok" });
     },
   },

@@ -1,6 +1,8 @@
 /** Signing a student in, once they have shown a card or code, or been let in. */
 import type { JoinWay } from "../../shared/join";
-import { createSession, revokeSession, sessionToken } from "./sessions";
+import type { Env } from "./env";
+import { endSession } from "./liveRooms";
+import { createSession, sessionToken } from "./sessions";
 import { accessUntil } from "./studentAccess";
 
 /**
@@ -8,17 +10,18 @@ import { accessUntil } from "./studentAccess";
  * perhaps someone else's, is ended.
  */
 export async function signInStudent(
-  db: D1Database,
+  env: Env,
   request: Request,
   studentId: string,
   sharedDevice: boolean,
   way: JoinWay,
   now: number,
 ): Promise<string | null> {
+  const db = env.DB;
   const classEndsAt = await accessUntil(db, studentId, now);
   if (classEndsAt === null) return null;
   const old = sessionToken(request);
-  if (old) await revokeSession(db, old);
+  if (old) await endSession(env, old);
   const { cookie } = await createSession(db, { actor: { kind: "student", studentId }, sharedDevice, classEndsAt }, now);
   await db
     .prepare(

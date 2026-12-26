@@ -85,7 +85,7 @@ export const joinRoutes: readonly Route[] = [
       // The card's own record decides first: a shared card never gives more than a shared sign-in, whatever is said.
       const shared = card.kind === "shared" || asked.shared;
       const way = card.kind === "shared" ? "shared-card" : "card";
-      const cookie = await signInStudent(env.DB, request, card.student_id, shared, way, now);
+      const cookie = await signInStudent(env, request, card.student_id, shared, way, now);
       return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
   },
@@ -100,7 +100,7 @@ export const joinRoutes: readonly Route[] = [
       const studentId = await env.DB.prepare("SELECT student_id FROM personal_codes WHERE code_hash = ?1")
         .bind(await hashToken(normalizeCode(code, PERSONAL_CODE_LENGTH) ?? ""))
         .first<string>("student_id");
-      const cookie = studentId && (await signInStudent(env.DB, request, studentId, shared, "code", now));
+      const cookie = studentId && (await signInStudent(env, request, studentId, shared, "code", now));
       return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
   },
@@ -191,7 +191,7 @@ export const joinRoutes: readonly Route[] = [
       const cleared = waitingCookie("", 0);
       if (row.status === "refused") return json({ status: "refused" }, 200, { "Set-Cookie": cleared });
       const cookie = await signInStudent(
-        env.DB,
+        env,
         request,
         taken.admitted_student_id!,
         taken.shared_device === 1,
