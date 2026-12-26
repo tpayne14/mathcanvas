@@ -102,6 +102,14 @@ describe("public/_headers", () => {
     expect(page.get("content-security-policy")).toContain("worker-src 'self'");
   });
 
+  it("tells the browser to use HTTPS only, for a year, on every path", () => {
+    for (const path of ["/", "/join", "/sw.js", "/assets/x.js"]) {
+      expect(headersFor(rules, path).get("strict-transport-security"), path).toBe(
+        "max-age=31536000; includeSubDomains",
+      );
+    }
+  });
+
   it("keeps test links out of search results", () => {
     expect(page.get("x-robots-tag")).toBe("noindex");
   });

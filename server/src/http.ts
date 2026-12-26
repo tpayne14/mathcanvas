@@ -25,7 +25,10 @@ export async function requireAccess(
 ): Promise<Actor> {
   const { actor } = await context.requireSession();
   // A student who hasn't confirmed what teachers can see reaches nothing.
-  if (actor.kind === "student" && !(await studentOf(context))?.noticeConfirmed) throw new ApiError("not_found");
+  if (actor.kind === "student" && !(await studentOf(context))?.noticeConfirmed) {
+    context.note("access_refused");
+    throw new ApiError("not_found");
+  }
   const decision = await authorize(
     context.env.DB,
     actor,
@@ -34,7 +37,10 @@ export async function requireAccess(
     ownerEmails(context.env),
     approvalVersion(isTestSite(context.env)),
   );
-  if (!decision.allowed) throw new ApiError("not_found");
+  if (!decision.allowed) {
+    context.note("access_refused");
+    throw new ApiError("not_found");
+  }
   // Only now, so that "no license" says nothing to someone who may not know the thing is there.
   if (context.needsLicense && !reading) {
     if ("classId" in request) await requireLicense(context.env.DB, { classId: request.classId }, context.now);

@@ -48,7 +48,7 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
 
 ## Endpoints
 
-Changing requests send JSON and the site's `Origin`. A request that names a person (`?as=<id>`) is answered `signed_out` if the session is anyone else's: the app's queue of unsent changes always says whose they are. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student).
+Changing requests send JSON and the site's `Origin`. A request that names a person (`?as=<id>`) is answered `signed_out` if the session is anyone else's: the app's queue of unsent changes always says whose they are. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student). A body may be 64 KB unless its route says more, and a larger one is read only for someone signed in.
 
 | Path under `/api`                                                                                                 | What                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -184,7 +184,7 @@ To open one: an `Upgrade: websocket` GET, a signed-in session, an `Origin` that 
 
 Students have no password. A **card** carries 32 random bytes after the `#` of its address, so it reaches no log, and can't be guessed. A mark before them (`o.` own, `s.` shared) lets the page ask "Is this your own device?" before using an own-device card. The server goes by its own record: a sign-in is a shared one (8 hours) if the card is a shared card, or unless the device is said to be the student's own. A **personal code** is 8 of 31 symbols (no 0, O, 1, I or L): 852,891,037,441 codes. A **class code** is 6 of them: 887,503,681.
 
-One address may try 120 cards or codes a minute (a school shares one, and a class joins at once). The limit is Cloudflare's: approximate, and counted in each of its locations separately.
+One address may try 120 cards or codes a minute (a school shares one, and a class joins at once). The limit is Cloudflare's: approximate, and counted in each of its locations separately. An IPv6 address is counted by its first 64 bits ([`src/address.ts`](src/address.ts)), as are the limits on signing in and on share links.
 
 | Guessing                                              | Chance a guess is right | One address for a whole day |
 | ----------------------------------------------------- | ----------------------- | --------------------------- |
@@ -202,7 +202,7 @@ A browser waiting to be let in holds a cookie for that request. Signing in by ca
 A board here is a teacher's own: nobody else can reach it, and students' boards stay on their device.
 
 - **Content.** Each board has a Durable Object (`BoardRoom`, in the `us` jurisdiction) holding its Yjs updates in order. The app makes an id for each update, so sending one again adds nothing. `GET …/updates?after=N` answers in pages, as bytes (`shared/boards.ts`). Past 200 updates they are merged into one, which loses nothing. Something that isn't a Yjs update is refused and nothing changes.
-- **Pictures** are in a private R2 bucket and come only through the Worker: PNG, JPEG, GIF or WebP, told from their first bytes, never SVG. A picture is answered as kept only once it is in storage; sent again while the first is still on its way, it is stored by whichever finishes, and a `409` means send it again. Today the app keeps pictures inside the board (as `data:` addresses, SVG among them), so B5's app side has to send them here or leave them in the board.
+- **Pictures** are in a private R2 bucket and come only through the Worker: PNG, JPEG, GIF or WebP, told from their first bytes, never SVG; anything else is `415` and isn't kept, and one is at most 20 MB. They aren't scanned for viruses; they are served to be saved, never run, and aren't cached. A picture is answered as kept only once it is in storage; sent again while the first is still on its way, it is stored by whichever finishes, and a `409` means send it again. Today the app keeps pictures inside the board (as `data:` addresses, SVG among them), so B5's app side has to send them here or leave them in the board.
 - **Room.** 20 MB a board and 1 GB a teacher, pictures included, checked in the statement that takes the room. Past it, saving answers `full`; reading, renaming and deleting still work.
 - **Deleting** removes the board from the database at once, with a note of what is still owed (its room and pictures) that is cleared right after, or by the daily run.
 
@@ -277,6 +277,14 @@ npx wrangler pages dev dist --service API=mathcanvas-api
 Without `--service`, `/api/*` answers 404 and the site works as usual.
 
 **To try classes without any setup,** `npm run dev:class` starts the built app, the Worker and a made-up sign-in provider at one address, with made-up people to sign in as ([`test/bench/`](test/bench/server.ts)). `npm run test:e2e-class` runs the browser tests of the class area against it.
+
+## What it connects to, logs and uses for secrets
+
+**Connections.** The Worker calls one outside service, Google's sign-in (the fixed issuer `https://accounts.google.com` and the token and key addresses it publishes), over HTTPS, without following redirects. It reaches D1, R2 and the Durable Objects through Cloudflare bindings, and is reached only through the Pages service binding. Nobody can give it an address to call. The browser is told to reach this site only (`connect-src 'self'`); voice input and online read-aloud voices are the browser's own ([`docs/hosting.md`](../docs/hosting.md)).
+
+**Logs.** Two, and no others. Cloudflare Workers Logs, kept for as long as the account's plan keeps them: one line a request (`method`, the route's pattern, `status`, `ms`; `event` for how a sign-in ended or that the access rules refused, `error` for the kind of an unexpected failure), and a line when a cleanup, a merge, a snapshot or the yearly deletion fails. Cloudflare stamps each with the time in UTC. They hold no names, ids, addresses, codes, cookies or content, and whoever can sign in to the Cloudflare account can read them. The access log in D1 (below) says who opened, exported or deleted what.
+
+**Secrets and cryptography.** One secret, `GOOGLE_CLIENT_SECRET`, a Worker secret. No cryptography of our own, and no keys of our own: TLS and encryption at rest are Cloudflare's; random ids, tokens and codes come from `crypto.getRandomValues`; SHA-256 (Web Crypto) is kept of session, card, code and share tokens; Google's ID tokens are checked against Google's published keys by `oauth4webapi`.
 
 ## Tests
 

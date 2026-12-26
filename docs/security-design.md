@@ -55,7 +55,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 
 **Assurance for this design:**
 
-- OWASP ASVS level 2.
+- OWASP ASVS level 2 (checked against the code, with what is still open: [`asvs-check.md`](asvs-check.md)).
 - Free automated scanning on every push: GitHub's CodeQL code scanning and Gitleaks. Each needs the owner to allow its action in the repository's Actions settings.
 - A published security contact and disclosure policy.
 - Before the pilot in the owner's own classes: the school's written approval, the privacy documents and these checks. Before any money is taken and before any other school: the LLC and insurance (3.0). An outside security test (a penetration test of the app) is done only when a school or district asks for one. There is no cryptography of our own here, so no cryptographer is needed.

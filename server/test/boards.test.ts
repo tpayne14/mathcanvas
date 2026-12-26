@@ -271,8 +271,10 @@ describe("pictures", () => {
       expect(Object.fromEntries(reply.headers)).toMatchObject({
         "content-type": `image/${type}`,
         "x-content-type-options": "nosniff",
-        "content-security-policy": "sandbox; default-src 'none'",
-        "cache-control": "private, max-age=3600",
+        "content-security-policy": "sandbox; default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "content-disposition": `attachment; filename="picture.${type}"`,
+        "cache-control": "private, no-store",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
         "cross-origin-resource-policy": "same-origin",
       });
     }

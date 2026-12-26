@@ -53,7 +53,16 @@ export interface RouteContext {
   body: unknown;
   /** The session of the request's cookie, or a 401. */
   requireSession(): Promise<Session>;
+  /** Puts a security event on this request's log line. `error`: the kind of what caused it, never its message. */
+  note(event: SecurityEvent, error?: unknown): void;
 }
+
+/**
+ * What the status of a request doesn't say by itself (docs/asvs-check.md, chapter 16): how a sign-in ended, and that
+ * the access rules refused (which is answered as "no such thing"). Fixed words only.
+ */
+export type SecurityEvent =
+  "sign_in_ok" | "sign_in_denied" | "sign_in_failed" | "sign_in_not_invited" | "sign_in_unverified" | "access_refused";
 
 export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -73,6 +82,7 @@ export interface LogLine {
   route: string;
   status: number;
   ms: number;
+  event?: SecurityEvent;
   /** The kind of an unexpected error. Its message is not logged: it can quote what was stored. */
   error?: string;
 }
@@ -100,6 +110,8 @@ function match(pattern: string, pathname: string): Record<string, string> | null
   }
   return params;
 }
+
+const kindOf = (caught: unknown) => (caught instanceof Error ? caught.constructor.name : typeof caught);
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -152,6 +164,19 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
     });
     let response: Response;
     let error: string | undefined;
+    let event: SecurityEvent | undefined;
+    const requireSession = async (): Promise<Session> => {
+      const token = sessionToken(request);
+      const session = token && (await findSession(env.DB, token, started));
+      if (!session) throw new ApiError("signed_out");
+      // A request that says whose it is (the app's queue of changes, src/class/logic/sync) is refused under
+      // anyone else's sign-in: on a shared browser, the cookie can become another person's between two sends.
+      const as = url.searchParams.get("as");
+      const { actor } = session;
+      if (as !== null && as !== (actor.kind === "user" ? actor.userId : actor.studentId))
+        throw new ApiError("signed_out");
+      return session;
+    };
     try {
       const changing = method !== "GET";
       // Browsers send Origin on every changing request, so one that is missing or another site's is refused.
@@ -163,6 +188,8 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
         if (type !== (route.binary ? "application/octet-stream" : "application/json")) {
           throw new ApiError("unsupported_type");
         }
+        // A larger body than usual is read only for someone signed in.
+        if ((route.maxBodyBytes ?? 0) > MAX_BODY_BYTES) await requireSession();
         const bytes = await readBody(request, route.maxBodyBytes ?? MAX_BODY_BYTES);
         body = route.binary ? bytes : parseJson(bytes);
       }
@@ -174,17 +201,10 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
         url,
         params,
         body,
-        async requireSession() {
-          const token = sessionToken(request);
-          const session = token && (await findSession(env.DB, token, started));
-          if (!session) throw new ApiError("signed_out");
-          // A request that says whose it is (the app's queue of changes, src/class/logic/sync) is refused under
-          // anyone else's sign-in: on a shared browser, the cookie can become another person's between two sends.
-          const as = url.searchParams.get("as");
-          const { actor } = session;
-          if (as !== null && as !== (actor.kind === "user" ? actor.userId : actor.studentId))
-            throw new ApiError("signed_out");
-          return session;
+        requireSession,
+        note(what, cause) {
+          event = what;
+          if (cause !== undefined) error = kindOf(cause);
         },
       });
     } catch (caught) {
@@ -192,7 +212,7 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
       // The hand-written checks of shared/.
       else if (caught instanceof ApiFormatError) response = errorResponse("bad_request");
       else {
-        error = caught instanceof Error ? caught.constructor.name : typeof caught;
+        error = kindOf(caught);
         response = errorResponse("internal");
       }
     }
@@ -201,6 +221,7 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
       route: route?.path ?? "unmatched",
       status: response.status,
       ms: Date.now() - started,
+      ...(event && { event }),
       ...(error && { error }),
     });
     return request.method === "HEAD" ? new Response(null, response) : response;

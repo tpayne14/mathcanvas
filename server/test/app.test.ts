@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { onRequest } from "../../functions/api/[[path]]";
 import { API_HEADERS, parseErrorBody, parseHealthBody } from "../../shared/api";
+import { limitKey } from "../src/address";
 import { ApiError, createApp, json, MAX_BODY_BYTES, type LogLine, type Route } from "../src/app";
 import type { Env } from "../src/env";
 import { routes } from "../src/routes";
@@ -31,6 +32,24 @@ const echo: Route[] = [
     handler: async ({ requireSession }) => json(await requireSession()),
   },
 ];
+
+echo.push(
+  {
+    method: "POST",
+    path: "/api/big",
+    binary: true,
+    maxBodyBytes: MAX_BODY_BYTES * 2,
+    handler: () => json({ status: "ok" }),
+  },
+  {
+    method: "POST",
+    path: "/api/noted",
+    handler: ({ note }) => {
+      note("sign_in_failed", new TypeError("a code and a name"));
+      return json({ status: "ok" });
+    },
+  },
+);
 
 const lines: LogLine[] = [];
 const app = createApp([...routes, ...echo], (line) => lines.push(line));
@@ -154,5 +173,38 @@ describe("the Pages Function", () => {
   it("passes the request to the Worker when there is one", async () => {
     const response = await onRequest({ request, env: { API: { fetch: async (r) => app(r, env) } } });
     expect(parseHealthBody(await response.json())).toEqual({ status: "ok" });
+  });
+});
+
+describe("security (docs/asvs-check.md)", () => {
+  it("reads a larger body than usual only for someone signed in", async () => {
+    const big = (bytes: number) =>
+      send("/api/big", {
+        method: "POST",
+        body: new Uint8Array(bytes),
+        headers: { Origin: SITE, "Content-Type": "application/octet-stream" },
+      });
+    expect(await code(await big(1))).toEqual([401, "signed_out"]);
+    expect(await code(await big(MAX_BODY_BYTES * 3))).toEqual([401, "signed_out"]);
+  });
+
+  it("logs a security event, and of its cause only the kind", async () => {
+    lines.length = 0;
+    await post("/api/noted", "{}");
+    expect(lines).toEqual([expect.objectContaining({ event: "sign_in_failed", error: "TypeError" })]);
+    expect(JSON.stringify(lines)).not.toContain("a code and a name");
+  });
+
+  it("counts an IPv6 address by its first 64 bits, and an IPv4 one whole", () => {
+    const key = (address?: string) =>
+      limitKey(new Request(SITE, address === undefined ? {} : { headers: { "CF-Connecting-IP": address } }));
+    expect(key("203.0.113.7")).toBe("203.0.113.7");
+    expect(key("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(key("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2");
+    expect(key("2001:0DB8:0001:0002::1")).toBe("2001:db8:1:2");
+    expect(key("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(key("::1")).toBe("0:0:0:0");
+    expect(key("2001:db8:1:3::1")).not.toBe(key("2001:db8:1:2::1"));
+    expect(key()).toBe("unknown");
   });
 });
