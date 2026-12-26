@@ -4,7 +4,7 @@
  * worker.test.ts checks that nothing from here is in the deployed bundle.
  */
 import { authorize, type AccessRequest, type Actor } from "../src/access";
-import { createApp, json, type Route } from "../src/app";
+import { createApp, json } from "../src/app";
 import { ClassRoom as Room } from "../src/classRoom";
 import type { Env } from "../src/env";
 import { routes } from "../src/routes";
@@ -12,35 +12,30 @@ import { comingDeletions } from "../src/yearEnd";
 
 const TEST_ONLY_MARKER = "mathcanvas-test-only";
 
-const testRoutes: Route[] = [
-  {
-    method: "POST",
-    path: "/api/test/authorize",
-    maxBodyBytes: 4 * 1024 * 1024,
-    async handler({ env, body }) {
-      const { now, owners, checks } = body as {
-        now: number;
-        owners: string[];
-        checks: [Actor | null, AccessRequest][];
-      };
-      // Reads only, so many at a time.
-      const decisions = [];
-      for (let i = 0; i < checks.length; i += 32) {
-        const some = checks.slice(i, i + 32);
-        decisions.push(
-          ...(await Promise.all(some.map(([actor, request]) => authorize(env.DB, actor, request, now, owners)))),
-        );
-      }
-      return json({ marker: TEST_ONLY_MARKER, decisions });
-    },
-  },
-];
+/** Outside the app's checks: the request is large, and from no one signed in. */
+async function askRules(request: Request, env: Env): Promise<Response> {
+  const { now, owners, checks } = (await request.json()) as {
+    now: number;
+    owners: string[];
+    checks: [Actor | null, AccessRequest][];
+  };
+  // Reads only, so many at a time.
+  const decisions = [];
+  for (let i = 0; i < checks.length; i += 32) {
+    const some = checks.slice(i, i + 32);
+    decisions.push(
+      ...(await Promise.all(some.map(([actor, request]) => authorize(env.DB, actor, request, now, owners)))),
+    );
+  }
+  return json({ marker: TEST_ONLY_MARKER, decisions });
+}
 
-const app = createApp([...routes, ...testRoutes], () => {});
+const app = createApp(routes, () => {});
 
 // One bench serves both kinds of site: a test asks for the preview's with a header of its own.
 export default {
   async fetch(request, env) {
+    if (new URL(request.url).pathname === "/api/test/authorize") return askRules(request, env);
     const response = await app(request, request.headers.has("x-bench-test-site") ? { ...env, TEST_SITE: "on" } : env);
     // The test clock of the year's end: what `me` would list on that day. Only the list; sign-ins keep real time.
     const day = request.headers.get("x-bench-now");

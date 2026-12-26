@@ -10,6 +10,7 @@
  */
 import { BOARD_BYTES_MAX, BOARDS_MAX } from "../../../shared/boards";
 import { parseShareCopy } from "../../../shared/work";
+import { limitKey } from "../address";
 import { ApiError, json, type Route, type RouteContext } from "../app";
 import { deleteBoard, teacherFits, teacherHasRoom } from "../boards";
 import { requireAccess, requireUser } from "../http";
@@ -24,8 +25,7 @@ const COPY = " (copy)";
 
 /** Guessing is hopeless, but it is limited like the codes are, apart from them. The address is not kept or logged. */
 async function limit({ env, request }: RouteContext): Promise<void> {
-  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const { success } = await env.JOIN_LIMIT.limit({ key: `share:${address}` });
+  const { success } = await env.JOIN_LIMIT.limit({ key: `share:${limitKey(request)}` });
   if (!success) throw new ApiError("rate_limited");
 }
 

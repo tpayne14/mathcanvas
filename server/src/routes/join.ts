@@ -13,6 +13,7 @@ import {
   PERSONAL_CODE_LENGTH,
 } from "../../../shared/join";
 import { todayFor } from "../access/dates";
+import { limitKey } from "../address";
 import { ApiError, errorResponse, json, type Route, type RouteContext } from "../app";
 import { requireStudent, signedInStudent } from "../http";
 import { newId, newToken } from "../ids";
@@ -39,8 +40,7 @@ function waitingToken(request: Request): string | null {
 
 /** A whole school may share one address, so the limit is generous. The address is neither stored nor logged by us. */
 async function limit({ env, request }: RouteContext): Promise<void> {
-  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const { success } = await env.JOIN_LIMIT.limit({ key: address });
+  const { success } = await env.JOIN_LIMIT.limit({ key: limitKey(request) });
   if (!success) throw new ApiError("rate_limited");
 }
 
@@ -87,6 +87,7 @@ export const joinRoutes: readonly Route[] = [
       const shared = card.kind === "shared" || asked.shared;
       const way = card.kind === "shared" ? "shared-card" : "card";
       const cookie = await signInStudent(env, request, card.student_id, shared, way, now);
+      if (cookie) context.note("sign_in_ok");
       return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
   },
@@ -102,6 +103,7 @@ export const joinRoutes: readonly Route[] = [
         .bind(await hashToken(normalizeCode(code, PERSONAL_CODE_LENGTH) ?? ""))
         .first<string>("student_id");
       const cookie = studentId && (await signInStudent(env, request, studentId, shared, "code", now));
+      if (cookie) context.note("sign_in_ok");
       return cookie ? signedIn(env.DB, request, cookie) : errorResponse("not_found");
     },
   },
@@ -202,6 +204,7 @@ export const joinRoutes: readonly Route[] = [
         now,
       );
       if (!cookie) return errorResponse("not_found");
+      context.note("sign_in_ok");
       const response = json({ status: "admitted" }, 200, { "Set-Cookie": cleared });
       response.headers.append("Set-Cookie", cookie);
       return response;

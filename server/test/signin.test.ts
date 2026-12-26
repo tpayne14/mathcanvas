@@ -373,7 +373,54 @@ describe("a sign-in that isn't what it should be", () => {
   });
 });
 
+describe("the log of sign-ins and refusals (docs/asvs-check.md, chapter 16)", () => {
+  /** What was printed since `logs` was emptied, once it has arrived. */
+  async function printed(word: string): Promise<string> {
+    await expect.poll(() => logs.join("\n")).toContain(word);
+    return logs.join("\n");
+  }
+
+  it("says how each sign-in ended", async () => {
+    logs.length = 0;
+    await browser().signIn(provider, teacher);
+    await printed("sign_in_not_invited");
+
+    await invite(teacher.email!);
+    logs.length = 0;
+    await browser().signIn(provider, teacher, { otherKey: true });
+    // With the kind of what went wrong, and none of the provider's words.
+    expect(await printed("sign_in_failed")).toContain("error");
+
+    logs.length = 0;
+    const who = browser();
+    await who.get(who.callbackPath(await who.start(), { error: "access_denied" }));
+    await printed("sign_in_denied");
+
+    logs.length = 0;
+    await browser().signIn(provider, teacher);
+    await printed("sign_in_ok");
+  });
+
+  it("says when the access rules refused, which looks like nothing being there", async () => {
+    await invite(teacher.email!);
+    const who = browser();
+    await who.signIn(provider, teacher);
+    logs.length = 0;
+    expect((await who.get("/api/classes/AAAAAAAAAAAAAAAAAAAAAA")).status).toBe(404);
+    expect(await printed("access_refused")).not.toContain("AAAAAAAAAAAAAAAAAAAAAA");
+  });
+});
+
 describe("limits and signing out", () => {
+  it("counts the addresses of one IPv6 network as one", async () => {
+    let host = 0;
+    const start = () => new Browser(mf, `2001:db8:5:6::${++host}`).get("/api/auth/start?provider=google");
+    const starts = await untilLimited(30, start);
+    expect(starts.last.status).toBe(429);
+    const elsewhere = new Browser(mf, "2001:db8:5:7::1");
+    expect((await elsewhere.get("/api/auth/start?provider=google")).status).toBe(303);
+  });
+
   it("stops an address that starts or returns too often, and nobody else", async () => {
     const hammer = browser();
     const start = () => hammer.get("/api/auth/start?provider=google");

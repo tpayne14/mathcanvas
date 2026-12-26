@@ -5,6 +5,7 @@
  */
 import { RETURN_PATHS, type MeBody, type ProvidersBody, type SignInRefusal } from "../../../shared/auth";
 import { API_HEADERS } from "../../../shared/api";
+import { limitKey } from "../address";
 import { ApiError, errorResponse, json, type Route, type RouteContext } from "../app";
 import { accountFor } from "../auth/accounts";
 import { finishFlow, SignInDenied, startFlow } from "../auth/oidc";
@@ -33,8 +34,7 @@ function redirect(to: string, cookies: string[]): Response {
 
 /** The address is used by Cloudflare's limiter for a minute, and is neither stored nor logged by us. */
 async function limit({ env, request }: RouteContext, what: string): Promise<void> {
-  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const { success } = await env.SIGN_IN_LIMIT.limit({ key: `${what}:${address}` });
+  const { success } = await env.SIGN_IN_LIMIT.limit({ key: `${what}:${limitKey(request)}` });
   if (!success) throw new ApiError("rate_limited");
 }
 
@@ -48,6 +48,12 @@ function signInToken(request: Request): string | null {
     .map((part) => part.slice(SIGN_IN_COOKIE.length + 1));
   return found.length === 1 && /^[A-Za-z0-9_-]{43}$/.test(found[0]!) ? found[0]! : null;
 }
+
+const REFUSALS = {
+  "not-invited": "sign_in_not_invited",
+  "unverified-email": "sign_in_unverified",
+  failed: "sign_in_failed",
+} as const;
 
 interface SignInRow {
   provider: string;
@@ -120,7 +126,10 @@ export const authRoutes: readonly Route[] = [
           .bind(await hashToken(token))
           .first<SignInRow>());
       const back = (refusal: SignInRefusal) => redirect(`${row ? row.return_path : "/"}?sign-in=${refusal}`, [cleared]);
-      if (!row || row.expires_at <= now || row.provider !== provider.id) return back("failed");
+      if (!row || row.expires_at <= now || row.provider !== provider.id) {
+        context.note("sign_in_failed");
+        return back("failed");
+      }
 
       let claims: Record<string, unknown>;
       try {
@@ -133,11 +142,16 @@ export const authRoutes: readonly Route[] = [
           now,
         );
       } catch (error) {
-        // Nothing from the provider's answer is logged or passed on.
-        return back(error instanceof SignInDenied ? "denied" : "failed");
+        // Nothing from the provider's answer is logged or passed on: only the kind of failure.
+        const denied = error instanceof SignInDenied;
+        context.note(denied ? "sign_in_denied" : "sign_in_failed", denied ? undefined : error);
+        return back(denied ? "denied" : "failed");
       }
       const account = await accountFor(env.DB, provider, claims, now);
-      if ("refused" in account) return back(account.refused);
+      if ("refused" in account) {
+        context.note(REFUSALS[account.refused]);
+        return back(account.refused);
+      }
 
       if (row.old_session_hash) {
         await endSessionByHash(env, row.old_session_hash);
@@ -148,6 +162,7 @@ export const authRoutes: readonly Route[] = [
         { actor: { kind: "user", userId: account.userId }, sharedDevice: row.shared_device === 1 },
         now,
       );
+      context.note("sign_in_ok");
       return redirect(row.return_path, [cleared, session.cookie]);
     },
   },
