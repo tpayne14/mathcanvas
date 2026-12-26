@@ -86,6 +86,9 @@ export interface BoardContext {
   /** What is drawn with the board and read with it: a student's work under a teacher's marks, and the marks over. */
   readonly under?: WorkspaceDocument | null;
   readonly over?: WorkspaceDocument | null;
+  /** A teacher's help written on the work, and the words it is named by. */
+  readonly helped?: WorkspaceDocument | null;
+  readonly helpTitle?: string;
   readonly canvas: CanvasController | null;
   /** Opens a formula field in the middle of the view, holding `latex`. */
   newFormula(latex: string): void;
@@ -118,6 +121,8 @@ export interface BoardContext {
   chooseTool(tool: AppTool): void;
   /** Class work: says the student is stuck, or no longer. Missing anywhere else. */
   readonly stuck?: (stuck: boolean) => string;
+  /** Class work: shows or hides the teacher's help and marks. Missing anywhere else. */
+  readonly teacherMarks?: (show: boolean) => string;
   /** The teacher turned the calculator off: none is added, and one on the board isn't worked. */
   readonly noCalculator?: boolean;
   /** A test whose teacher turned hints off: no X-box hint is given. */
@@ -432,6 +437,10 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return ctx.stuck
         ? { ok: true, message: ctx.stuck(command.on), announce: true }
         : { ok: false, message: "Asking your teacher for help is only in class work." };
+    case "teacherMarks":
+      return ctx.teacherMarks
+        ? { ok: true, message: ctx.teacherMarks(command.show), announce: true }
+        : { ok: false, message: "Your teacher's marks are only in class work." };
     case "read": {
       const objects = command.what === "selection" ? selected(doc, selection) : [];
       if (objects.length) {

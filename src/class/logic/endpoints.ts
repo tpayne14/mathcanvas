@@ -183,7 +183,7 @@ export const api = {
   staffWork: (as: string, workId: string, quiet?: boolean) =>
     call("GET", `work/${id(workId)}?as=${id(as)}`, parseStaffWork, undefined, { quiet }),
   /** Every change kept on a student's board (or the teacher's marks) after number `after`, a page at a time. */
-  workHistory: (as: string, workId: string, layer: "work" | "marks", after = 0) =>
+  workHistory: (as: string, workId: string, layer: "work" | "marks" | "help", after = 0) =>
     call("GET", `work/${id(workId)}/history?as=${id(as)}&layer=${layer}&after=${after}`, parseHistory),
   // Quiet: with marks typed and not saved, the marking page stays up and says they are signed out.
   saveMarks: (as: string, workId: string, marks: NewMark[]) =>

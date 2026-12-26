@@ -5,7 +5,7 @@
  * asked for again with each look. Logic only.
  */
 import { createWorkspace, type Workspace } from "../../../doc/workspace";
-import { pagesOf, withPages, type WorkspaceDocument } from "../../../doc/types";
+import type { WorkspaceDocument } from "../../../doc/types";
 import type { ClassBody } from "../../../../shared/classes";
 import type { StaffWork } from "../../../../shared/replies";
 import { ApiFailure } from "../api";
@@ -18,11 +18,14 @@ import { onNews, watchLive, type Watch } from "../sync/live";
 import { createReader } from "../sync/reader";
 import type { Transport } from "../sync/transport";
 import { lookSet } from "./open";
+import { samePages } from "./samePages";
 import { keepFresh } from "./watch";
 
 export interface BoardState {
   /** The student's board; null when it holds nothing or hasn't been read. */
   under: WorkspaceDocument | null;
+  /** The help written on their board (its own layer), read like it; null when there is none. */
+  help: WorkspaceDocument | null;
   /** The last try to read the student's board failed. */
   unread: boolean;
   /** Their answers, hand-in and the typed marks, as last asked. */
@@ -50,8 +53,9 @@ export interface MarkingBoard {
 
 export interface BoardParts {
   api?: Pick<typeof api, "class" | "students" | "staffWork">;
-  /** The student's board and the marks on it. */
+  /** The student's board, the help on it and the marks. */
   work?: Transport;
+  help?: Transport;
   marks?: Transport;
   open?: typeof openBoard;
   /** The live sockets. Missing with a transport given: none for it. */
@@ -76,13 +80,16 @@ export async function openMarkingBoard(
   const workspace = createWorkspace(() => false);
   const marksTransport = parts.marks ?? workTransport(userId, workId, "marks");
   const theirs = createReader(parts.work ?? workTransport(userId, workId));
+  // With the board's transport given and none for help, there is none.
+  const helpTransport = parts.help ?? (parts.work ? null : workTransport(userId, workId, "help"));
+  const helped = helpTransport && createReader(helpTransport);
   const viewed = canMark ? null : createReader(marksTransport);
   const watching = (given: Transport | undefined) => (parts.live !== undefined ? parts.live : given ? null : watchLive);
   const sync = canMark
     ? (parts.open ?? openBoard)(userId, marksBoard(workId), workspace, marksTransport, watching(parts.marks))
     : null;
 
-  let now: BoardState = { under: null, unread: false, work };
+  let now: BoardState = { under: null, help: null, unread: false, work };
   const set = lookSet(work);
   let asked = 0;
 
@@ -99,21 +106,15 @@ export async function openMarkingBoard(
   const listeners = new Set<() => void>();
   let closed = false;
 
-  /** The marks are on the same pages as the work: those the marks don't have yet are added (not a step to undo). */
-  function samePages(under: WorkspaceDocument) {
-    const { doc, load } = workspace.store.getState();
-    const have = new Set(pagesOf(doc).map((p) => p.id));
-    const missing = pagesOf(under).filter((p) => !have.has(p.id));
-    if (!missing.length) return;
-    // A marks board with no pages of its own has only the default one, which theirs names.
-    const own = (doc.pages ?? []).filter((p) => !pagesOf(under).some((u) => u.id === p.id));
-    load(withPages(doc, [...pagesOf(under), ...own]));
-  }
-
   let shownMarks: WorkspaceDocument | null = null;
 
   async function refresh({ first = false } = {}) {
-    const [read, latest] = await Promise.all([theirs.pull(), first ? work : latestWork()]);
+    const [readWork, readHelp, latest] = await Promise.all([
+      theirs.pull(),
+      helped ? helped.pull() : true,
+      first ? work : latestWork(),
+    ]);
+    const read = readWork && readHelp;
     if (closed) return;
     if (viewed) {
       await viewed.pull();
@@ -125,9 +126,10 @@ export async function openMarkingBoard(
     }
     if (closed) return;
     const under = theirs.doc();
-    if (under) samePages(under);
-    if (under !== now.under || read === now.unread || latest !== now.work) {
-      now = { under, unread: !read, work: latest };
+    if (under) samePages(workspace, under);
+    const help = helped ? helped.doc() : null;
+    if (under !== now.under || help !== now.help || read === now.unread || latest !== now.work) {
+      now = { under, help, unread: !read, work: latest };
       listeners.forEach((listener) => listener());
     }
   }
@@ -140,9 +142,10 @@ export async function openMarkingBoard(
   if (!canMark) workspace.actions.setReadOnly(true);
 
   const stopLooking = keepFresh(() => refresh(), parts.lookEvery ?? LOOK_EVERY);
-  // Their board, and for someone who only looks, the marks: read again when there is something new.
+  // Their board, the help on it and, for someone who only looks, the marks: read again when there is something new.
   const layers = [
     { watch: watching(parts.work), layer: undefined },
+    { watch: helped ? watching(parts.help ?? parts.work) : null, layer: "help" as const },
     { watch: canMark ? null : watching(parts.marks), layer: "marks" as const },
   ];
   const stops = layers.flatMap(({ watch, layer }) =>

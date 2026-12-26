@@ -1,8 +1,9 @@
 /**
- * The boards behind the wall's tiles: each student's work, read (never written) through the same reader as a marking
- * board. Only a tile that can be seen is kept up: a poke about one that can't is remembered and read when it comes into
+ * The boards behind the wall's tiles: each student's work, with the help written on it over it, read (never written)
+ * through the same reader as a marking board. Only a tile that can be seen is kept up: a poke about one that can't is remembered and read when it comes into
  * view, and a poked board is read at most every `gap` ms. Logic only.
  */
+import { mergeDocs } from "../../../doc/pages";
 import type { WorkspaceDocument } from "../../../doc/types";
 import type { StaffWork } from "../../../../shared/replies";
 import type { QuestionSetStore } from "../questions/set";
@@ -32,6 +33,8 @@ export interface Thumbs {
   seen(workId: string, on: boolean): void;
   /** The room says this work has a change. */
   poke(workId: string, seq: number): void;
+  /** The room says this work has new help on it. */
+  helped(workId: string, n: number): void;
   /** The room says this work has new answers. */
   answersIn(workId: string, n: number): void;
   /** Reads again what can be seen (back from being away, pokes may have been missed). */
@@ -43,6 +46,7 @@ export function createThumbs(
   transport: (workId: string) => Pick<Transport, "pull">,
   gap = THUMB_GAP,
   work?: (workId: string) => Promise<StaffWork>,
+  help?: (workId: string) => Pick<Transport, "pull">,
 ): Thumbs {
   let closed = false;
   let running = 0;
@@ -61,6 +65,10 @@ export function createThumbs(
 
   function entry(workId: string) {
     const reader = createReader(transport(workId));
+    const helpReader = help ? createReader(help(workId)) : null;
+    let readWork: WorkspaceDocument | null = null;
+    let readHelp: WorkspaceDocument | null = null;
+    let heardHelp = 0;
     const listeners = new Set<() => void>();
     let shown: WorkspaceDocument | null = null;
     let visible = false;
@@ -74,11 +82,14 @@ export function createThumbs(
             stale = true;
             return;
           }
-          const read = await reader.pull();
-          if (!read) stale = true;
-          const doc = reader.doc();
-          if (doc !== shown) {
-            shown = doc;
+          const [read, readToo] = await Promise.all([reader.pull(), helpReader ? helpReader.pull() : true]);
+          if (!read || !readToo) stale = true;
+          const theirs = reader.doc();
+          const added = helpReader?.doc() ?? null;
+          if (theirs !== readWork || added !== readHelp) {
+            readWork = theirs;
+            readHelp = added;
+            shown = mergeDocs(theirs, added);
             listeners.forEach((listener) => listener());
           }
         }),
@@ -128,6 +139,12 @@ export function createThumbs(
         if (on && stale) read();
         if (on && oldAnswers) readAnswers();
       },
+      helped(n: number) {
+        if (n <= heardHelp) return;
+        heardHelp = n;
+        if (visible) read();
+        else stale = true;
+      },
       answersIn(n: number) {
         if (n <= heardAnswers) return;
         heardAnswers = n;
@@ -164,6 +181,7 @@ export function createThumbs(
     doc: (workId) => entries.get(workId)?.doc() ?? null,
     answered: (workId) => entries.get(workId)?.answered() ?? null,
     answersIn: (workId, n) => of(workId).answersIn(n),
+    helped: (workId, n) => of(workId).helped(n),
     subscribe(workId, listener) {
       const { listeners } = of(workId);
       listeners.add(listener);

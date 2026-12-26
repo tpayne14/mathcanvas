@@ -692,6 +692,15 @@ describe("a student's test that turns the calculator and hints off", () => {
     expect(say("x box hint")).toEqual({ ok: false, message: "Your teacher turned hints off." });
   });
 
+  it("shows and hides the teacher's marks in class work, and only there", () => {
+    const asked: boolean[] = [];
+    const work = setup({ teacherMarks: (show: boolean) => (asked.push(show), "Done.") } as never);
+    expect(work.say("hide marks")).toMatchObject({ ok: true, message: "Done." });
+    expect(work.say("show the marks")).toMatchObject({ ok: true });
+    expect(asked).toEqual([false, true]);
+    expect(setup({}).say("hide marks")).toEqual({ ok: false, message: "Your teacher's marks are only in class work." });
+  });
+
   it('tells the teacher "I\'m stuck" in class work, and only there', () => {
     const said: boolean[] = [];
     const work = setup({ stuck: (on: boolean) => (said.push(on), "Asked.") } as never);

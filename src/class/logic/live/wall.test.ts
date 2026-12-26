@@ -63,7 +63,7 @@ describe("the live screens' addresses", () => {
     expect(parsePath("/class/c1/live/w1/more")).toEqual({ name: "not-found" });
   });
 
-  it("sends a teacher's help to the student's work", () => {
-    expect(boardAddress("t", helpBoard("w1"))).toEqual({ path: "work/w1", as: "t", clocks: true });
+  it("sends a teacher's help to its own layer of the student's work", () => {
+    expect(boardAddress("t", helpBoard("w1"))).toEqual({ path: "work/w1", as: "t", clocks: true, layer: "help" });
   });
 });

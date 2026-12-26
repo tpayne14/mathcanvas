@@ -3,7 +3,7 @@ import { readAloudTextIn } from "../doc/describe";
 import { outlineOrder } from "../doc/frames";
 import { typeName } from "../doc/naming";
 import { pagesOf, type DocObject, type ObjectId, type WorkspaceDocument } from "../doc/types";
-import { backgroundSpeech, marksSpeech, pagePlace } from "../doc/pages";
+import { backgroundSpeech, helpSpeech, marksSpeech, pagePlace } from "../doc/pages";
 import { describeLikeTerms } from "../math/likeTerms";
 import { useSettings } from "../settings/settings";
 import { speak, speechSupported, stopSpeaking, useReading } from "./speech";
@@ -55,11 +55,22 @@ export function textForSeen(
   doc: WorkspaceDocument,
   page: ObjectId | undefined,
   backdrop: WorkspaceDocument | null | undefined,
-  { under, over }: { under?: WorkspaceDocument | null; over?: WorkspaceDocument | null },
+  {
+    under,
+    helped,
+    over,
+    helpTitle,
+  }: {
+    under?: WorkspaceDocument | null;
+    helped?: WorkspaceDocument | null;
+    over?: WorkspaceDocument | null;
+    helpTitle?: string;
+  },
 ): string {
   return [
     textForBoard(doc, page, backdrop),
     under ? backgroundSpeech(under).replace(/^Background/, "The student's work") : "",
+    helped ? helpSpeech(helped, helpTitle) : "",
     over ? marksSpeech(over) : "",
   ]
     .filter(Boolean)

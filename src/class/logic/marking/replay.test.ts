@@ -213,3 +213,23 @@ describe("answers in a replay", () => {
     expect(replay.answersAt(1)).toEqual({ q1: { text: "5" } });
   });
 });
+
+describe("a replay with a teacher's help", () => {
+  it("shows the help's changes as steps of their own, by time, over the work", () => {
+    const work = recorded(2);
+    const teacher = createWorkspace(() => false);
+    const { ydoc } = teacher.store.getState();
+    teacher.actions.addObjects([box(50)]);
+    const added = teacher.store.getState().doc.order.at(-1)!;
+    // Between the student's first change (at 2000) and their second (at 3000).
+    const help = [entry(1, Y.encodeStateAsUpdate(ydoc), { by: "t1", at: 2500, until: 2500, deviceUntil: 2500 })];
+    const replay = createReplay(work.entries, [], help);
+    expect(replay.steps.map((s) => s.by)).toEqual(["s1", "t1", "s1"]);
+    expect(replay.at(1).objects[added]).toBeUndefined();
+    expect(replay.at(2).order).toEqual([...work.boards[1]!.order, added]);
+    expect(replay.kind(2)).toBe("added");
+    expect(replay.at(3).order).toEqual([...work.boards[2]!.order, added]);
+    // And back.
+    expect(replay.at(1).objects[added]).toBeUndefined();
+  });
+});

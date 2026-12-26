@@ -79,3 +79,26 @@ describe("the wall's boards", () => {
     thumbs.close();
   });
 });
+
+describe("the help on a wall board", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("is read with the board, and again when the room says there is more", async () => {
+    const read: string[] = [];
+    const layer = (name: string) => () => ({
+      pull: async () => {
+        read.push(name);
+        return { kind: "updates" as const, updates: { latest: 0, more: false, updates: [] } };
+      },
+    });
+    const thumbs = createThumbs(layer("work"), 2000, undefined, layer("help"));
+    thumbs.seen("w", true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read.sort()).toEqual(["help", "work"]);
+    thumbs.helped("w", 1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(read).toHaveLength(4);
+    thumbs.close();
+  });
+});

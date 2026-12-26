@@ -54,3 +54,10 @@ export function timeSaid(time: TimeLeft): string {
 }
 
 export const MARKS_SHOWN = "Your teacher's marks are shown on your board.";
+export const HELP_SHOWN = "Your teacher wrote on your board to help.";
+export const HIDE_TEACHER = "Hide your teacher's marks";
+export const SHOW_TEACHER = "Show your teacher's marks";
+export const TEACHER_HIDDEN = "Your teacher's marks are hidden.";
+export const TEACHER_ADDED = "Your teacher added something. Show it?";
+export const SHOW_IT = "Show it";
+export const NOTHING_OF_TEACHERS = "Your teacher hasn't written anything on your board.";

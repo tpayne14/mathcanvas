@@ -29,6 +29,7 @@ function fake() {
       room: null,
       pokes: {},
       answered: {},
+      helped: {},
       shownSeq: null,
     }));
     let joined = 0;

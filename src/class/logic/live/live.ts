@@ -20,6 +20,8 @@ export interface LiveStore {
   pokes: Record<string, number>;
   /** Staff: how many times each student's work has been said to have new answers. */
   answered: Record<string, number>;
+  /** Staff: how many times each student's work has been said to have new help on it. */
+  helped: Record<string, number>;
   /** The number of the latest change to what is shown: read it again when this moves. */
   shownSeq: number | null;
 }
@@ -42,6 +44,7 @@ export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
     room: null,
     pokes: {},
     answered: {},
+    helped: {},
     shownSeq: null,
   }));
   // What this student has said, to say again.
@@ -93,6 +96,9 @@ export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
       });
     } else if (message.type === "shown") {
       store.setState({ shownSeq: message.seq });
+    } else if (message.type === "helped") {
+      const { workId } = message;
+      store.setState(({ helped }) => ({ helped: { ...helped, [workId]: (helped[workId] ?? 0) + 1 } }));
     } else if (message.type === "answers") {
       const { workId } = message;
       store.setState(({ answered }) => ({ answered: { ...answered, [workId]: (answered[workId] ?? 0) + 1 } }));
@@ -117,7 +123,7 @@ export function openLive({ classId, as, calls = api, connect }: LiveOptions) {
     close();
     stuck = false;
     answered = null;
-    store.setState({ connected: false, joined: 0, room: null, pokes: {}, answered: {}, shownSeq: null });
+    store.setState({ connected: false, joined: 0, room: null, pokes: {}, answered: {}, helped: {}, shownSeq: null });
   };
   const unlisten = onSignedOut(() => stop());
 

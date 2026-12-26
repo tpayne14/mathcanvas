@@ -134,6 +134,29 @@ export function referenceOn(
   return here.length ? liveView(pick(other, here), true) : null;
 }
 
+/**
+ * Two documents drawn and not written, as one: `top` over `bottom` (a student's work and the help on it, or the help and
+ * the marks over that). The pages of both are kept. Null when there is neither.
+ */
+export function mergeDocs(bottom: WorkspaceDocument | null, top: WorkspaceDocument | null): WorkspaceDocument | null {
+  if (!bottom || !top) return bottom ?? top;
+  const known = new Set((bottom.pages ?? []).map((p) => p.id));
+  const pages = [...(bottom.pages ?? []), ...(top.pages ?? []).filter((p) => !known.has(p.id))];
+  return {
+    ...bottom,
+    objects: { ...top.objects, ...bottom.objects },
+    order: [...bottom.order, ...top.order.filter((id) => !Object.hasOwn(bottom.objects, id))],
+    links: { ...top.links, ...bottom.links },
+    ...(pages.length > 0 && { pages }),
+  };
+}
+
+/** What is said for a teacher's help: "Your teacher's help: a note: 'Start with the 3'". */
+export function helpSpeech(help: WorkspaceDocument, title = HELP_TITLE): string {
+  return `${title}: ${help.order.map((id) => markWords(help.objects[id]!)).join(", ")}`;
+}
+export const HELP_TITLE = "Your teacher's help";
+
 /** What is said for a teacher's marks: "Your teacher's marks: a pen mark, a note: 'Check line 2'". */
 export function marksSpeech(marks: WorkspaceDocument): string {
   return `Your teacher's marks: ${marks.order.map((id) => markWords(marks.objects[id]!)).join(", ")}`;
