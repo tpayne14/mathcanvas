@@ -344,12 +344,16 @@ test("screenshots: the bank, a mat on the board", async ({ page }) => {
         ).length,
     ),
   ).toBe(0);
-  const outline = (await page.locator(".mc-selection-outline").first().boundingBox())!;
-  const card = (await page.getByTestId("tile-card").boundingBox())!;
-  expect(Math.abs(outline.x - card.x)).toBeLessThan(3);
-  expect(Math.abs(outline.y - card.y)).toBeLessThan(3);
-  expect(Math.abs(outline.width - card.width)).toBeLessThan(4);
-  expect(Math.abs(outline.height - card.height)).toBeLessThan(4);
+  // The first tile brings the sum's line above the mat, so the card moves, and the board follows it a frame or so
+  // later: both boxes are read again until they agree.
+  await expect(async () => {
+    const outline = (await page.locator(".mc-selection-outline").first().boundingBox())!;
+    const card = (await page.getByTestId("tile-card").boundingBox())!;
+    expect(Math.abs(outline.x - card.x)).toBeLessThan(3);
+    expect(Math.abs(outline.y - card.y)).toBeLessThan(3);
+    expect(Math.abs(outline.width - card.width)).toBeLessThan(4);
+    expect(Math.abs(outline.height - card.height)).toBeLessThan(4);
+  }).toPass();
   // Zero pairs are a labelled button, unavailable until a pair touches.
   await expect(page.getByRole("button", { name: "Remove zero pairs" })).toHaveAttribute("aria-disabled", "true");
   await page.screenshot({ path: `${SHOTS}/2-tile-mode-bank.png` });

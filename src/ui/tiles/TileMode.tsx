@@ -204,6 +204,11 @@ export function TileMode({ mat, link, actions, dark, onClose, canvas, read, hist
     dragRef.current = d;
     setDragState(d);
   };
+  // The same, for the zoom below, which must not run again just because the mat has faded in.
+  const shownRef = useRef(settled);
+  useEffect(() => {
+    shownRef.current = settled;
+  }, [settled]);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(true), FOCUS_MS + 60);
     return () => clearTimeout(timer);
@@ -266,6 +271,9 @@ export function TileMode({ mat, link, actions, dark, onClose, canvas, read, hist
     // The same room the card leaves, so the board's mat lies under the card.
     const side = area.width > 600 ? SIDE : MARGIN;
     canvas.current?.zoomToObject(mat.id, {
+      // Once the card is in sight it moves at once when the room changes (the sum's line appearing above it, say),
+      // so the board's mat does too rather than gliding after it.
+      atOnce: shownRef.current,
       margin: {
         left: area.left - board.left + side,
         right: board.right - area.right + side,

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cameraProblem } from "./camera";
 import { cardLink, cardFromScan, takeCardFromAddress } from "./cardLink";
-import { inHalves } from "./joining";
+import { api } from "./endpoints";
+import { inHalves, watchWaitingList } from "./joining";
 import { poll } from "./poll";
 import { qrPath, qrReader, qrSquares } from "./qr";
 
@@ -128,4 +129,68 @@ describe("asking every few seconds", () => {
 it("reads a code out in two halves", () => {
   expect(inHalves("ABC234")).toBe("ABC 234");
   expect(inHalves("ABCD2345")).toBe("ABCD 2345");
+});
+
+describe("the waiting list", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const later = <T>() => {
+    let done!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => (done = resolve));
+    return { promise, done };
+  };
+  const person = (id: string) => ({ id, name: id, studentId: null, askedAt: 0 });
+  const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+  beforeEach(() => {
+    vi.spyOn(api, "students").mockResolvedValue({ students: [] });
+  });
+
+  it("sends every answer, one at a time, though pressed while another is being sent", async () => {
+    vi.spyOn(api, "waiting").mockResolvedValue({ waiting: [] });
+    const first = later<never>();
+    const send = vi
+      .spyOn(api, "answer")
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(undefined as never);
+    const watching = watchWaitingList("c", vi.fn(), vi.fn());
+    const a = watching.answer("a", true);
+    const b = watching.answer("b", false);
+    expect(await watching.answer("a", false)).toBe(false);
+    await flush();
+    expect(send).toHaveBeenCalledTimes(1);
+    first.done(undefined as never);
+    expect(await Promise.all([a, b])).toEqual([true, true]);
+    expect(send.mock.calls.map((call) => [call[1], call[2]])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+    watching.stop();
+  });
+
+  it("goes on to the next answer after one that is refused", async () => {
+    vi.spyOn(api, "waiting").mockResolvedValue({ waiting: [] });
+    vi.spyOn(api, "answer")
+      .mockRejectedValueOnce(new Error("no"))
+      .mockResolvedValue(undefined as never);
+    const watching = watchWaitingList("c", vi.fn(), vi.fn());
+    const a = watching.answer("a", true);
+    const b = watching.answer("b", true);
+    await expect(a).rejects.toThrow("no");
+    expect(await b).toBe(true);
+    watching.stop();
+  });
+
+  it("drops a reply asked for before the one already shown", async () => {
+    const old = later<{ waiting: ReturnType<typeof person>[] }>();
+    vi.spyOn(api, "waiting").mockReturnValueOnce(old.promise).mockResolvedValue({ waiting: [] });
+    const show = vi.fn();
+    const watching = watchWaitingList("c", show, vi.fn());
+    await watching.look();
+    old.done({ waiting: [person("answered")] });
+    await flush();
+    expect(show.mock.calls.map(([now]) => now.waiting)).toEqual([[]]);
+    watching.stop();
+  });
 });

@@ -181,6 +181,8 @@ export interface CanvasController {
       margin: number | { left: number; right: number; top: number; bottom: number };
       top?: number;
       maxZoom?: number;
+      /** Without the glide, for keeping up with something that has just moved on the screen at once. */
+      atOnce?: boolean;
     },
   ): void;
   /**
