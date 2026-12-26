@@ -37,13 +37,17 @@ export function workWords(state: WorkState, board: Status, back: boolean): { wor
   return { words: `Saved${late ? "." : ""}${late}`, warn: false };
 }
 
-/** The test's time, for the screen: "18 minutes left, with your extra time". */
-export function timeWords(time: TimeLeft, extra: boolean): string {
+export const CLOCK_PAUSED = "Your test's clock is paused.";
+export const CLOCK_GOES_ON = "Your test's clock is going again.";
+
+/** The test's time, for the screen: "18 minutes left, with your extra time", "Paused: …" while the clock stands. */
+export function timeWords(time: TimeLeft, extra: boolean, paused = false): string {
   const left =
     time.total >= 60
       ? `${Math.ceil(time.total / 60)} ${Math.ceil(time.total / 60) === 1 ? "minute" : "minutes"} left`
       : `${time.total} ${time.total === 1 ? "second" : "seconds"} left`;
-  return extra ? `${left}, with your extra time` : left;
+  const words = extra ? `${left}, with your extra time` : left;
+  return paused ? `Paused: ${words}` : words;
 }
 
 /** What is read out as the time goes (only now and then: see `worthSaying`). */

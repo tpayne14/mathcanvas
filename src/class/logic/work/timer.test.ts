@@ -70,6 +70,57 @@ describe("the clock", () => {
     expect(over).toHaveBeenCalledTimes(2);
   });
 
+  it("stops while the class is paused, and goes on with what was left", () => {
+    const { timer, seen, over } = start();
+    timer.setFromServer(10_000);
+    vi.advanceTimersByTime(4000);
+    timer.setPaused(true);
+    vi.advanceTimersByTime(60_000);
+    expect(timer.left()).toBe(6000);
+    expect(over).not.toHaveBeenCalled();
+    const ticks = seen.length;
+    vi.advanceTimersByTime(60_000);
+    expect(seen).toHaveLength(ticks);
+    timer.setPaused(false);
+    expect(timer.left()).toBe(6000);
+    vi.advanceTimersByTime(5000);
+    expect(timer.left()).toBe(1000);
+    vi.advanceTimersByTime(1000);
+    expect(over).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the server's word while paused as what is left", () => {
+    const { timer } = start();
+    timer.setPaused(true);
+    // Set only now, as when the work is opened during a pause; sent a while ago.
+    vi.advanceTimersByTime(5000);
+    timer.setFromServer(30_000, 1000);
+    vi.advanceTimersByTime(5000);
+    expect(timer.left()).toBe(30_000);
+    timer.setFromServer(45_000);
+    expect(timer.left()).toBe(45_000);
+    timer.setPaused(false);
+    vi.advanceTimersByTime(1000);
+    expect(timer.left()).toBe(44_000);
+  });
+
+  it("doesn't take the pause out of an answer asked for during it that came after", () => {
+    const { timer } = start();
+    timer.setFromServer(30_000);
+    timer.setPaused(true);
+    vi.advanceTimersByTime(20_000);
+    timer.setPaused(false);
+    timer.setFromServer(30_000, 1000);
+    expect(timer.left()).toBe(30_000);
+  });
+
+  it("runs out at once if nothing was left, paused or not", () => {
+    const { timer, over } = start();
+    timer.setPaused(true);
+    timer.setFromServer(0);
+    expect(over).toHaveBeenCalledTimes(1);
+  });
+
   it("stop ends ticking", () => {
     const { timer, seen } = start();
     timer.setFromServer(5000);

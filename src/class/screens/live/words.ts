@@ -7,6 +7,7 @@ export const PRESENCE: Record<Presence, string> = {
   away: "Away",
 };
 
+export const PAUSE_CLOCKS = "Timed tests stop their clocks while paused.";
 export const PAUSED_NOTE = "All screens are paused. Students see their own board, dimmed, with your message.";
 export const SUPPORTS_NOTE = "These are math tools. Access supports, like read aloud, are never switched off.";
 export const CONNECTING = "Connecting to the class…";

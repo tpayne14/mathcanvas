@@ -18,7 +18,7 @@
  *   view brings results, tries, keys (once released) and the mode, and leaves the answers alone.
  * - Read-only: handed-in work that locks, a locked work, and a test whose time ran out make the board read-only
  *   (`actions.setReadOnly`), and the set goes to "look". Changes from the server still arrive. So does a pause of the
- *   class (`setPaused`), which lifts again.
+ *   class (`setPaused`), which lifts again. While it lasts a test's clock stands still.
  * - The teacher's marks on the board are another layer (`marks`), read with every look and drawn over the student's
  *   board, never written by the student. The server alone says when they may be seen: until then it has nothing.
  * - Live sockets (L1a) say when the board, or the marks once they may be seen, have something new.
@@ -84,7 +84,10 @@ export interface OpenWork {
   state(): WorkState;
   subscribe(listener: () => void): () => void;
   setOne(on: boolean): void;
-  /** The class is paused: the board and the questions can't be changed until it lifts. Nothing is lost. */
+  /**
+   * The class is paused: the board and the questions can't be changed until it lifts, and a test's clock stops. Nothing
+   * is lost.
+   */
   setPaused(on: boolean): void;
   go(delta: number): void;
   goTo(id: string): void;
@@ -522,8 +525,11 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
       // What was typed just before is kept as an answer first.
       if (on) flushSettled();
       paused = on;
+      timer.setPaused(on);
       apply();
       emit();
+      // A test's end has moved by the server's clock: what is left is asked again.
+      if (held.settings.test?.minutes) void refresh();
     },
     setOne(on) {
       one = on;

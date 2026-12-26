@@ -57,6 +57,9 @@ describe("a test's time, in words", () => {
     expect(timeWords(at(60), false)).toBe("1 minute left");
     expect(timeWords(at(30), false)).toBe("30 seconds left");
   });
+  it("says when the clock stands still", () => {
+    expect(timeWords(at(90), true, true)).toBe("Paused: 2 minutes left, with your extra time");
+  });
   it("says whole minutes and the last seconds out loud", () => {
     expect(timeSaid(at(120))).toBe("2 minutes left");
     expect(timeSaid(at(60))).toBe("1 minute left");

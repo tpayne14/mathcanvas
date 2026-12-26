@@ -231,7 +231,7 @@ export function statusOf(work: Loaded): WorkStatus {
 
 /** When changes by the student stopped being taken, or null while they are. Compared with when a change was made. */
 export function lockedSince(work: Loaded, now: number): number | null {
-  const { settings, handIn, row } = work;
+  const { settings, handIn } = work;
   const times: number[] = [];
   if (handIn && changesLocked(settings)) times.push(handIn.madeAt);
   const { deadline } = work;

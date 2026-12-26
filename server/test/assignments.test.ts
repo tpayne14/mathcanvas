@@ -626,7 +626,10 @@ describe("a test", () => {
     expect(await pauses()).toEqual([{ started_at: expect.any(Number), ended_at: null }]);
     // As if opened 20 minutes ago and paused one minute in.
     await openedAgo(samWork, 20 * minute);
-    await school.db.prepare("UPDATE class_pauses SET started_at = ?1").bind(Date.now() - 19 * minute).run();
+    await school.db
+      .prepare("UPDATE class_pauses SET started_at = ?1")
+      .bind(Date.now() - 19 * minute)
+      .run();
     const stopped = await see(sam.browser, samWork);
     expect(stopped.locked).toBe(false);
     expect(Math.abs(stopped.timeLeft! - 9 * minute)).toBeLessThan(5_000);

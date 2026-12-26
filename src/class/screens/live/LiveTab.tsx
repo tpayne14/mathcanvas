@@ -26,7 +26,7 @@ import { Problem, Select, WRAP } from "../ui";
 import { PauseDialog, ShowBoardDialog, ToolsDialog } from "./Controls";
 import { AskDialog, Answers } from "./Question";
 import { Tile } from "./Tile";
-import { CONNECTED, CONNECTING, PAUSED_NOTE } from "./words";
+import { CONNECTED, CONNECTING, PAUSE_CLOCKS, PAUSED_NOTE } from "./words";
 
 const HINT = { kind: "mode", mode: "live" } as const;
 const BANNER = "flex flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius) bg-warn-bg p-3";
@@ -218,6 +218,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
           Quick question
         </Button>
       </div>
+      <p className="m-0 text-muted">{PAUSE_CLOCKS}</p>
       <Problem failure={open ? null : action.failure} />
       {room?.question ? (
         <Answers

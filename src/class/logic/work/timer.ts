@@ -1,6 +1,6 @@
 /**
  * A test's time left. The server says it (`timeLeft`, extra time already in); between its answers the device's own
- * clock carries it on, offline too. Pure logic: the clock and the scheduler are passed in, so tests run it on fake ones.
+ * clock carries it on, offline too. It stops while the class is paused. Pure logic: the clock and the scheduler are passed in, so tests run it on fake ones.
  */
 
 export interface TimeLeft {
@@ -28,6 +28,11 @@ export interface Timer {
    * it defaults to now). Null: no limit. After the time ran out, more time from the server starts it again.
    */
   setFromServer(timeLeft: number | null, at?: number): void;
+  /**
+   * The class is paused, or no longer: what is left stays as it is until it lifts. The server's word still counts
+   * meanwhile.
+   */
+  setPaused(on: boolean): void;
   /** Milliseconds left now; null: no limit, or not set yet. */
   left(): number | null;
   /** Whether a limit is set. */
@@ -59,12 +64,17 @@ export function createTimer(options: TimerOptions): Timer {
   /** When it runs out, on `now`'s clock. Null: no limit. */
   let end: number | null = null;
   let over = false;
+  /** What is left, held while the class is paused. */
+  let held: number | null = null;
+  let paused = false;
+  /** When the last pause lifted, on `now`'s clock. */
+  let resumedAt = -Infinity;
   let stopped = false;
   let handle: unknown;
   const listeners = new Set<(time: TimeLeft) => void>();
   const runOuts = new Set<() => void>();
 
-  const left = () => (end === null ? null : Math.max(0, end - now()));
+  const left = () => (end === null ? null : Math.max(0, paused ? held! : end - now()));
 
   function tell() {
     const time = timeOf(left());
@@ -82,6 +92,7 @@ export function createTimer(options: TimerOptions): Timer {
       runOuts.forEach((listener) => listener());
       return;
     }
+    if (paused) return;
     // To the moment the whole seconds shown go down by one.
     const wait = ms - (Math.ceil(ms / 1000) - 1) * 1000;
     handle = setTimer(
@@ -100,13 +111,31 @@ export function createTimer(options: TimerOptions): Timer {
       if (stopped) return;
       if (timeLeft === null) {
         end = null;
+        held = null;
         over = false;
         clearTimer(handle);
         handle = undefined;
         return;
       }
-      end = (at ?? now()) + Math.max(0, timeLeft);
+      // Asked before a pause lifted: none of the time until then was counted.
+      end = Math.max(at ?? now(), resumedAt) + Math.max(0, timeLeft);
+      held = paused ? Math.max(0, timeLeft) : null;
       if (left()! > 0) over = false;
+      tell();
+      plan();
+    },
+    setPaused(on) {
+      if (stopped || on === paused) return;
+      clearTimer(handle);
+      handle = undefined;
+      if (on) held = left();
+      else {
+        resumedAt = now();
+        if (end !== null) end = resumedAt + held!;
+        held = null;
+      }
+      paused = on;
+      if (end === null) return;
       tell();
       plan();
     },
