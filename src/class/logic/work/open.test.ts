@@ -325,6 +325,20 @@ describe("a test's clock", () => {
   });
 });
 
+describe("a pause of the class", () => {
+  it("freezes the board and the questions, keeps what was typed, and lifts", async () => {
+    const { work } = await start(new StudentServer());
+    work.set.getState().answer(Q1, text("9"));
+    work.setPaused(true);
+    expect(work.board.workspace.store.getState().readOnly).toBe(true);
+    expect(work.set.getState().mode).toBe("look");
+    work.setPaused(false);
+    expect(work.board.workspace.store.getState().readOnly).toBe(false);
+    expect(work.set.getState().mode).toBe("answer");
+    expect(work.set.getState().answers[Q1]).toEqual(text("9"));
+  });
+});
+
 describe("handing in", () => {
   it("keeps settled answers, hands in the round, and stops answering where it locks", async () => {
     const server = new StudentServer();

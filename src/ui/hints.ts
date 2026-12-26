@@ -32,7 +32,18 @@ export const EDITORS = [
   "sticker",
 ] as const;
 export type EditorKind = (typeof EDITORS)[number];
-export const MODES = ["geometry", "graphing", "solving", "background", "tiles", "work", "marks", "replay"] as const;
+export const MODES = [
+  "geometry",
+  "graphing",
+  "solving",
+  "background",
+  "tiles",
+  "work",
+  "marks",
+  "replay",
+  "paused",
+  "shown",
+] as const;
 export type ModeKind = (typeof MODES)[number];
 
 export type HintContext =
@@ -165,6 +176,9 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   // A teacher over a student's work (Phase 3, Q4b).
   // Replay of a student's work (Q4c): the controls are at the bottom; the slider has its own keys.
   replay: [words("Play or step through"), key("Arrows", "move the slider")],
+  // A live lesson, on a student's page.
+  paused: [words("Paused by your teacher"), words("Read aloud and settings still work")],
+  shown: [words("Your teacher's screen: look, or listen to it"), words("Back to my work leaves it")],
   marks: [words("Draw or add a note to mark"), words("their work underneath can't be changed")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [

@@ -20,4 +20,4 @@ export function useHintsAllowed(): boolean {
 }
 
 /** What is said when a hint is asked for in a test that doesn't allow them. */
-export const HINTS_OFF = "Your teacher turned hints off for this test.";
+export const HINTS_OFF = "Your teacher turned hints off.";

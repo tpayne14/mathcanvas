@@ -108,15 +108,15 @@ test("a test without the calculator or hints refuses them; the profile gives the
   await student.keyboard.press("Escape");
   const none = await objectCount(student);
   await say(student, "add a calculator");
-  await expect(student.getByText("Your teacher turned the calculator off for this test.").first()).toBeVisible();
+  await expect(student.getByText("Your teacher turned the calculator off.").first()).toBeVisible();
   await say(student, "calculate 3 times 4");
-  await expect(student.getByText("Your teacher turned the calculator off for this test.").first()).toBeVisible();
+  await expect(student.getByText("Your teacher turned the calculator off.").first()).toBeVisible();
   expect(await objectCount(student)).toBe(none);
   // Hints: an X-box can be made, but its hint is not given.
   await say(student, "make an x box for x squared plus 5x plus 6");
   await expect.poll(() => objectCount(student)).toBe(none + 1);
   await say(student, "x box hint");
-  await expect(student.getByText("Your teacher turned hints off for this test.").first()).toBeVisible();
+  await expect(student.getByText("Your teacher turned hints off.").first()).toBeVisible();
 
   // The profile gives both: the calculator is offered and the hint given.
   await setSupports(page, maya.id, 1, { calculator: true, hints: true });

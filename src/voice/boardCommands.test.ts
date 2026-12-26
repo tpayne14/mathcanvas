@@ -666,7 +666,7 @@ describe("a student's test that turns the calculator and hints off", () => {
 
   it("refuses a calculator, said or typed, and a sum that would add one", () => {
     const { say, count } = setup({ noCalculator: true });
-    const off = { ok: false, message: "Your teacher turned the calculator off for this test." };
+    const off = { ok: false, message: "Your teacher turned the calculator off." };
     expect(say("add a calculator")).toEqual(off);
     expect(say("calculate 3 times 4")).toEqual(off);
     expect(count("calculator")).toBe(0);
@@ -687,7 +687,19 @@ describe("a student's test that turns the calculator and hints off", () => {
       ok: true,
       message: expect.not.stringContaining("Multiply"),
     });
-    expect(say("x box hint")).toEqual({ ok: false, message: "Your teacher turned hints off for this test." });
+    expect(say("x box hint")).toEqual({ ok: false, message: "Your teacher turned hints off." });
+  });
+
+  it('tells the teacher "I\'m stuck" in class work, and only there', () => {
+    const said: boolean[] = [];
+    const work = setup({ stuck: (on: boolean) => (said.push(on), "Asked.") } as never);
+    expect(work.say("I'm stuck")).toMatchObject({ ok: true, message: "Asked." });
+    expect(work.say("I'm not stuck any more")).toMatchObject({ ok: true });
+    expect(said).toEqual([true, false]);
+    expect(setup({}).say("I'm stuck")).toEqual({
+      ok: false,
+      message: "Asking your teacher for help is only in class work.",
+    });
   });
 
   it("changes nothing without a keeper", () => {
