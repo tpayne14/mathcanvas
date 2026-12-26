@@ -1,0 +1,117 @@
+/**
+ * The boards behind the wall's tiles: each student's work, read (never written) through the same reader as a marking
+ * board. Only a tile that can be seen is kept up: a poke about one that can't is remembered and read when it comes into
+ * view, and a poked board is read at most every `gap` ms. Logic only.
+ */
+import type { WorkspaceDocument } from "../../../doc/types";
+import { createReader } from "../sync/reader";
+import { pokedFetches } from "../sync/live";
+import type { Transport } from "../sync/transport";
+
+export const THUMB_GAP = 2000;
+/** How many are read at once, so a full wall doesn't ask for everything together. */
+const AT_ONCE = 4;
+
+export interface Thumbs {
+  /** What is read of this work now; null when nothing is, or nothing has been written. */
+  doc(workId: string): WorkspaceDocument | null;
+  subscribe(workId: string, listener: () => void): () => void;
+  /** Whether its tile can be seen. */
+  seen(workId: string, on: boolean): void;
+  /** The room says this work has a change. */
+  poke(workId: string, seq: number): void;
+  /** Reads again what can be seen (back from being away, pokes may have been missed). */
+  again(): void;
+  close(): void;
+}
+
+export function createThumbs(transport: (workId: string) => Pick<Transport, "pull">, gap = THUMB_GAP): Thumbs {
+  let closed = false;
+  let running = 0;
+  const queue: (() => void)[] = [];
+  /** At most AT_ONCE reads at a time. */
+  async function turn<T>(run: () => Promise<T>): Promise<T> {
+    if (running >= AT_ONCE) await new Promise<void>((go) => queue.push(go));
+    running++;
+    try {
+      return await run();
+    } finally {
+      running--;
+      queue.shift()?.();
+    }
+  }
+
+  function entry(workId: string) {
+    const reader = createReader(transport(workId));
+    const listeners = new Set<() => void>();
+    let shown: WorkspaceDocument | null = null;
+    let visible = false;
+    /** Something may be newer than what was read, and the tile wasn't in view to read it. */
+    let stale = true;
+    let latest = -1;
+    const fetches = pokedFetches(
+      () =>
+        turn(async () => {
+          if (closed || !visible) {
+            stale = true;
+            return;
+          }
+          const read = await reader.pull();
+          if (!read) stale = true;
+          const doc = reader.doc();
+          if (doc !== shown) {
+            shown = doc;
+            listeners.forEach((listener) => listener());
+          }
+        }),
+      gap,
+    );
+    const read = () => {
+      stale = false;
+      fetches.poke(null);
+    };
+    return {
+      listeners,
+      doc: () => shown,
+      seen(on: boolean) {
+        visible = on;
+        if (on && stale) read();
+      },
+      poke(seq: number) {
+        if (seq <= latest) return;
+        latest = seq;
+        if (visible) read();
+        else stale = true;
+      },
+      again() {
+        if (visible) read();
+        else stale = true;
+      },
+      stop: () => fetches.stop(),
+    };
+  }
+
+  const entries = new Map<string, ReturnType<typeof entry>>();
+  const of = (workId: string) => {
+    let found = entries.get(workId);
+    if (!found) entries.set(workId, (found = entry(workId)));
+    return found;
+  };
+
+  return {
+    doc: (workId) => entries.get(workId)?.doc() ?? null,
+    subscribe(workId, listener) {
+      const { listeners } = of(workId);
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    seen: (workId, on) => of(workId).seen(on),
+    poke: (workId, seq) => of(workId).poke(seq),
+    again: () => entries.forEach((e) => e.again()),
+    close() {
+      closed = true;
+      entries.forEach((e) => e.stop());
+      entries.clear();
+    },
+  };
+}

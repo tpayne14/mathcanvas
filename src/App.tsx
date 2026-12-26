@@ -254,6 +254,10 @@ export interface BoardKeeper {
   work?: boolean;
   /** A teacher marking a student's work: the board holds the marks, and the key hint says so. */
   marks?: boolean;
+  /** A teacher writing on a student's work from the live screens: the key hint says so. */
+  help?: boolean;
+  /** Said at the top of the board for as long as it is open. */
+  banner?: ReactNode;
   /** A board that is only watched (replay of a student's work): no tool dock, and the key hint says how to replay. */
   viewOnly?: boolean;
   /** Drawn under the board and out of reach: the student's work a teacher is marking. */
@@ -1822,7 +1826,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                                   ? { kind: "mode", mode: "work" }
                                   : keeper?.marks && shownTool === "select"
                                     ? { kind: "mode", mode: "marks" }
-                                    : { kind: "tool", tool: shownTool };
+                                    : keeper?.help && shownTool === "select"
+                                      ? { kind: "mode", mode: "help" }
+                                      : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;
@@ -1943,6 +1949,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         {fileError}
                       </p>
                     ) : null}
+                    {keeper?.banner}
                     <FocusBanner doc={doc} select={actions.select} />
                     <ReadingStrip />
                   </div>

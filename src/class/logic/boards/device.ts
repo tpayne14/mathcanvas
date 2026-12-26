@@ -32,6 +32,10 @@ export function browserParts(): Pick<SyncOptions, "backup" | "locks"> {
 const MARKS = "marks-";
 export const marksBoard = (workId: string) => `${MARKS}${workId}`;
 
+/** A student's board opened from the live screens: the teacher's changes to the work itself wait under this id. */
+const HELP = "help-";
+export const helpBoard = (workId: string) => `${HELP}${workId}`;
+
 /** Where a student's work is (and a teacher's marks on it, in their own layer). */
 export const workAddress = (as: string, workId: string, layer?: "marks"): Address => ({
   path: `work/${encodeURIComponent(workId)}`,
@@ -43,10 +47,12 @@ export const workAddress = (as: string, workId: string, layer?: "marks"): Addres
 export const workTransport = (as: string, workId: string, layer?: "marks") =>
   transportTo(workAddress(as, workId, layer));
 
-/** Where anything in a teacher's queue is: one of their boards, or their marks on a work. */
+/** Where anything in a teacher's queue is: one of their boards, their marks on a work, or their help on one. */
 export const boardAddress = (userId: string, boardId: string): Address =>
   boardId.startsWith(MARKS)
     ? workAddress(userId, boardId.slice(MARKS.length), "marks")
-    : { path: `boards/${encodeURIComponent(boardId)}`, as: userId };
+    : boardId.startsWith(HELP)
+      ? workAddress(userId, boardId.slice(HELP.length))
+      : { path: `boards/${encodeURIComponent(boardId)}`, as: userId };
 
 export const boardTransport = (userId: string, boardId: string) => transportTo(boardAddress(userId, boardId));

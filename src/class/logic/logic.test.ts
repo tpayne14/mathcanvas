@@ -52,10 +52,10 @@ describe("a class's name and dates", () => {
 
 describe("what is offered", () => {
   it("follows the role, and ends with the class", () => {
-    expect(may(cls(), NOW)).toEqual({ change: true, manage: true, mark: true });
-    expect(may(cls({ role: "aide" }), NOW)).toEqual({ change: false, manage: false, mark: true });
-    expect(may(cls({ role: null }), NOW)).toEqual({ change: false, manage: false, mark: false });
-    expect(may(cls({ status: "ended" }), NOW)).toEqual({ change: false, manage: true, mark: false });
+    expect(may(cls(), NOW)).toEqual({ change: true, manage: true, live: true, mark: true });
+    expect(may(cls({ role: "aide" }), NOW)).toEqual({ change: false, manage: false, live: true, mark: true });
+    expect(may(cls({ role: null }), NOW)).toEqual({ change: false, manage: false, live: false, mark: false });
+    expect(may(cls({ status: "ended" }), NOW)).toEqual({ change: false, manage: true, live: false, mark: false });
     expect(isOpen(cls({ endsOn: todayFor(NOW) }), NOW)).toBe(true);
     expect(isOpen(cls({ endsOn: "2027-03-14" }), NOW)).toBe(false);
     expect(isOpen(cls({ deleteOn: "2027-03-14" }), NOW)).toBe(false);
