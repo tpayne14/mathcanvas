@@ -212,10 +212,11 @@ function isTextEntry(target: EventTarget | null): boolean {
 /** A drawer on a phone starts under the top row (menu, search, Aa), which stays on screen over it. */
 /**
  * Where the floating Board panel sits (Track Q, Q5): under the top row, 8 px in from the right edge, as tall as its
- * content up to the room above the bottom-right island (page bar, undo and redo; measured, `--mc-island-top`), so it never covers it. Its body scrolls inside.
+ * content up to the room above the bottom-right island (page bar, undo and redo; measured, `--mc-island-top`), so it
+ * never covers it, nor a tool's style bar that reaches under it (`--mc-panel-floor`, useCramped). Its body scrolls inside.
  */
 const PANEL_PLACE =
-  "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(var(--mc-island-top,calc(100%-var(--mc-size-target)-4rem))-var(--mc-size-target)-2.25rem-var(--mc-size-gap))]";
+  "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(min(var(--mc-island-top,calc(100%-var(--mc-size-target)-4rem)),var(--mc-panel-floor,100dvh))-var(--mc-size-target)-2.25rem-var(--mc-size-gap))]";
 const PHONE_DRAWER = "pt-[calc(var(--mc-size-target)+2rem)]";
 /** With the rows in trays (useCramped), the panel sits between them; a phone's drawer scrolls as a whole. */
 const PANEL_PLACE_CRAMPED = "top-(--mc-panel-top) max-h-(--mc-panel-max)";
