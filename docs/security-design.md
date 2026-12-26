@@ -22,7 +22,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 **What stays the same:**
 
 - A display name is the only personal detail stored about a student. There are no student emails, passwords, birthdays, photos, voices or locations, and no analytics or third-party scripts.
-- Deletion in one click, 72-hour breach notice, and the strict Content-Security-Policy and Trusted Types (section 8). Families get what the teacher prints or downloads.
+- Deletion in one click, a 72-hour breach notice (in the incident plan, a draft until a lawyer reviews it, `docs/legal/incident-plan.md`), and the strict Content-Security-Policy and Trusted Types (section 8). Families get what the teacher prints or downloads.
 - Hosting is in the US on Cloudflare, which stores the data, and the server gives student data to no other company. The exception is two browser features, on a student's work board too: voice input and online read-aloud voices send what is said or read to the browser's maker (Google, Microsoft or Apple). Sign-in uses no sign-in vendor beyond the teacher's own Google or Microsoft account (and later passkeys).
 
 **What's stored** (the plan for building it is [`phase3-plan.md`](phase3-plan.md), from the owner's answers of 22 December 2026):
