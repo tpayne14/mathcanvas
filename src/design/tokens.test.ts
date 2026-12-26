@@ -110,14 +110,14 @@ describe("design tokens", () => {
 
   const rem = (value: string | undefined) => Number(/^([\d.]+)rem$/.exec(value ?? "")?.[1] ?? NaN) * 16;
 
-  const SIZES: [string, number, number, number, number][] = [
-    // Button size, the target, the key action, the least space between targets and a swatch, in pixels.
-    ["compact", 40, 44, 4, 28],
-    ["accessible", 56, 56, 8, 44],
-    ["largest", 64, 64, 16, 56],
+  const SIZES: [string, number, number, number][] = [
+    // Button size, the target, the key action and the least space between targets, in pixels.
+    ["compact", 40, 44, 4],
+    ["accessible", 56, 56, 8],
+    ["largest", 64, 64, 16],
   ];
 
-  it.each(SIZES)("sizes buttons for the %s setting", (size, target, key, gap, swatch) => {
+  it.each(SIZES)("sizes buttons for the %s setting", (size, target, key, gap) => {
     const own = size === "compact" ? new Map<string, string>() : rules.get(`:root[data-targets="${size}"]`)!;
     expect(own, `a :root[data-targets="${size}"] rule`).toBeDefined();
     const props = new Map([...light, ...own]);
@@ -125,7 +125,8 @@ describe("design tokens", () => {
     // Done and the main action in a bar are at least 44px in every size.
     expect(rem(props.get("--mc-size-target-key"))).toBe(key);
     expect(rem(props.get("--mc-size-gap"))).toBe(gap);
-    expect(rem(props.get("--mc-size-swatch"))).toBe(swatch);
+    // A color swatch is pressed like any button, so it is as big.
+    expect(props.get("--mc-size-swatch")).toBe("var(--mc-size-target)");
   });
 
   it("makes Largest at least 64px, for eye gaze and head pointers (roadmap 2.3)", () => {

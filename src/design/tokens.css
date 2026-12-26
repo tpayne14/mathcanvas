@@ -57,7 +57,7 @@
   --mc-size-target: 2.5rem; /* 40px: the smallest thing anyone presses or types in */
   --mc-size-target-key: 2.75rem; /* 44px: Done, and the main action in a bar */
   --mc-size-gap: 0.25rem; /* 4px: the least space between two separate targets */
-  --mc-size-swatch: 1.75rem; /* 28px: a color swatch in a style bar */
+  --mc-size-swatch: var(--mc-size-target); /* a color swatch in a style bar: a target like any other button */
   --mc-size-icon: 1.35em; /* icons, beside or above their name */
 
   /* Sticky notes (Phase 2, P9): each color's card and the ink on it. The board draws the light ones (palette.ts);
@@ -203,14 +203,12 @@
   --mc-size-target: 3.5rem;
   --mc-size-target-key: 3.5rem;
   --mc-size-gap: 0.5rem;
-  --mc-size-swatch: 2.75rem;
 }
 
 :root[data-targets="largest"] {
   --mc-size-target: 4rem;
   --mc-size-target-key: 4rem;
   --mc-size-gap: 1rem;
-  --mc-size-swatch: 3.5rem;
 }
 
 :root[data-font="opendyslexic"] {

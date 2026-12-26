@@ -213,10 +213,11 @@ function isTextEntry(target: EventTarget | null): boolean {
 /** A drawer on a phone starts under the top row (menu, search, Aa), which stays on screen over it. */
 /**
  * Where the floating Board panel sits (Track Q, Q5): under the top row, 8 px in from the right edge, as tall as its
- * content up to the room above the bottom-right island (page bar, undo and redo; measured, `--mc-island-top`), so it never covers it. Its body scrolls inside.
+ * content up to the room above the bottom-right island (page bar, undo and redo; measured, `--mc-island-top`), so it
+ * never covers it, nor a tool's style bar that reaches under it (`--mc-panel-floor`, useCramped). Its body scrolls inside.
  */
 const PANEL_PLACE =
-  "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(var(--mc-island-top,calc(100%-var(--mc-size-target)-4rem))-var(--mc-size-target)-2.25rem-var(--mc-size-gap))]";
+  "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(min(var(--mc-island-top,calc(100%-var(--mc-size-target)-4rem)),var(--mc-panel-floor,100dvh))-var(--mc-size-target)-2.25rem-var(--mc-size-gap))]";
 const PHONE_DRAWER = "pt-[calc(var(--mc-size-target)+2rem)]";
 /** With the rows in trays (useCramped), the panel sits between them; a phone's drawer scrolls as a whole. */
 const PANEL_PLACE_CRAMPED = "top-(--mc-panel-top) max-h-(--mc-panel-max)";
@@ -240,6 +241,11 @@ export interface BoardKeeper {
   note: ReactNode;
   /** What goes on the board itself when something needs saying: small, as it shares the bottom with the zoom buttons. */
   warning: ReactNode;
+  /**
+   * Controls of its own, always there (Hand in, the replay): where the warning goes, but in a tray they scroll with the
+   * rest, where a warning floats so that it stays in sight.
+   */
+  controls?: ReactNode;
   /** This board's own menu items, in place of New board and Classes. */
   menuItems: MenuItem[];
   /** Rows of its own in the + menu, and what choosing one does, with where the board is looking. */
@@ -2025,7 +2031,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         : "flex flex-wrap items-end justify-between gap-2"
                     }`}
                   >
-                    <div className="flex flex-wrap items-end gap-2">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
                       {/* A pause leaves the words about the work, and gives its words the room. */}
                       {paused ? null : (
                         <ZoomBar
@@ -2039,9 +2045,14 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                       <RenamePageHost pages={pages} current={page} actions={actions} />
                       {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                       {keeper ? (
-                        <div data-save-warning="" className="pointer-events-auto self-center">
-                          {keeper.warning}
-                        </div>
+                        <>
+                          {keeper.controls ? (
+                            <div className="pointer-events-auto min-w-0 max-w-full self-center">{keeper.controls}</div>
+                          ) : null}
+                          <div data-save-warning="" className="pointer-events-auto self-center">
+                            {keeper.warning}
+                          </div>
+                        </>
                       ) : saveStatus === "unavailable" ? (
                         <div
                           data-save-warning=""
@@ -2240,7 +2251,8 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
                   />
                 ) : null}
-                {canvasReady && !boardInert && tool === "select" && selectedObjects.length ? (
+                {/* A board that is only watched has nothing to do to what is chosen, so no bar over it. */}
+                {canvasReady && !boardInert && !keeper?.viewOnly && tool === "select" && selectedObjects.length ? (
                   <ContextBar
                     objects={tool === "select" ? selectedObjects : []}
                     doc={doc}

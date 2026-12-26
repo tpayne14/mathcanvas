@@ -151,7 +151,8 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         {time && !ranOut && timeShown ? <span>{timeWords(time, extra)}</span> : null}
       </div>
     ),
-    warning: (
+    warning: null,
+    controls: (
       <div
         role="group"
         aria-label="Your work"

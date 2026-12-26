@@ -1,9 +1,20 @@
 // A teacher replaying a student's work (handoff step Q4c): the board change by change, to watch and not to change, with
 // play, pause, steps, a slider by keyboard, and the time of each change. Found by role and name.
-import type { Page, TestInfo } from "@playwright/test";
-import { chooseAdd, expectAccessible, openList, outlineItems } from "../e2e/helpers";
-import { findLayoutProblems } from "../scripts/check-overlap.mjs";
-import { api, button, expect, heading, link, press, schoolClass, signedIn, signedInStudent, test } from "./helpers";
+import type { Page } from "@playwright/test";
+import { chooseAdd, openList, outlineItems } from "../e2e/helpers";
+import {
+  api,
+  button,
+  checkScreen,
+  expect,
+  heading,
+  link,
+  press,
+  schoolClass,
+  signedIn,
+  signedInStudent,
+  test,
+} from "./helpers";
 import { giveWithBoxes } from "./workHelpers";
 
 const SUM = [{ prompt: "What is two and three?", answer: "5" }];
@@ -31,33 +42,6 @@ async function doWork(student: Page) {
     await student.keyboard.press("Escape");
   }
   await expect(where(student)).toContainText("Saved", { timeout: 30_000 });
-}
-
-/** Axe in every theme, and the replay's own controls with nothing overlapping or cut off, small and large. */
-async function replayFits(page: Page, testInfo: TestInfo) {
-  const html = page.locator("html");
-  for (const theme of ["dark", "high-contrast", "light"]) {
-    await html.evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
-    await expectAccessible(page, testInfo, `replay-${theme}`);
-  }
-  const size = page.viewportSize()!;
-  for (const width of [360, 768, 1366]) {
-    await page.setViewportSize({ width, height: 1600 });
-    for (const scale of ["1", "2"]) {
-      await html.evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
-      const problems = ((await findLayoutProblems(page)) as string[]).filter(
-        (p) =>
-          /Back one step|Forward one step|"Play|Step \d+ of|Speed|after they started|as it was given/.test(p) &&
-          !p.includes("and picture <svg") &&
-          // The one line at the top is the board's own, cut short with dots at the largest sizes as for every tool.
-          !/mc-key-hint|or step through|"Arrows"/.test(p),
-      );
-      if (problems.length) await page.screenshot({ path: testInfo.outputPath(`fit-${width}-${scale}.png`) });
-      expect(problems, `the replay at ${width} wide, text ${scale}00%`).toEqual([]);
-    }
-  }
-  await html.evaluate((el) => el.style.removeProperty("--mc-text-scale"));
-  await page.setViewportSize(size);
 }
 
 test("a student's work is replayed change by change, by the buttons, playing, and the slider", async ({
@@ -132,10 +116,12 @@ test("a student's work is replayed change by change, by the buttons, playing, an
   await outlineItems(page).last().click();
   await page.keyboard.press("Delete");
   await expect(outlineItems(page)).toHaveCount(4);
-  // Nothing chosen: a chosen object's bar floats by the object, wherever that is, over whatever is there.
+  // With the object still chosen (which brings no bar of its own on a board only watched), then with nothing chosen.
+  await expect(page.locator("[data-selection-bar]")).toHaveCount(0);
+  await checkScreen(page, testInfo, "replay-chosen");
   await page.keyboard.press("Escape");
   await expect(button(page, "Delete")).toHaveCount(0);
-  await replayFits(page, testInfo);
+  await checkScreen(page, testInfo, "replay");
 
   // The student's board is as it was.
   await student.reload();

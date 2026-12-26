@@ -82,16 +82,25 @@ function TooltipWithWords({ label, shortcut, placement = "top", children }: Tool
     }
   }, [anchor]);
 
-  // Placed centered on its control, flipped to the other side when there's no room, and kept on the screen.
+  // Placed centered on its control, flipped to the other side when there's no room, and kept on the screen. It
+  // follows its control while shown: a focused one can move (the window turned, the text size changed).
   useLayoutEffect(() => {
     if (!anchor || !tip.current) return;
-    const a = anchor.getBoundingClientRect();
-    const t = tip.current.getBoundingClientRect();
-    const fitsAbove = a.top - GAP - t.height >= EDGE;
-    const fitsBelow = a.bottom + GAP + t.height <= window.innerHeight - EDGE;
-    const above = placement === "top" ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
-    const left = Math.min(Math.max(a.left + a.width / 2 - t.width / 2, EDGE), window.innerWidth - t.width - EDGE);
-    setSpot({ left, top: above ? a.top - GAP - t.height : a.bottom + GAP });
+    let frame = 0;
+    const place = () => {
+      if (!tip.current) return;
+      const a = anchor.getBoundingClientRect();
+      const t = tip.current.getBoundingClientRect();
+      const fitsAbove = a.top - GAP - t.height >= EDGE;
+      const fitsBelow = a.bottom + GAP + t.height <= window.innerHeight - EDGE;
+      const above = placement === "top" ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
+      const left = Math.min(Math.max(a.left + a.width / 2 - t.width / 2, EDGE), window.innerWidth - t.width - EDGE);
+      const top = above ? a.top - GAP - t.height : a.bottom + GAP;
+      setSpot((was) => (was && was.left === left && was.top === top ? was : { left, top }));
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
   }, [anchor, placement, label, shortcut]);
 
   const child = children.props;
