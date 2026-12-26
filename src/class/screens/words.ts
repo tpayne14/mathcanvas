@@ -24,6 +24,7 @@ export const FAILURES: Record<Failure, string> = {
   full: "There is no room left online.",
   locked: "This is locked. The change was not taken.",
   internal: "Something went wrong on our side. Try again in a moment.",
+  demo: "In the demo, this isn't saved.",
 };
 
 export const REFUSALS: Record<SignInRefusal, string> = {

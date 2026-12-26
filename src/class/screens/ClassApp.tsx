@@ -6,7 +6,7 @@ import { Button, Dialog } from "../../ui/base";
 import { BigKeyboard } from "../../ui/math/BigKeyboard";
 import { DwellKeyboardPanel, ScanPanel } from "../../ui/shell/ScanPanel";
 import type { MeBody } from "../../../shared/auth";
-import { clearSearch, currentPath, parsePath, refusalFrom, subscribe, type Route } from "../logic/router";
+import { clearSearch, currentPath, inDemo, parsePath, refusalFrom, subscribe, type Route } from "../logic/router";
 import { loadSession, signOut, useSession, type Session } from "../logic/session";
 import { useStudent } from "../logic/student";
 import { viewingShown } from "../logic/live/rooms";
@@ -25,6 +25,7 @@ import { GoalPage } from "./goals/GoalPage";
 import { ReportBuilder } from "./goals/ReportBuilder";
 import { GoalScreen } from "./goals/useGoal";
 import { Failed, SignIn, Unavailable } from "./Entry";
+import { DemoBanner, License, NotInDemo } from "./License";
 import { StudentPages } from "./student/StudentPages";
 import { ShownBoard } from "./student/ShownBoard";
 import { useInRooms, useRooms } from "./student/useRooms";
@@ -138,26 +139,36 @@ function Pages() {
   const [refusal] = useState(() => refusalFrom(window.location.search));
   // The joining page is a student's: who the teacher is there is its own question.
   const joining = route.name === "join" || route.name === "student-work";
+  // The page without a license asks the server nothing, and the demo has its session already (logic/demo).
+  const license = route.name === "license";
+  const demo = inDemo();
   useEffect(() => {
-    if (joining) return;
+    if (joining || license || demo) return;
     clearSearch();
     void loadSession();
-  }, [joining]);
-  useSendWaiting(session.status === "signed-in" && !joining ? session.me.user.id : null);
+  }, [joining, license, demo]);
+  useSendWaiting(session.status === "signed-in" && !joining && !license && !demo ? session.me.user.id : null);
   return (
     <div
       data-class-area
       className="flex min-h-dvh flex-col bg-bg font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg"
     >
-      <Header session={joining ? null : session} route={route} />
+      <Header session={joining || license ? null : session} route={route} />
       {testSite ? (
         <p data-print="hide" className="m-0 px-2 pt-2 text-(length:--mc-text-sm) text-muted">
           Test site: made-up students only
         </p>
       ) : null}
+      {demo ? (
+        <DemoBanner
+          hint={route.name !== "live" && route.name !== "goals" && route.name !== "goal" && route.name !== "report"}
+        />
+      ) : null}
       <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path} data-scan-region="page" aria-label="Page">
         {joining ? (
           <StudentPages workId={route.name === "student-work" ? route.workId : undefined} />
+        ) : license ? (
+          <License />
         ) : (
           <Content session={session} route={route} refusal={refusal} />
         )}
@@ -200,6 +211,8 @@ function Content({
     );
   const { me } = session;
   switch (route.name) {
+    case "not-in-demo":
+      return <NotInDemo />;
     case "classes":
       return <Classes me={me} />;
     case "boards":
@@ -280,6 +293,8 @@ function Content({
 
 function Header({ session, route }: { session: Session | null; route: Route }) {
   const me = session?.status === "signed-in" ? session.me : null;
+  // In the demo, what belongs to a signed-in teacher isn't there.
+  const own = me && !inDemo();
   return (
     <header
       data-print="hide"
@@ -296,12 +311,12 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
             Classes
           </Go>
         ) : null}
-        {me ? (
+        {own ? (
           <Go to={{ name: "assignments" }} current={route.name === "assignments"}>
             Assignments
           </Go>
         ) : null}
-        {me ? (
+        {own ? (
           <Go to={{ name: "boards" }} current={route.name === "boards"}>
             My boards
           </Go>
@@ -321,7 +336,7 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
       </nav>
       <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
         <Display />
-        {me ? <Account me={me} /> : null}
+        {own ? <Account me={me} /> : null}
       </div>
     </header>
   );

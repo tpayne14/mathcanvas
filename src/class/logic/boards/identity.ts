@@ -4,8 +4,7 @@
  */
 import type { MeBody } from "../../../../shared/auth";
 import { parseMe } from "../../../../shared/replies";
-
-const KEY = "mathcanvas-class-me";
+import { TEACHER_KEY as KEY } from "../../../persistence/teacherDevice";
 
 export function rememberMe(me: MeBody): void {
   try {

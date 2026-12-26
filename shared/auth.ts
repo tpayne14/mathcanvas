@@ -18,7 +18,14 @@ export interface ProvidersBody {
 
 export interface MeBody {
   user: { id: string; name: string; email: string; owner: boolean };
-  organizations: { id: string; name: string; kind: "school" | "individual"; admin: boolean }[];
+  organizations: {
+    id: string;
+    name: string;
+    kind: "school" | "individual";
+    admin: boolean;
+    /** Whether its license is live. Optional: a server without licenses (before K1a) leaves it out. */
+    license?: { live: boolean };
+  }[];
 }
 
 export interface InvitationBody {

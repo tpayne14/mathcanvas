@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { announce } from "../../a11y/announcer";
 import { Button, Dialog } from "../../ui/base";
 import { FOCUS_RING, TARGET } from "../../ui/base/styles";
-import { navigate, pathOf, type Route } from "../logic/router";
+import { inDemo, navigate, pathOf, type Route } from "../logic/router";
 import type { Failure } from "../logic/api";
 import { setNotice, useNotice } from "./notice";
 import { FAILURES } from "./words";
@@ -74,7 +74,7 @@ export function Screen({
   const said = notice || carried;
   useEffect(() => {
     if (title === null) return;
-    document.title = `${page ? `${page}: ` : ""}${title} · MathCanvas`;
+    document.title = `${page ? `${page}: ` : ""}${title} · ${inDemo() ? "Demo · " : ""}MathCanvas`;
     if (focused.current) return;
     focused.current = true;
     heading.current?.focus();

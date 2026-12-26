@@ -6,9 +6,10 @@ import { parseErrorBody, type ApiErrorCode } from "../../../shared/api";
 
 /**
  * The server's own codes, and what it couldn't say: no internet, no server at this address (the site as it is before
- * classes are switched on), or an answer that isn't one of ours.
+ * classes are switched on), or an answer that isn't one of ours. `demo` is the demo class's (logic/demo): it keeps
+ * nothing of what would change it.
  */
-export type Failure = ApiErrorCode | "offline" | "unavailable" | "bad_response";
+export type Failure = ApiErrorCode | "offline" | "unavailable" | "bad_response" | "demo";
 
 export class ApiFailure extends Error {
   override name = "ApiFailure";
@@ -39,8 +40,9 @@ async function send(method: Method, path: string, body?: unknown): Promise<Respo
       // The server takes changing requests as JSON only (and the browser adds the Origin itself).
       ...(method !== "GET" && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }),
     });
-  } catch {
-    throw new ApiFailure("offline");
+  } catch (caught) {
+    // The demo class's stand-in says why itself (logic/demo).
+    throw caught instanceof ApiFailure ? caught : new ApiFailure("offline");
   }
 }
 

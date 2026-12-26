@@ -83,6 +83,8 @@ export function parseMe(value: unknown): MeBody {
         name: text(item.name),
         kind: among(item.kind, ["school", "individual"] as const),
         admin: flag(item.admin),
+        // Only what the screens read; a server without licenses leaves it out.
+        ...(item.license != null && { license: { live: flag(record(item.license).live) } }),
       };
     }),
   };

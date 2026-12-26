@@ -4,6 +4,10 @@ import { mayLeave, unsaved } from "./leave";
 
 export type Route =
   | { name: "classes" }
+  /** What the Class button opens for someone without a license. */
+  | { name: "license" }
+  /** In the demo class, a screen it doesn't have. */
+  | { name: "not-in-demo" }
   | { name: "new-class" }
   | { name: "approval"; organizationId: string }
   | { name: "approval-document" }
@@ -39,7 +43,19 @@ export type Route =
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** First words under /class that are never a class's id. */
-const RESERVED = ["new", "invite", "approval", "school", "boards", "board", "assignments", "assignment", "copy"];
+const RESERVED = [
+  "new",
+  "invite",
+  "approval",
+  "school",
+  "boards",
+  "board",
+  "assignments",
+  "assignment",
+  "copy",
+  "license",
+  "demo",
+];
 const CLASS_PAGES = {
   "": "students",
   add: "add-students",
@@ -60,7 +76,36 @@ const ASSIGNMENT_PAGES = {
   give: "assignment-give",
 } as const;
 
+/** The demo class (logic/demo) is the class area's screens under this address, with a made-up class behind them. */
+const DEMO = /^\/class\/demo(?=\/|$)/;
+
+export const inDemo = (pathname = typeof window === "undefined" ? "" : window.location.pathname) => DEMO.test(pathname);
+
+/** The screens the demo class has; a whole board (and what belongs to a signed-in teacher) isn't part of it. */
+const DEMO_SCREENS = new Set<Route["name"]>([
+  "classes",
+  "students",
+  "add-students",
+  "people",
+  "joining",
+  "class-settings",
+  "work",
+  "live",
+  "goals",
+  "goal",
+  "report",
+  "marking",
+  "approval-document",
+  "not-found",
+]);
+
 export function parsePath(pathname: string): Route {
+  if (!inDemo(pathname)) return parse(pathname);
+  const route = parse(pathname.replace(DEMO, "/class"));
+  return DEMO_SCREENS.has(route.name) ? route : { name: "not-in-demo" };
+}
+
+function parse(pathname: string): Route {
   const [area, first, second, extra] = pathname.split("/").slice(1);
   const rest = pathname.split("/").slice(2).filter(Boolean);
   if (area === "join" && rest.length === 0) return { name: "join" };
@@ -103,6 +148,7 @@ export function parsePath(pathname: string): Route {
   if (first === "new" && !second) return { name: "new-class" };
   if (first === "invite" && !second) return { name: "invitations" };
   if (first === "boards" && !second) return { name: "boards" };
+  if (first === "license" && !second) return { name: "license" };
   if (first === "assignments" && !second) return { name: "assignments" };
   if (first === "copy" && !second) return { name: "shared-copy" };
   if (first === "board" && second && ID.test(second)) return { name: "board", boardId: second };
@@ -117,7 +163,16 @@ export function parsePath(pathname: string): Route {
 }
 
 export function pathOf(route: Route): string {
+  const path = plainPath(route);
+  // Moving about in the demo stays in the demo.
+  return inDemo() ? path.replace(/^\/class(?=\/|$)/, "/class/demo") : path;
+}
+
+function plainPath(route: Route): string {
   switch (route.name) {
+    case "license":
+      return "/class/license";
+    case "not-in-demo":
     case "classes":
       return "/class";
     case "new-class":
