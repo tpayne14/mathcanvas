@@ -37,6 +37,8 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
+- **Phase 3, R1: goals and reports**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Planned in the handoff as R1a (goals and data), R1b (the report engine), R1c (the screens).
+
 ---
 
 ## Up next
