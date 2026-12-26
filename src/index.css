@@ -248,7 +248,10 @@ html[data-motion="reduce"] .mc-key-hint {
   right: 0.5rem;
 }
 /* The row with an open menu is painted over the rows after it. */
-[data-shell][data-cramped] [data-canvas-bar="top"]:has([aria-expanded="true"]:not([aria-controls="board-panel"])) {
+[data-shell][data-cramped]
+  [data-canvas-bar="top"]:has(
+    [aria-expanded="true"]:not([aria-controls="board-panel"], [aria-controls="class-panel"])
+  ) {
   z-index: calc(var(--mc-z-top) + 1);
 }
 /* What is in a tray keeps its own height: the tray scrolls instead of squeezing it. */
@@ -298,7 +301,7 @@ html[data-motion="reduce"] .mc-key-hint {
 [data-shell][data-cramped] [data-dock-column] {
   max-width: 100%;
 }
-[data-shell][data-cramped] #board-panel > :first-child {
+[data-shell][data-cramped] :is(#board-panel, #class-panel) > :first-child {
   flex-wrap: wrap;
   gap: max(0.5rem, var(--mc-size-gap));
 }
@@ -306,6 +309,15 @@ html[data-motion="reduce"] .mc-key-hint {
 [data-shell][data-cramped] #board-panel [role="tabpanel"],
 [data-shell][data-cramped] #board-panel #outline-region,
 [data-shell][data-cramped] #board-panel #details-region {
+  flex: none;
+  overflow: visible;
+}
+
+/* The class panel has no tabs to stay put: all of it scrolls, its title too, so nothing spills out of a short one. */
+[data-shell][data-cramped] #class-panel {
+  overflow-y: auto;
+}
+[data-shell][data-cramped] #class-panel > * {
   flex: none;
   overflow: visible;
 }

@@ -20,8 +20,13 @@ export interface TopCornersProps extends Pick<CommandFieldProps, "onRun" | "onRe
   /** The Board panel (the List and Details as two tabs): open or not, and its one button. */
   panelOpen: boolean;
   onTogglePanel(): void;
-  /** The Class button (Teacher mode): opens what says classes are coming. */
+  /**
+   * The Class button (Teacher mode): a signed-in teacher's class panel, else the page about the paid version.
+   * `classOpen` says whether the panel is open; left out when the button leads to the page.
+   */
   onClass(): void;
+  classOpen?: boolean;
+  classRef?: RefObject<HTMLButtonElement | null>;
   /** Whether the page's locked background is unlocked for editing, and the switch for it (Teacher mode, in Aa). */
   backgroundEditing?: boolean;
   onBackgroundEditing?(on: boolean): void;
@@ -45,7 +50,7 @@ const OPEN = "aria-expanded:border-accent aria-expanded:bg-selected aria-expande
  * spreads the field across the top, and the Board panel and Class are in the Aa panel.
  */
 export function TopCorners(props: TopCornersProps) {
-  const { phone, panelRef } = props;
+  const { phone, panelRef, classRef } = props;
   const mode = useSettings((s) => s.mode);
   return (
     <div className="flex w-full items-start justify-between gap-2" data-testid="top-corners">
@@ -100,13 +105,15 @@ export function TopCorners(props: TopCornersProps) {
             />
             {mode === "teacher" ? (
               <ToolButton
+                ref={classRef}
                 nameBySize
                 label="Class"
                 icon={<Users size={20} />}
                 pressed={null}
-                aria-haspopup="dialog"
+                aria-expanded={props.classOpen}
+                aria-controls={props.classOpen === undefined ? undefined : "class-panel"}
                 onSelect={props.onClass}
-                className="shrink-0"
+                className={`shrink-0 ${OPEN}`}
               />
             ) : null}
           </>

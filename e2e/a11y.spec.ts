@@ -200,10 +200,6 @@ test.describe("axe: the Phase 1 shell", () => {
       await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
       await page.keyboard.press("Escape");
       await expectAccessible(page, testInfo, `workspace-${theme}`);
-      await page.getByRole("button", { name: "Class", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Classes" })).toBeVisible();
-      await expectAccessible(page, testInfo, `class-${theme}`);
-      await page.keyboard.press("Escape");
       await page.getByRole("combobox", { name: "What would you like to do?" }).click();
       await page.keyboard.type("graph y = 3x");
       await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();

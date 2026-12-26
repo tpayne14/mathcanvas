@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   Suspense,
+  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -130,6 +131,7 @@ import { useBigKeyboard } from "./ui/math/bigKeyboard";
 import { chooseSuggestion, lastMathField } from "./ui/math/prediction";
 import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
+import { LICENSE_PATH, teacherRemembered } from "./persistence/teacherDevice";
 import { useCramped } from "./ui/shell/useCramped";
 import { isOverFloatingUi } from "./ui/floatingUi";
 import type { HintContext } from "./ui/hints";
@@ -210,6 +212,9 @@ function isTextEntry(target: EventTarget | null): boolean {
 }
 
 /** Two taps this close together in time (ms) and place (px) on the same equation or graph are a double-tap. */
+/** The class panel over the board: downloaded only for a teacher who was signed in on this device. */
+const ClassPanel = lazy(() => import("./class/screens/panel/ClassPanel"));
+
 /** A drawer on a phone starts under the top row (menu, search, Aa), which stays on screen over it. */
 /**
  * Where the floating Board panel sits (Track Q, Q5): under the top row, 8 px in from the right edge, as tall as its
@@ -500,6 +505,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const stylusOnly = useSettings((s) => s.stylusOnly);
   const boardGrid = useSettings((s) => s.boardGrid);
   const snapToGrid = useSettings((s) => s.snapToGrid);
+  /** The class panel over the board (Teacher mode, a signed-in teacher): closed each visit. */
+  const [classOpen, setClassOpen] = useState(false);
+  const classButton = useRef<HTMLButtonElement>(null);
   const [phonePanel, setPhonePanel] = useState<BoardPanelState>({ open: false, tab: "list" });
   /** The Board panel: open or not, and the tab it shows. On a phone it starts closed each visit. */
   const panel = phone ? phonePanel : panelSetting;
@@ -508,6 +516,8 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   /** Opens the Board panel (on a tab, or the one it was on), or closes it. */
   const setPanel = useCallback(
     (open: boolean, tab?: BoardTab) => {
+      // One panel at a time: the Board panel takes the class panel's place.
+      if (open) setClassOpen(false);
       if (phone) setPhonePanel((p) => ({ open, tab: tab ?? p.tab }));
       else {
         const state = useSettings.getState();
@@ -535,8 +545,6 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
       document.removeEventListener("focusout", later);
     };
   }, []);
-  /** The Class dialog (Teacher mode): classes come in Phase 3. */
-  const [classOpen, setClassOpen] = useState(false);
   /** Opens the Board panel on a tab (Details by default), then focuses an element in it. */
   const focusInSidebar = useCallback(
     (find: () => HTMLElement | null | undefined, which: BoardTab = "details") => {
@@ -1847,51 +1855,53 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
         ? { kind: "mode", mode: keeper.shown ? "shown" : "replay" }
         : listFocused
           ? { kind: "list" }
-          : solving
-            ? { kind: "mode", mode: "solving" }
-            : calcEdit
-              ? { kind: "editing", editor: "calculator" }
-              : inlineEdit
-                ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
-                : graphEdit
-                  ? { kind: "editing", editor: "graph" }
-                  : boardEditing
-                    ? { kind: "editing", editor: boardEditing }
-                    : shownTool === "select" &&
-                        selection.length === 1 &&
-                        doc.objects[selection[0]!]?.type === "question" &&
-                        filled
-                      ? { kind: "editing", editor: "question" }
+          : classOpen && shownTool === "select" && !selection.length
+            ? { kind: "mode", mode: "classPanel" }
+            : solving
+              ? { kind: "mode", mode: "solving" }
+              : calcEdit
+                ? { kind: "editing", editor: "calculator" }
+                : inlineEdit
+                  ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
+                  : graphEdit
+                    ? { kind: "editing", editor: "graph" }
+                    : boardEditing
+                      ? { kind: "editing", editor: boardEditing }
                       : shownTool === "select" &&
                           selection.length === 1 &&
-                          doc.objects[selection[0]!]?.type === "sticker"
-                        ? { kind: "editing", editor: "sticker" }
+                          doc.objects[selection[0]!]?.type === "question" &&
+                          filled
+                        ? { kind: "editing", editor: "question" }
                         : shownTool === "select" &&
                             selection.length === 1 &&
-                            doc.objects[selection[0]!]?.type === "tiles"
-                          ? { kind: "editing", editor: "tiles" }
+                            doc.objects[selection[0]!]?.type === "sticker"
+                          ? { kind: "editing", editor: "sticker" }
                           : shownTool === "select" &&
                               selection.length === 1 &&
-                              doc.objects[selection[0]!]?.type === "glossaryCard"
-                            ? { kind: "editing", editor: "glossaryCard" }
+                              doc.objects[selection[0]!]?.type === "tiles"
+                            ? { kind: "editing", editor: "tiles" }
                             : shownTool === "select" &&
                                 selection.length === 1 &&
-                                (doc.objects[selection[0]!]?.type === "xbox" ||
-                                  (doc.objects[selection[0]!]?.type === "calculator" && !calculatorOff))
-                              ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                              : shownTool === "select" && selection.length
-                                ? { kind: "selection" }
-                                : editBackground && shownTool === "select"
-                                  ? { kind: "mode", mode: "background" }
-                                  : keeper?.work && shownTool === "select"
-                                    ? { kind: "mode", mode: "work" }
-                                    : keeper?.marks && shownTool === "select"
-                                      ? { kind: "mode", mode: "marks" }
-                                      : keeper?.help && shownTool === "select"
-                                        ? { kind: "mode", mode: "help" }
-                                        : { kind: "tool", tool: shownTool };
+                                doc.objects[selection[0]!]?.type === "glossaryCard"
+                              ? { kind: "editing", editor: "glossaryCard" }
+                              : shownTool === "select" &&
+                                  selection.length === 1 &&
+                                  (doc.objects[selection[0]!]?.type === "xbox" ||
+                                    (doc.objects[selection[0]!]?.type === "calculator" && !calculatorOff))
+                                ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                                : shownTool === "select" && selection.length
+                                  ? { kind: "selection" }
+                                  : editBackground && shownTool === "select"
+                                    ? { kind: "mode", mode: "background" }
+                                    : keeper?.work && shownTool === "select"
+                                      ? { kind: "mode", mode: "work" }
+                                      : keeper?.marks && shownTool === "select"
+                                        ? { kind: "mode", mode: "marks" }
+                                        : keeper?.help && shownTool === "select"
+                                          ? { kind: "mode", mode: "help" }
+                                          : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
-  const phoneDrawerOpen = phone && panelOpen;
+  const phoneDrawerOpen = phone && (panelOpen || classOpen);
   const boardInert = phoneDrawerOpen || covered;
   // The Board panel floats over the board and moves nothing, so it doesn't change where the corners sit.
   const cornersBesideDock = wideScreen && buttonSize === "compact";
@@ -1900,7 +1910,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const shellArea = useRef<HTMLDivElement>(null);
   const topTray = useRef<HTMLDivElement>(null);
   const cramped = useCramped(shellArea, topTray, bottomBar, {
-    panel: panelOpen ? (phone ? "drawer" : "floating") : null,
+    panel: panelOpen || classOpen ? (phone ? "drawer" : "floating") : null,
     redo: `${textScale} ${buttonSize} ${tool} ${placement ?? ""} ${covered} ${Boolean(keeper?.paused)}`,
   });
   const paused = Boolean(keeper?.paused);
@@ -1928,6 +1938,16 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
         inert={covered}
       />
     );
+
+  /**
+   * The Class button: for a teacher signed in on this device, their class panel; for anyone else the page that says
+   * what the paid version is (the board is saved on the device).
+   */
+  const onClass = () => {
+    if (!teacherRemembered()) return window.location.assign(LICENSE_PATH);
+    if (!classOpen && panelOpen) setPanel(false);
+    setClassOpen(!classOpen);
+  };
 
   /** The top bar's Board panel button: opens the panel (on the tab it was on) or closes it. */
   const togglePanel = () => {
@@ -1981,7 +2001,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                       focusRequest={commandRequest}
                       onRun={runFromCommandBox}
                       onReturnFocus={() => canvas.current?.focus()}
-                      onClass={() => setClassOpen(true)}
+                      onClass={onClass}
+                      classOpen={teacherRemembered() ? classOpen : undefined}
+                      classRef={classButton}
                       backgroundEditing={editBackground}
                       onBackgroundEditing={(on) => actions.editBackground(on)}
                       readLabel={selection.length ? "Read selected" : "Read board"}
@@ -2000,6 +2022,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                             className="pointer-events-auto relative z-(--mc-z-top) mx-auto bg-bg shadow-(--mc-shadow)"
                             onClick={() => {
                               setPanel(false);
+                              setClassOpen(false);
                             }}
                           >
                             Back to board
@@ -2449,6 +2472,17 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   }}
                 />
               ) : null}
+              {classOpen ? (
+                <Suspense fallback={null}>
+                  <ClassPanel
+                    onClose={() => setClassOpen(false)}
+                    returnFocus={classButton}
+                    phoneClassName={phone ? (cramped ? PHONE_DRAWER_CRAMPED : PHONE_DRAWER) : undefined}
+                    floatingClassName={cramped ? PANEL_PLACE_CRAMPED : PANEL_PLACE}
+                    inert={covered}
+                  />
+                </Suspense>
+              ) : null}
               {panelOpen ? (
                 <BoardPanel
                   tab={panel.tab}
@@ -2586,18 +2620,6 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
               ) : null}
             </div>
           </div>
-          <Dialog
-            open={classOpen}
-            onClose={() => setClassOpen(false)}
-            title="Classes"
-            description="Classes come in Phase 3 of the roadmap."
-          >
-            <p>
-              Soon you will be able to make a class, give students a code to join, and share a board with all of them.
-              Nothing about a class is saved yet, and nothing about students is stored: the board you are on stays on
-              this device.
-            </p>
-          </Dialog>
         </div>
 
         <LiveRegions />

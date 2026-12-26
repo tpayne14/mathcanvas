@@ -227,7 +227,6 @@ export function AaMenu({
               {mode === "teacher" ? (
                 <Button
                   icon={<Users size={20} />}
-                  aria-haspopup="dialog"
                   onClick={() => {
                     setOpen(false);
                     onClass?.();
