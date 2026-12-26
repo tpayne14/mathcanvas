@@ -465,6 +465,30 @@ input[type="range"].mc-range::-moz-range-thumb {
   [data-print="hide"] {
     display: none !important;
   }
+  /* A progress report being printed is on its own (class/screens/goals). */
+  body:has(> #print-root .mc-report) > #root {
+    display: none !important;
+  }
+  .mc-report {
+    color: #000;
+    font-size: 14px;
+  }
+  .mc-report table {
+    break-inside: auto;
+  }
+  .mc-report tr,
+  .mc-report figure,
+  .mc-report svg {
+    break-inside: avoid;
+  }
+  .mc-report h1,
+  .mc-report h2 {
+    break-after: avoid;
+  }
+  .mc-report svg {
+    max-width: 100%;
+    height: auto;
+  }
   /* Cards to print: nothing but the sheet, two to a row, none split across pages. */
   [data-class-area]:has([data-card-sheet]) *:not(:has([data-card-sheet]), [data-card-sheet], [data-card-sheet] *) {
     display: none !important;

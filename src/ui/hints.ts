@@ -45,6 +45,9 @@ export const MODES = [
   "shown",
   "live",
   "help",
+  "goals",
+  "goal",
+  "report",
 ] as const;
 export type ModeKind = (typeof MODES)[number];
 
@@ -185,6 +188,10 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   // The class's live screens: the wall of boards, and one opened to help.
   live: [key("Tab", "from board to board"), key("Enter", "opens one"), words("Stuck students come first")],
   help: [words("Draw or type to help"), words("they see it as you write")],
+  // A class's goals, one goal and the report builder.
+  goals: [key("Tab", "from goal to goal"), key("Enter", "opens one")],
+  goal: [key("Tab", "through the goal"), words("Data points are added at the bottom")],
+  report: [key("Tab", "through the choices"), key("Space", "ticks a box"), words("The preview is at the bottom")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
@@ -264,6 +271,9 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
   "mode:replay": [words("Tap Play, or step through")],
   "mode:live": [words("Tap a board to open it"), words("Stuck students come first")],
+  "mode:goals": [words("Tap Open to see a goal")],
+  "mode:goal": [words("Data points are added at the bottom")],
+  "mode:report": [words("Tap a box to include it"), words("The preview is at the bottom")],
   "mode:work": [words("Tap a question to answer it")],
   "mode:tiles": [words("Drag a tile from the tray onto the mat"), words("tap Done when finished")],
   "tool:select": [words("Tap to select"), words("Drag to move")],

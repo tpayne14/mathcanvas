@@ -52,10 +52,22 @@ describe("a class's name and dates", () => {
 
 describe("what is offered", () => {
   it("follows the role, and ends with the class", () => {
-    expect(may(cls(), NOW)).toEqual({ change: true, manage: true, live: true, mark: true });
-    expect(may(cls({ role: "aide" }), NOW)).toEqual({ change: false, manage: false, live: true, mark: true });
-    expect(may(cls({ role: null }), NOW)).toEqual({ change: false, manage: false, live: false, mark: false });
-    expect(may(cls({ status: "ended" }), NOW)).toEqual({ change: false, manage: true, live: false, mark: false });
+    const offered = (c: Parameters<typeof may>[0]) => may(c, NOW);
+    const all = { change: true, manage: true, live: true, mark: true, goalsChange: true, goalsAdd: true };
+    expect(offered(cls())).toEqual(all);
+    // An aide records data but sets no goals; a case manager does both, and nothing else here.
+    const aide = { ...all, change: false, manage: false, goalsChange: false };
+    expect(offered(cls({ role: "aide" }))).toEqual(aide);
+    const caseManager = { ...aide, live: false, mark: false, goalsChange: true };
+    expect(offered(cls({ role: null }))).toEqual(caseManager);
+    expect(offered(cls({ status: "ended" }))).toEqual({
+      ...all,
+      change: false,
+      live: false,
+      mark: false,
+      goalsChange: false,
+      goalsAdd: false,
+    });
     expect(isOpen(cls({ endsOn: todayFor(NOW) }), NOW)).toBe(true);
     expect(isOpen(cls({ endsOn: "2027-03-14" }), NOW)).toBe(false);
     expect(isOpen(cls({ deleteOn: "2027-03-14" }), NOW)).toBe(false);

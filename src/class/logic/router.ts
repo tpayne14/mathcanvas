@@ -89,7 +89,12 @@ export function parsePath(pathname: string): Route {
   // /class/:classId/goals/:studentId/:goalId, one goal of a student; under it /report, the report builder.
   if (area === "class" && first && second === "goals" && extra && (rest.length === 4 || rest[4] === "report")) {
     const goalId = rest[3];
-    if (!goalId || rest.length > 5 || ![first, extra, goalId].every((part) => ID.test(part)) || RESERVED.includes(first))
+    if (
+      !goalId ||
+      rest.length > 5 ||
+      ![first, extra, goalId].every((part) => ID.test(part)) ||
+      RESERVED.includes(first)
+    )
       return { name: "not-found" };
     return { name: rest.length === 5 ? "report" : "goal", classId: first, studentId: extra, goalId };
   }

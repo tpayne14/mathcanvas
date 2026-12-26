@@ -21,6 +21,9 @@ import { SharedCopy } from "./assignments/SharedCopy";
 import { Classes, NewClass } from "./Classes";
 import { ClassPage } from "./ClassPage";
 import { Display } from "./Display";
+import { GoalPage } from "./goals/GoalPage";
+import { ReportBuilder } from "./goals/ReportBuilder";
+import { GoalScreen } from "./goals/useGoal";
 import { Failed, SignIn, Unavailable } from "./Entry";
 import { StudentPages } from "./student/StudentPages";
 import { ShownBoard } from "./student/ShownBoard";
@@ -245,7 +248,21 @@ function Content({
     case "class-settings":
     case "work":
     case "live":
+    case "goals":
       return <ClassPage me={me} page={route.name} classId={route.classId} />;
+    case "goal":
+    case "report":
+      return (
+        <GoalScreen
+          key={`${route.name}:${route.goalId}`}
+          me={me}
+          classId={route.classId}
+          studentId={route.studentId}
+          goalId={route.goalId}
+        >
+          {(open) => (route.name === "goal" ? <GoalPage open={open} /> : <ReportBuilder open={open} />)}
+        </GoalScreen>
+      );
     case "marking":
       return <MarkingPage me={me} classId={route.classId} workId={route.workId} />;
     case "school":
