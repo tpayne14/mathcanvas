@@ -360,6 +360,26 @@ describe("a pause of the class", () => {
   });
 });
 
+describe("a test while the class is paused", () => {
+  it("stops the clock, asks the server again, and goes on with what it says", async () => {
+    const server = new StudentServer();
+    server.settings = { ...DEFAULT_SETTINGS, check: "later", test: { shuffle: false, numbers: false, minutes: 10 } };
+    server.timeLeft = 600_000;
+    let clock = 0;
+    const { work } = await start(server, undefined, { now: () => clock });
+    server.timeLeft = 500_000;
+    work.setPaused(true);
+    await vi.waitFor(() => expect(work.timer.left()).toBe(500_000));
+    clock += 60_000;
+    expect(work.timer.left()).toBe(500_000);
+    server.timeLeft = 480_000;
+    work.setPaused(false);
+    await vi.waitFor(() => expect(work.timer.left()).toBe(480_000));
+    clock += 1000;
+    expect(work.timer.left()).toBe(479_000);
+  });
+});
+
 describe("handing in", () => {
   it("keeps settled answers, hands in the round, and stops answering where it locks", async () => {
     const server = new StudentServer();

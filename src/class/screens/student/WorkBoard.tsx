@@ -38,7 +38,8 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
 
   // The live lesson: a pause, what is shown, the tools the class has.
   const rooms = useRooms();
-  const { paused, words: pausedWords, showing: viewing } = useSaidOfLesson();
+  const timed = state.view.settings.test?.minutes != null && state.view.status !== "handed_in" && !ranOut;
+  const { paused, words: pausedWords, showing: viewing } = useSaidOfLesson(timed);
   const ended = useEndedNote();
   const stepped = !viewing && Boolean(showingIn(rooms));
   const isPaused = Boolean(paused);
@@ -85,10 +86,13 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
     announce(words, said.warn ? "assertive" : "polite");
   }, [words, said.warn]);
 
-  // The time: now and then, not every second.
+  // The time: now and then, not every second. Nothing while it stands still, or again when it goes on.
+  const saidAt = useRef<number | null>(null);
   useEffect(() => {
-    if (time && worthSaying(time.total)) announce(timeSaid(time));
-  }, [time]);
+    if (!time || time.total === saidAt.current) return;
+    saidAt.current = time.total;
+    if (!isPaused && worthSaying(time.total)) announce(timeSaid(time));
+  }, [time, isPaused]);
 
   // Going to a question when one at a time (and not on opening).
   useEffect(() => {
@@ -148,7 +152,7 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         <span>{words}</span>
         {ended ? <span>{ended}</span> : null}
         {marked ? <span>{marked}</span> : null}
-        {time && !ranOut && timeShown ? <span>{timeWords(time, extra)}</span> : null}
+        {time && !ranOut && timeShown ? <span>{timeWords(time, extra, isPaused)}</span> : null}
       </div>
     ),
     warning: null,
@@ -164,7 +168,7 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         {marked ? <span className={`min-w-0 ${WRAP}`}>{marked}</span> : null}
         {time && !ranOut ? (
           <>
-            {timeShown ? <span>{timeWords(time, extra)}</span> : <span>Time hidden</span>}
+            {timeShown ? <span>{timeWords(time, extra, isPaused)}</span> : <span>Time hidden</span>}
             <Button icon={<Clock size={20} />} onClick={() => setTimeShown(!timeShown)}>
               {timeShown ? "Hide the time" : "Show the time"}
             </Button>

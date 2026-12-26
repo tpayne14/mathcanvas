@@ -1,9 +1,10 @@
 /** The class rooms this student is in (logic/live/rooms), for the screens. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { announce } from "../../../a11y/announcer";
 import { pausedIn, studentRooms, viewingShown } from "../../logic/live/rooms";
 import { PAUSE_OVER, PAUSED, QUESTION_CLOSED, SHOW_STOPPED, STUCK_SAID, UNSTUCK_SAID } from "./words";
+import { CLOCK_GOES_ON, CLOCK_PAUSED } from "./workWords";
 
 /** Tells the teacher, or takes it back; returns what to say of it. */
 export function sayStuck(classId: string, stuck: boolean): string {
@@ -23,17 +24,25 @@ export function useInRooms(studentId: string, classIds: string | null) {
   useEffect(() => () => studentRooms.leave(), []);
 }
 
-/** Says what changes in a lesson, politely: a pause and its lifting, a show or a question that went. */
-export function useSaidOfLesson() {
+/**
+ * Says what changes in a lesson, politely: a pause and its lifting, a show or a question that went. `timed`: a test's
+ * clock is running here, and the pause's words say that it stops and goes on.
+ */
+export function useSaidOfLesson(timed = false) {
   const rooms = useRooms();
   const paused = pausedIn(rooms);
   const words = paused ? paused.words || PAUSED : null;
   const ended = rooms.ended;
   const showing = Boolean(viewingShown(rooms));
+  // Read when a pause starts or lifts, not itself a reason to speak.
+  const clock = useRef(timed);
+  useEffect(() => {
+    clock.current = timed;
+  }, [timed]);
   useEffect(() => {
     if (words === null) return;
-    announce(words);
-    return () => announce(PAUSE_OVER);
+    announce(clock.current ? `${words} ${CLOCK_PAUSED}` : words);
+    return () => announce(clock.current ? `${PAUSE_OVER} ${CLOCK_GOES_ON}` : PAUSE_OVER);
   }, [words]);
   useEffect(() => {
     if (ended) announce(ended.what === "show" ? SHOW_STOPPED : QUESTION_CLOSED);

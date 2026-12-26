@@ -21,6 +21,7 @@ import {
 } from "../../shared/live";
 import type { Answer, Question } from "../../shared/questions";
 import type { Env } from "./env";
+import { recordPause } from "./pauses";
 import { WHO_HEADER, type Who } from "./rooms";
 
 /** A socket is closed this long after it opened, so the device opens a new one and the checks run again. */
@@ -56,6 +57,8 @@ const tagOf = (id: string) => `id:${id}`;
 export class ClassRoom extends DurableObject<Env> {
   private readonly answers = new Map<string, Answer>();
   private awake: ReturnType<typeof setInterval> | null = null;
+  /** The end of the line of pauses and resumes, which go one at a time. */
+  private pausing: Promise<unknown> = Promise.resolve();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -124,8 +127,17 @@ export class ClassRoom extends DurableObject<Env> {
 
   // The changes, each already allowed by the access rules.
 
-  async pause(paused: boolean, words: string): Promise<void> {
-    await this.change((saved) => ({ ...saved, paused, words: paused ? words : "" }));
+  /**
+   * D1 is the record (a test's clock goes by it, pauses.ts) and is written first; the screens follow. One at a time, so
+   * two at once can't leave the two saying different things.
+   */
+  async pause(classId: string, paused: boolean, words: string): Promise<void> {
+    const turn = this.pausing.then(async () => {
+      await recordPause(this.env.DB, classId, paused, Date.now());
+      await this.change((saved) => ({ ...saved, paused, words: paused ? words : "" }));
+    });
+    this.pausing = turn.catch(() => {});
+    await turn;
   }
 
   async setTools(tools: Tools): Promise<void> {

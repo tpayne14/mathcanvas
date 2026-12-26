@@ -19,6 +19,7 @@ import {
 import { heldBack, type Answer, type Keys, type Question, type Settings } from "../../shared/questions";
 import { variation } from "../../shared/variation";
 import { TIME_GRACE, type StudentWorkBody, type WorkStatus } from "../../shared/work";
+import { endAfterPauses, type Pause } from "./pauses";
 
 export interface WorkRow {
   id: string;
@@ -64,6 +65,8 @@ export interface Loaded {
   entries: (Entry & { by: string | null })[];
   handIn: HandIn | null;
   marks: Record<string, TeacherMark>;
+  /** When a test's time is up (`deadlineOf`), as it stood when this was loaded. */
+  deadline: number | null;
 }
 
 interface AnswerRow {
@@ -83,20 +86,20 @@ interface AnswerRow {
 const fresh = (row: WorkRow) => row.result !== null && row.result_rev === row.rev;
 
 /**
- * Several students' work at once, in three queries. `answers: "stale"` reads the answers only of work whose kept result
+ * Several students' work at once, in one batch. `answers: "stale"` reads the answers only of work whose kept result
  * is out of date (for lists, which need nothing else from them): the others have no `entries`.
  */
 export async function loadWorks(
   db: D1Database,
   rows: WorkRow[],
-  { answers: which = "all" }: { answers?: "all" | "stale" } = {},
+  { answers: which = "all", now = Date.now() }: { answers?: "all" | "stale"; now?: number } = {},
 ): Promise<Loaded[]> {
   if (rows.length === 0) return [];
   const wanted = JSON.stringify(rows.map((r) => r.id));
   const givens = JSON.stringify([...new Set(rows.map((r) => r.given_id))]);
   const among = "work_id IN (SELECT value FROM json_each(?1))";
   const read = which === "all" ? wanted : JSON.stringify(rows.filter((r) => !fresh(r)).map((r) => r.id));
-  const [keys, answers, handIns, marks] = await db.batch([
+  const [keys, answers, handIns, marks, pauses] = await db.batch([
     db
       .prepare("SELECT given_id, keys FROM given_keys WHERE given_id IN (SELECT value FROM json_each(?1))")
       .bind(givens),
@@ -105,7 +108,16 @@ export async function loadWorks(
       .prepare(`SELECT h.* FROM work_handins h JOIN works w ON w.id = h.work_id AND w.round = h.round WHERE h.${among}`)
       .bind(wanted),
     db.prepare(`SELECT * FROM work_marks WHERE ${among}`).bind(wanted),
+    db
+      .prepare(
+        "SELECT * FROM class_pauses WHERE class_id IN (SELECT value FROM json_each(?1)) ORDER BY class_id, started_at",
+      )
+      .bind(JSON.stringify([...new Set(rows.map((r) => r.class_id))])),
   ]);
+  const pausesOf = (classId: string): Pause[] =>
+    (pauses!.results as { class_id: string; started_at: number; ended_at: number | null }[])
+      .filter((p) => p.class_id === classId)
+      .map((p) => ({ from: p.started_at, to: p.ended_at }));
   const keyOf = new Map((keys!.results as { given_id: string; keys: string }[]).map((k) => [k.given_id, k.keys]));
   return rows.map((row) => {
     const settings = JSON.parse(row.settings) as Settings;
@@ -123,6 +135,7 @@ export async function loadWorks(
       row,
       settings,
       ...own,
+      deadline: deadlineOf(row, settings, pausesOf(row.class_id), now),
       entries: (answers!.results as unknown as AnswerRow[])
         .filter((a) => a.work_id === row.id)
         .map((a) => ({
@@ -162,12 +175,16 @@ export async function loadWorks(
   });
 }
 
-/** When a test's time is up, by the server's clock, from the first open; null without a limit. */
-export function deadlineOf(row: WorkRow, settings: Settings): number | null {
+/**
+ * When a test's time is up, by the server's clock, from the first open and not counting the time the class was paused;
+ * null without a limit. Every check of a test's time goes by this.
+ */
+export function deadlineOf(row: WorkRow, settings: Settings, pauses: readonly Pause[], now: number): number | null {
   const minutes = settings.test?.minutes;
   if (!minutes || row.opened_at === null) return null;
   // More extra time given while it runs counts; less doesn't take any away.
-  return row.opened_at + minutes * 60_000 * Math.max(row.time_factor, row.extra_time) + TIME_GRACE;
+  const length = minutes * 60_000 * Math.max(row.time_factor, row.extra_time);
+  return endAfterPauses(row.opened_at, length, pauses, now) + TIME_GRACE;
 }
 
 /** Once sent back, the due date no longer locks it. */
@@ -181,7 +198,7 @@ export function factsOf(work: Loaded): Facts {
     keys: work.keys,
     entries: work.entries,
     handIn: work.handIn,
-    deadline: deadlineOf(work.row, work.settings),
+    deadline: work.deadline,
     acceptLate: work.row.accept_late === 1,
     releasedAt: work.row.released_at,
     firstHandedAt: work.row.first_handed_at,
@@ -214,10 +231,10 @@ export function statusOf(work: Loaded): WorkStatus {
 
 /** When changes by the student stopped being taken, or null while they are. Compared with when a change was made. */
 export function lockedSince(work: Loaded, now: number): number | null {
-  const { settings, handIn, row } = work;
+  const { settings, handIn } = work;
   const times: number[] = [];
   if (handIn && changesLocked(settings)) times.push(handIn.madeAt);
-  const deadline = deadlineOf(row, settings);
+  const { deadline } = work;
   if (deadline !== null && now > deadline) times.push(deadline);
   if (effective(work).lockAfterDue && settings.due !== null && now > settings.due) times.push(settings.due);
   return times.length ? Math.min(...times) : null;
@@ -245,7 +262,7 @@ export const maySeeMarks = (work: Loaded, now: number): boolean => mayKnow(work,
 export async function studentView(db: D1Database, work: Loaded, now: number): Promise<StudentWorkBody> {
   const { row, settings, questions, entries } = work;
   const result = await resultOf(db, work);
-  const deadline = deadlineOf(row, settings);
+  const { deadline } = work;
   const known = mayKnow(work, now);
   return {
     id: row.id,
