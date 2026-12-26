@@ -10,7 +10,6 @@ export const LICENSE = {
   demo: "Try the demo class",
   demoNote: "Free, with made-up students.",
   signIn: "Already have classes? Sign in",
-  back: "Back to the board",
 } as const;
 
 export const DEMO = {
