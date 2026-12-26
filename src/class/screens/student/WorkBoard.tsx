@@ -169,17 +169,6 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
             </Button>
           </>
         ) : null}
-        {stepped ? (
-          <Button
-            className="max-w-full whitespace-normal"
-            icon={<MonitorPlay size={20} />}
-            onClick={() => studentRooms.lookAgain()}
-          >
-            {SEE_SHOWN}
-          </Button>
-        ) : null}
-        {isPaused ? null : <QuestionButton />}
-        <StuckButtons />
         {state.order.length > 1 && !isPaused ? (
           <ToggleButton pressed={state.one} onPressedChange={(on) => open.setOne(on)}>
             One at a time
@@ -205,6 +194,26 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         ) : null}
       </div>
     ),
+    // The lesson's buttons, at the top: the strip below has the work's own, and no room for more.
+    banner: classId ? (
+      <div
+        role="group"
+        aria-label="Your lesson"
+        className="flex min-w-0 flex-wrap items-center justify-center gap-(--mc-size-gap)"
+      >
+        {stepped ? (
+          <Button
+            className="max-w-full whitespace-normal"
+            icon={<MonitorPlay size={20} />}
+            onClick={() => studentRooms.lookAgain()}
+          >
+            {SEE_SHOWN}
+          </Button>
+        ) : null}
+        {isPaused ? null : <QuestionButton />}
+        <StuckButtons />
+      </div>
+    ) : null,
     menuItems: [
       { label: "My work", icon: <ClipboardList size={20} />, onSelect: () => window.location.assign("/join") },
     ],

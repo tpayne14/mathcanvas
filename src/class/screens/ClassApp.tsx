@@ -86,11 +86,13 @@ function Student({ workId }: { workId?: string }) {
   );
   // A work's class is known once it is open; until then the rooms stay as they were.
   const classIds = workId ? (work?.workId === workId ? work.classIds : null) : all;
-  if (!me) return <Pages />;
+  // One shape whether or not they are signed in, so the pages aren't made afresh when that is known.
   return (
     <>
-      <InRooms studentId={me.student.id} classIds={classIds} />
-      {workId ? (
+      {me ? <InRooms studentId={me.student.id} classIds={classIds} /> : null}
+      {!me ? (
+        <Pages />
+      ) : workId ? (
         <WorkBoard key={workId} studentId={me.student.id} workId={workId} onClass={onClass} />
       ) : viewing ? (
         <ShownBoard studentId={me.student.id} />
