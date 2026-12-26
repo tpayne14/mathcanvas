@@ -204,9 +204,10 @@ WebSockets with hibernation in `BoardRoom` and one room per class: the wall, pau
 - Actions are `live.run` (staff; also needs the class open) and `live.join` (a student, for themself). There is no `live.help`.
 - Stuck and here/away are on the socket's attachment (ids, role, two booleans, the hour's end), not in the object's memory, which hibernation would empty. Answers are in memory, and the room holds itself awake while it has any. The device says both again after a reconnect.
 - A student is also told their own stuck (so that the teacher clearing it shows), and `shown` as the time since something was shown, so a change of what is shown can be told. More endpoints than listed: `…/live/clear-stuck`; `stuck` and `answer` answer `409` when the student has no socket or the question has changed.
-- `GET …/shown/live` is not built: a shown board changing sends students nothing. L2 reads `…/shown/updates` again every few seconds, or adds a poke.
+- No `GET …/shown/live`: the class's socket says `shown` when what is shown changes, and `…/shown/updates` is read again. A teacher's shown board is listed in D1 (`live_shown`, migration 0009) so that saving to it can poke.
 - A shown board or work is served as it is now, without anything erased, to staff too. Pictures kept apart from a board would not reach the class (the app keeps them inside it).
-- Left for review: a removed aide or student keeps an open socket until its hour ends.
+- A route that ends someone's right to a class closes their sockets (`server/src/liveRooms.ts`): a new such route must too. One opened in the instant between the check and the removal lasts until its hour ends.
+- The bench passes socket upgrades; `e2e-class/page/live.html` shows what the live store holds until L2 has screens.
 
 ### R1. Goals and reports (E1 to E4)
 
