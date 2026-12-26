@@ -15,7 +15,8 @@ import { may } from "../../logic/permissions";
 import { useAction, useLoad } from "../hooks";
 import { QuestionContent } from "../questions/QuestionCard";
 import { CHECK, CHECKBOX, Confirm, Go, Problem, Screen, STACK, WRAP } from "../ui";
-import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, when } from "./words";
+import { SaveMark } from "./SaveMark";
+import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, typedSaveMark, when } from "./words";
 
 const DONE: [value: boolean | null, words: string][] = [
   [null, "No mark"],
@@ -151,6 +152,11 @@ function Marked({
     setSaid("");
     setAsking(what);
   };
+  const savedLine = saveWords(
+    save,
+    problems,
+    work.questions.map((q) => q.id),
+  );
   const part = (id: string) => (offered.mark ? <Fields marking={marking} id={id} /> : <Written work={work} id={id} />);
   return (
     <Screen heading={studentName} page={work.title}>
@@ -180,12 +186,10 @@ function Marked({
       </section>
       {offered.mark ? (
         <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
-          <p role="status" className="m-0 font-bold">
-            {saveWords(
-              save,
-              problems,
-              work.questions.map((q) => q.id),
-            )}
+          <SaveMark state={typedSaveMark(save.kind)} trouble={savedLine} />
+          {/* Not read out at each save: SaveMark says when something is wrong, and when it is right again. */}
+          <p role="status" aria-live="off" className="m-0 font-bold">
+            {savedLine}
           </p>
           {save.kind === "signed_out" || save.kind === "refused" ? (
             <Button onClick={() => void marking.save()}>Try again</Button>

@@ -143,3 +143,47 @@ test("a student's work is replayed change by change, by the buttons, playing, an
   await openList(student);
   await expect(outlineItems(student)).toHaveCount(4);
 });
+
+test("the question boxes show each answer as it was at the step", async ({ page, people, browser }) => {
+  test.setTimeout(300_000);
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", ["Ana R."]);
+  const given = await giveWithBoxes(page, made.id, { title: "Sums", questions: SUM });
+  const detail = await api<Detail>(page, "GET", `given/${given.givenId}`);
+  const workId = detail.students[0]!.workId;
+  const { student } = await signedInStudent(browser, page, people, made.id, made.students[0]!.id);
+  // As the student's own page would send them: two answers to the question, one after the other.
+  await api(student, "POST", `work/${workId}/open`);
+  const view = await api<{ questions: { id: string }[] }>(student, "GET", `work/${workId}`);
+  for (const [n, text] of ["4", "5"].entries()) {
+    const now = Date.now();
+    await api(student, "POST", `work/${workId}/answers`, {
+      sentAt: now,
+      entries: [
+        {
+          id: `entry-${n}-${workId}`.slice(0, 40),
+          questionId: view.questions[0]!.id,
+          answer: { text },
+          check: false,
+          deviceAt: now,
+          n,
+        },
+      ],
+    });
+  }
+
+  await page.goto(`/class/${made.id}/work/${workId}/replay`);
+  const controls = page.getByRole("group", { name: "Replay" });
+  const forward = controls.getByRole("button", { name: "Forward one step" });
+  const card = page.locator(".mc-board-html .mc-question-card");
+  await expect(forward).toBeVisible({ timeout: 30_000 });
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("Their answer: 5");
+  await press(page, forward);
+  await expect(controls).toContainText("Answered question 1.");
+  await expect(card).toContainText("Their answer: 4");
+  await press(page, forward);
+  await expect(card).toContainText("Their answer: 5");
+  await press(page, controls.getByRole("button", { name: "Back one step" }));
+  await expect(card).toContainText("Their answer: 4");
+});

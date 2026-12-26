@@ -364,3 +364,50 @@ test("a test is not sent back, and what came after its time is counted only if t
   await expect(about).toContainText("It is counted.");
   await expect(button(page, "Stop counting what came late")).toBeVisible();
 });
+
+test("a quiet mark says whether the marks are saved, and the page takes in what is handed in while it is open", async ({
+  page,
+  people,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const { made, work } = await setUp(page, browser, people);
+  const cleo = await signedInStudent(browser, page, people, made.id, made.students[2]!.id);
+  await page.goto(`/class/${made.id}/work/${work("Cleo M.")}`);
+  await expect(heading(page, "Cleo M.: Doubles")).toBeVisible();
+  const about = page.getByRole("list", { name: "About this work" });
+  await expect(about).toContainText("Status: Not started.");
+  const savedMark = button(page, "All marks saved");
+  const notSaved = button(page, "Some marks aren't saved");
+  await expect(savedMark).toBeVisible();
+  const box = (await savedMark.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+
+  const first = page.getByRole("region", { name: "Question 1" });
+  const comment = first.getByRole("textbox", { name: "Comment" });
+  await comment.fill("Say how you know.");
+  await expect(button(page, "Saving…")).toBeVisible();
+  await expect(savedMark).toBeVisible();
+  // Its words show on keyboard focus too.
+  await tabTo(page, savedMark);
+  await expect(page.getByRole("tooltip")).toHaveText("All marks saved");
+  await page.keyboard.press("Escape");
+  await checkScreen(page, testInfo, "marking-saved-mark");
+
+  // Handed in while the teacher is typing: it shows when the page is come back to, and what is typed stays.
+  await handIn(cleo.student, work("Cleo M."), ["2", "4", "6", "8", "12"]);
+  await page.route(`**/api/work/*/marks?**`, (route) => route.abort("internetdisconnected"));
+  await comment.fill("Say how you know, please.");
+  await expect(notSaved).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "No internet. Your marks aren't saved yet" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(about).toContainText("Status: Handed in.");
+  await expect(page.getByRole("region", { name: "Question 5" })).toContainText("Their answer: 12");
+  await expect(comment).toHaveValue("Say how you know, please.");
+  await checkScreen(page, testInfo, "marking-not-saved-mark");
+
+  await page.unroute(`**/api/work/*/marks?**`);
+  await expect(savedMark).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(comment).toHaveValue("Say how you know, please.");
+});

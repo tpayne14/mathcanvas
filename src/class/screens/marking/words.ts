@@ -1,10 +1,24 @@
 /** What a teacher reads about students' work. */
-import { CircleCheck, CircleDashed, Circle, Clock, Eye, RotateCcw, TimerOff, WifiOff } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  Circle,
+  Clock,
+  CloudCheck,
+  CloudOff,
+  CloudUpload,
+  Eye,
+  RotateCcw,
+  TimerOff,
+  WifiOff,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TeacherMark } from "../../../../shared/marking";
 import type { WorkStatus } from "../../../../shared/work";
 import type { SaveState } from "../../logic/marking/editor";
+import type { Status } from "../../logic/sync/sync";
 import { shownMark, type Cell, type Flag, type Shown } from "../../logic/marking/grid";
+import { where } from "../boards/words";
 import { FAILURES } from "../words";
 
 export const STATUS: Record<WorkStatus, { words: string; icon: LucideIcon }> = {
@@ -61,6 +75,27 @@ export function saveWords(save: SaveState, unreadable: string[], questionIds: st
       return `Not saved: the points for ${list(names)} can't be read.`;
     }
   }
+}
+
+/** The quiet mark beside the marks: whether the latest of them are saved. An icon's shape and its words, not color. */
+export const SAVE_MARK = {
+  saved: { words: "All marks saved", icon: CloudCheck },
+  saving: { words: "Saving…", icon: CloudUpload },
+  unsaved: { words: "Some marks aren't saved", icon: CloudOff },
+} as const;
+
+export type SaveMarkState = keyof typeof SAVE_MARK;
+
+/** On the marking page: nothing typed yet is saved, as what is shown is what the server has. */
+export function typedSaveMark(kind: SaveState["kind"]): SaveMarkState {
+  if (kind === "idle" || kind === "saved") return "saved";
+  return kind === "saving" ? "saving" : "unsaved";
+}
+
+/** On the board: the queue of the teacher's pen and notes. A look for others' changes is not saving. */
+export function boardSaveMark(status: Status): SaveMarkState {
+  if (where(status).warn || status.bad > 0) return "unsaved";
+  return status.device === "saving" || status.unsent > 0 ? "saving" : "saved";
 }
 
 export const NOT_COUNTED = {

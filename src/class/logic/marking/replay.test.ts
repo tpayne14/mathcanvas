@@ -189,11 +189,7 @@ describe("answers in a replay", () => {
     const { entries, boards } = recorded(2);
     // The board changes are kept at 2000 and 3000.
     const answers = answerSteps(
-      work([
-        answered("c", "q1", "7", 3500),
-        answered("a", "q1", "5", 1500),
-        answered("b", "q2", "x", 2500, "aide"),
-      ]),
+      work([answered("c", "q1", "7", 3500), answered("a", "q1", "5", 1500), answered("b", "q2", "x", 2500, "aide")]),
     );
     const replay = createReplay(entries, answers);
     expect(replay.store.getState().total).toBe(5);

@@ -239,3 +239,52 @@ test("a teacher's sticker, added from the + menu by keyboard, is named to the st
     await expectAccessible(student, testInfo, `sticker-student-${theme}`);
   }
 });
+
+/** Prints by the menu with the print window stood in for, and gives back the printed page's picture. */
+async function printed(page: Page): Promise<string> {
+  await page.evaluate(() => void (window.print = () => {}));
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByTestId("main-menu").getByRole("button", { name: "Print or save as PDF" }).click();
+  await page.getByRole("dialog", { name: "Print" }).getByRole("button", { name: "Print", exact: true }).click();
+  const picture = page.getByTestId("print-root").locator("img");
+  await expect(picture).toHaveCount(1);
+  const svg = decodeURIComponent((await picture.getAttribute("src"))!.split(",")[1]!);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  return svg;
+}
+
+/** The words of a picture, without the line breaks its drawing puts in them. */
+const wordsOf = (svg: string) => svg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+
+test("printing has the teacher's marks over the student's work, for both, and the board shows that marks are saved", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { student, marking } = await setUp(page, browser, people);
+  await openTheirBoard(page, marking);
+  await expect(button(page, "All marks saved")).toBeVisible();
+  await addNote(page, "Check line 2");
+  await expect(own(page)).toHaveCount(1);
+  await expect(button(page, "All marks saved")).toBeVisible({ timeout: 30_000 });
+
+  const theirs = await printed(page);
+  expect(wordsOf(theirs)).toContain("Check line 2");
+  // The student's question and rectangle are under it.
+  expect(wordsOf(theirs)).toContain("What is two and three?");
+  expect(theirs.match(/<rect/g)!.length).toBeGreaterThan(2);
+
+  await student.reload();
+  await expect(student.getByRole("group", { name: "Your work" })).toContainText(MARKS, { timeout: 30_000 });
+  await expect(reference(student)).toHaveCount(1);
+  const mine = await printed(student);
+  expect(wordsOf(mine)).toContain("Check line 2");
+  expect(wordsOf(mine)).toContain("What is two and three?");
+
+  await page.route("**/api/work/*/updates?**", (route) =>
+    route.request().method() === "POST" ? route.abort("internetdisconnected") : route.fallback(),
+  );
+  await addNote(page, "And line 3");
+  await expect(button(page, "Not sent")).toBeVisible({ timeout: 30_000 });
+});
