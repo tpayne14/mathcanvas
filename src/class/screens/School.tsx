@@ -57,6 +57,9 @@ export function School({ me, organizationId }: { me: MeBody; organizationId: str
       </ul>
       <Invites organizationId={organizationId} />
       <SchoolLicense organizationId={organizationId} />
+      <p className="m-0">
+        <Go to={{ name: "about-for-schools" }}>What MathCanvas stores and who can see it, to read or print</Go>
+      </p>
       <section aria-labelledby="log-heading" className={STACK}>
         <h2 id="log-heading" className="m-0 text-(length:--mc-text-lg)">
           Access log

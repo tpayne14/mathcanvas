@@ -26,6 +26,9 @@ export function License() {
       <p className={`m-0 ${WRAP}`}>
         {LICENSE.price} {LICENSE.school} {LICENSE.contact}
       </p>
+      <p className="m-0">
+        <Go to={{ name: "about-for-schools" }}>{LICENSE.forSchools}</Go>
+      </p>
       {/* Off until classes are switched on: there is no server to sign in to. */}
       {import.meta.env.VITE_CLASSES === "on" ? (
         <p className="m-0">
