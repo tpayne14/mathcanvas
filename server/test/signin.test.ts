@@ -530,7 +530,7 @@ describe("invitations", () => {
     // The account that the invitation made goes on working.
     await used.post("/api/auth/sign-out");
     await used.signIn(provider, person("used"));
-    expect((await me(used))!.user.name).toBe("used");
+    expect((await me(used))!.user.email).toBe("used@example.test");
   });
 
   it("checks what is sent", async () => {

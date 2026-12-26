@@ -1,4 +1,5 @@
-// The access log's table is rebuilt to take new actions (migration 0014): every row must come through as it was.
+// The access log's table is rebuilt to take new actions (migrations 0014 and 0016): every row must come through as it
+// was.
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -21,6 +22,11 @@ it("keeps every line of the access log, column for column", () => {
   const read = () => db.prepare("SELECT * FROM access_log ORDER BY id").all();
   const before = read();
   files.slice(at).forEach(apply);
-  expect(JSON.stringify(read())).toBe(JSON.stringify(before));
+  // The column added since (the operator's reason) comes last, and is empty on the old lines.
+  const after = read().map(({ reason, ...row }) => {
+    expect(reason).toBeNull();
+    return row;
+  });
+  expect(JSON.stringify(after)).toBe(JSON.stringify(before));
   db.close();
 });

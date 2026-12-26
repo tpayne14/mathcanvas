@@ -46,6 +46,19 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
    INSERT INTO invitations (id, email, organization_id, is_admin, created_at, expires_at) SELECT hex(randomblob(11)), lower('admin@school.org'), id, 1, unixepoch() * 1000, (unixepoch() + 14 * 86400) * 1000 FROM organizations WHERE name = 'Hill High'"
 ```
 
+## Looking at stored records
+
+Only to fix a problem a school reports, carry out its request, keep the service secure or because the law requires it ([`docs/security-design.md`](../docs/security-design.md), section 0), and then only this way:
+
+```sh
+node server/scripts/operator-read.mjs --remote --organization=ID --class=ID --reason=problem \
+  --sql="SELECT id, title FROM givens WHERE class_id = 'ID'"
+```
+
+`--reason` is `problem`, `request`, `security` or `legal`. It writes an `operator_access` line in the organization's access log (the school's admin reads it; with `--class`, the class's teachers too), and only if that line was written does it run the one `SELECT` and print the rows. It then prints what to tell the school; **send it**. Name the class whenever the look is at one class's records. Add `--env=preview` for the preview, `--local` in place of `--remote` on your computer.
+
+What it doesn't do: it doesn't limit the query to that school or class, so ask only for what the problem needs; it reads the D1 database only (a board's content is in its Durable Object and pictures are in R2, which have no tool); and nothing stops whoever holds the Cloudflare account from reading any of it directly, with no line written. Deleting a class deletes its log lines, these among them.
+
 ## Endpoints
 
 A teacher's or admin's session lasts 30 days, and ends sooner if nothing has used it for 14 (`STAFF_IDLE`; the last use is noted at most once an hour; an app left open and online keeps using it). A student's own device stays signed in until the class ends, a shared device 8 hours.

@@ -21,6 +21,7 @@ interface Row {
   actor_name: string | null;
   actor_there: number;
   target_name: string | null;
+  reason: LogLineBody["reason"] | null;
 }
 
 /** `?limit=` and `?before=`, the `next` of the page before. */
@@ -49,7 +50,7 @@ async function read(context: RouteContext, where: string, values: [string, strin
        END`
     : "NULL";
   const { results } = await context.env.DB.prepare(
-    `SELECT l.id, l.at, l.class_id, l.actor_kind, l.actor_id, l.action, l.target_kind,
+    `SELECT l.id, l.at, l.class_id, l.actor_kind, l.actor_id, l.action, l.target_kind, l.reason,
        (SELECT u.name FROM users u JOIN organization_members m ON m.user_id = u.id
          AND m.organization_id = l.organization_id WHERE u.id = l.actor_id) AS actor_name,
        EXISTS (SELECT 1 FROM users u WHERE u.id = l.actor_id) AS actor_there,
@@ -74,6 +75,7 @@ async function read(context: RouteContext, where: string, values: [string, strin
       action: row.action,
       target: { kind: row.target_kind, name: row.target_name },
       classId: row.class_id,
+      ...(row.reason && { reason: row.reason }),
     })),
     next: results.length > limit && last ? `${last.at}.${last.id}` : null,
   } satisfies AccessLogBody);

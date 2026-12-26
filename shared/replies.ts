@@ -2,7 +2,7 @@
  * What the server answers to sign-in, classes and people, checked as it arrives in the app, by hand like the rest of
  * shared/. The types are those the server's routes use.
  */
-import { LOG_ACTIONS, LOG_ACTORS, LOG_TARGETS, type AccessLogBody } from "./accessLog";
+import { LOG_ACTIONS, LOG_ACTORS, LOG_REASONS, LOG_TARGETS, type AccessLogBody } from "./accessLog";
 import { ApiFormatError, record } from "./api";
 import type { LicenseBody, LicensedOrganization, LicenseState, OrganizationLicensesBody } from "./license";
 import type { BoardBody, BoardList } from "./boards";
@@ -144,6 +144,7 @@ export function parseAccessLog(value: unknown): AccessLogBody {
         action: among(item.action, LOG_ACTIONS),
         target: { kind: among(target.kind, LOG_TARGETS), name: maybe(target.name, text) },
         classId: maybe(item.classId, text),
+        ...(item.reason !== undefined && { reason: among(item.reason, LOG_REASONS) }),
       };
     }),
     next: maybe(body.next, text),

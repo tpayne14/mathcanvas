@@ -44,7 +44,7 @@ The pilot is 13 and over. Before younger students: verifiable parental consent, 
 
 5. 72 hours from confirming, capped at 7 days from discovery. Right? Can a one-person operation keep it?
 6. 10 business days for access and correction requests, 30 days for deletion, 30 more for backups, 30 days' notice of a new subprocessor, 90 days to end the service.
-7. The privacy policy and DPA promise that every look by us at stored records is written down and the school told. It is by hand. Keep the promise?
+7. The privacy policy and DPA promise that every look by us at stored records is written down and the school told. A tool now writes the line, but using it and telling the school rest on us. Keep the promise?
 8. We pay notification costs when at fault. Acceptable without insurance?
 9. Liability cap, indemnity, governing law and refunds are placeholders.
 10. Background checks for anyone with data access (4.4): which states require them?
@@ -60,7 +60,7 @@ The pilot is 13 and over. Before younger students: verifiable parental consent, 
 17. No tool or script for deleting a school's data or an account for someone else; it would be done by hand in the database, board storage and picture store.
 18. Unused accounts, removed members' own boards and accounts, and old schools' spaces are never deleted automatically; each needs a rule decided first. (Invitation addresses now go within a day of being accepted, withdrawn or expired.)
 19. No privacy policy, terms or contact is linked in the app; there is no security.txt.
-20. Our own (operator) access to records is not logged by the system.
+20. Our own (operator) access to records is logged only when made with `server/scripts/operator-read.mjs` (D1 records only, not board contents or pictures); whoever holds the hosting account can read around it.
 21. Deleting a student or class also deletes their access log lines, so the record of who saw them goes too. Is that right, or must an audit trail stay for some years?
 22. No breach detection or alerting; server logs last days; no independent backup, and restoring would bring back deleted data with no tool to delete it again.
 23. No written security program, NIST CSF mapping, training record or data protection impact assessment (the roadmap asks for one).

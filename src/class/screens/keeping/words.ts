@@ -15,6 +15,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   license_change: "License changed",
   license_end: "License ended",
   account_delete: "An account deleted",
+  operator_access: "MathCanvas looked at stored records",
 };
 
 const NOUNS: Record<LogLineBody["target"]["kind"], string> = {
@@ -24,6 +25,14 @@ const NOUNS: Record<LogLineBody["target"]["kind"], string> = {
   goal: "a goal",
   license: "the license",
   account: "an account",
+  organization: "the school",
+};
+
+const REASONS: Record<NonNullable<LogLineBody["reason"]>, string> = {
+  problem: "to fix a problem that was reported",
+  request: "to carry out a request from the school",
+  security: "to look into a security problem",
+  legal: "because the law requires it",
 };
 
 function who({ actor, action }: LogLineBody): string {
@@ -33,19 +42,21 @@ function who({ actor, action }: LogLineBody): string {
   return actor.name ?? "Someone who isn't in this school";
 }
 
-const WHAT: Record<Action, (target: string | null, kind: LogLineBody["target"]["kind"]) => string> = {
+const WHAT: Record<Action, (target: string | null, line: LogLineBody) => string> = {
   open_work: (name) => `opened ${name ? `${name}'s` : "a student's"} work`,
   open_goals: (name) => `opened ${name ? `${name}'s` : "a student's"} goals`,
   export: (name) => `downloaded ${name ?? "a class"}`,
   export_goals: (name) => `made a file or report of ${name ? `${name}'s` : "a student's"} goals`,
-  delete: (name, kind) => `deleted ${name ?? NOUNS[kind]}`,
+  delete: (name, { target }) => `deleted ${name ?? NOUNS[target.kind]}`,
   license_on: () => "switched a license on",
   license_change: () => "changed a license",
   license_end: () => "ended a license",
   account_delete: () => "deleted their account",
+  operator_access: (name, { target, reason }) =>
+    `looked at stored records of ${name ?? NOUNS[target.kind]}${reason ? `, ${REASONS[reason]}` : ""}`,
 };
 
-export const logWords = (line: LogLineBody) => `${who(line)} ${WHAT[line.action](line.target.name, line.target.kind)}.`;
+export const logWords = (line: LogLineBody) => `${who(line)} ${WHAT[line.action](line.target.name, line)}.`;
 
 export const logTime = (at: number) =>
   new Date(at).toLocaleString("en-US", {

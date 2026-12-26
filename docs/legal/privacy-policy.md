@@ -80,7 +80,7 @@ A teacher may give another teacher a **copy of an assignment** by a link. It hol
 
 ## When we look, and who else is involved
 
-We can technically read stored records. We look only to fix a problem a school reports, to keep the service secure, or when the law requires it. We write each such access down and tell the school, unless the law forbids telling.
+We can technically read stored records. We look only to fix a problem a school reports, to keep the service secure, or when the law requires it. We write each such access down and tell the school, unless the law forbids telling. Our tool for reading records writes it into the school's access log; this can't be forced on someone who holds the hosting account, so it rests on our promise.
 
 | Company                                 | What for                                               | What it can get                                                                        |
 | --------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |

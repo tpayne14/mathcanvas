@@ -31,6 +31,14 @@ describe("access log words", () => {
       "A deleted account downloaded Rhys Vantongeren.",
     );
     expect(logWords(line("license_on"))).toBe("MathCanvas switched a license on.");
+    const looked = line("operator_access", {
+      actor: { kind: "system", name: null },
+      target: { kind: "class", name: "Algebra 1" },
+      reason: "problem",
+    });
+    expect(logWords(looked)).toBe(
+      "MathCanvas looked at stored records of Algebra 1, to fix a problem that was reported.",
+    );
   });
 
   it("says why a class is read-only and until when it is kept", () => {
