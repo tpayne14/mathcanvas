@@ -37,6 +37,7 @@ import {
   parseStatus,
   parseStudent,
   parseStudentMe,
+  parseShownAnswers,
   parseStudentWork,
   parseStudentWorkList,
   parseStaffWork,
@@ -236,4 +237,7 @@ export const api = {
   /** What is shown to the class, for anyone in it. */
   shownUpdates: async (as: string, classId: string, after: number) =>
     decodeUpdates(await fetchBytes(`classes/${id(classId)}/shown/updates?after=${after}&as=${id(as)}`)),
+  /** The questions and answers of the student's work that is shown. */
+  shownAnswers: (as: string, classId: string) =>
+    call("GET", `classes/${id(classId)}/shown/answers?as=${id(as)}`, parseShownAnswers),
 };

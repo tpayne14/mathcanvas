@@ -233,13 +233,18 @@ export function mayKnow(work: Loaded, now: number): boolean {
   return since !== null && since <= now;
 }
 
+/** The latest answer to each question, by the order the student made them in. */
+export function latestAnswers(entries: Loaded["entries"]): Record<string, Answer> {
+  const sorted = [...entries].sort((a, b) => a.deviceAt - b.deviceAt || a.n - b.n || (a.id < b.id ? -1 : 1));
+  return Object.fromEntries(sorted.map((e) => [e.questionId, e.answer]));
+}
+
 /** The teacher's marks and pen: with the answers, or on work sent back. */
 export const maySeeMarks = (work: Loaded, now: number): boolean => mayKnow(work, now) || work.row.returned_at !== null;
 
 export async function studentView(db: D1Database, work: Loaded, now: number): Promise<StudentWorkBody> {
   const { row, settings, questions, entries } = work;
   const result = await resultOf(db, work);
-  const latest = [...entries].sort((a, b) => a.deviceAt - b.deviceAt || a.n - b.n || (a.id < b.id ? -1 : 1));
   const deadline = deadlineOf(row, settings);
   const known = mayKnow(work, now);
   return {
@@ -249,7 +254,7 @@ export async function studentView(db: D1Database, work: Loaded, now: number): Pr
     status: statusOf(work),
     settings,
     questions,
-    answers: Object.fromEntries(latest.map((e) => [e.questionId, e.answer])),
+    answers: latestAnswers(entries),
     triesUsed: Object.fromEntries(Object.entries(result.questions).map(([id, q]) => [id, q.triesUsed])),
     notCounted: Object.assign({}, ...Object.values(result.questions).map((q) => q.notCounted)),
     round: row.round,

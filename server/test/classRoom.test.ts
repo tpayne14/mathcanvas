@@ -62,12 +62,13 @@ async function classroom(students = 2) {
 }
 
 /** Each student's work on an assignment given to the class, by student id. */
-async function giveWork(classId: string): Promise<Map<string, string>> {
+async function giveWork(classId: string, settings?: object): Promise<Map<string, string>> {
   const made = await tess.browser.post("/api/assignments", {
     organizationId: org,
     title: "Lines",
     questions: QUESTIONS,
     keys: KEYS,
+    ...(settings && { settings }),
   });
   expect(made.status, made.text).toBe(201);
   const given = await tess.browser.post(`/api/assignments/${(made.json as { id: string }).id}/give`, { classId });
@@ -530,6 +531,42 @@ describe("reading what is shown", () => {
 
     expect((await live(tess, cls.id, "show", { shown: null })).status).toBe(200);
     for (const who of [tess, two!]) expect((await read(who, cls.id)).status).toBe(404);
+  });
+
+  it("gives the shown work's answers with its questions, and nothing that judges or names it", async () => {
+    const cls = await classroom();
+    const elsewhere = await classroom(1);
+    const [one, two] = cls.students;
+    // A test: its key and verdicts are held back from its own student.
+    const workId = (await giveWork(cls.id, { test: { minutes: 30 } })).get(one!.id)!;
+    expect((await one!.browser.post(`/api/work/${workId}/open`)).status).toBe(200);
+    const questionId = QUESTIONS[0]!.id;
+    const entry = { id: "entry-shown-1", questionId, answer: { text: "5" }, check: true, deviceAt: Date.now(), n: 1 };
+    const sent = await one!.browser.post(`/api/work/${workId}/answers`, { entries: [entry], sentAt: Date.now() });
+    expect(sent.status, sent.text).toBe(200);
+    const read = (who: Person) => who.browser.get(`/api/classes/${cls.id}/shown/answers`);
+
+    for (const who of [tess, one!, two!]) expect((await read(who)).status).toBe(404);
+    const board = await tess.browser.post("/api/boards", { organizationId: org, name: "Tess's" });
+    const boardId = (board.json as { id: string }).id;
+    expect((await live(tess, cls.id, "show", { shown: { kind: "board", boardId } })).status).toBe(200);
+    for (const who of [tess, two!]) expect((await read(who)).status).toBe(404);
+
+    expect((await live(tess, cls.id, "show", { shown: { kind: "work", workId } })).status).toBe(200);
+    for (const who of [tess, ann, one!, two!]) {
+      const reply = await read(who);
+      expect(reply.status, reply.text).toBe(200);
+      expect(reply.json).toEqual({
+        questions: [{ id: questionId, type: "number", prompt: "What is it?", points: null }],
+        answers: { [questionId]: { text: "5" } },
+      });
+      for (const secret of [one!.id, workId, "Pupil", "verdict", "comment", "key", "results"])
+        expect(reply.text, secret).not.toContain(secret);
+    }
+    for (const who of [cam, ada, otto, elsewhere.students[0]!]) expect((await read(who)).status).toBe(404);
+
+    expect((await live(tess, cls.id, "show", { shown: null })).status).toBe(200);
+    for (const who of [tess, two!]) expect((await read(who)).status).toBe(404);
   });
 
   it("shows the teacher's own board, and stops when its owner or the student leaves the class", async () => {

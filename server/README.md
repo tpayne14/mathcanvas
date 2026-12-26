@@ -75,6 +75,7 @@ Changing requests send JSON and the site's `Origin`. A request that names a pers
 | `classes/:id/live` (a socket), `…/live/pause`, `…/tools`, `…/show`, `…/question`, `…/clear-stuck`                 | The class's room, for its teacher, co-teacher or aide                                        |
 | `classes/:id/live/stuck`, `…/answer`                                                                              | A student, for themself                                                                      |
 | `classes/:id/shown/updates?after=`                                                                                | What is shown to the class, read-only, naming nobody                                         |
+| `classes/:id/shown/answers`                                                                                       | The shown work’s questions and latest answers, naming nobody                                 |
 | `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                               |
 
 ## Live
@@ -151,7 +152,7 @@ One Durable Object per class (`ClassRoom`, in `us`), for the live screens. **No 
 - **In storage:** the pause and its words (plain text, 200 characters), the tools (calculator and hints only; access supports can't be switched off), what is shown (a board id of the teacher's own, or a work id), and the quick question (never a key). Deleting the class empties it.
 - **Never in storage:** who is here or away, who is stuck (both kept on the student's socket, and gone with it) and the answers to the quick question (in memory; the room stays awake while it holds any, and forgets them when nobody is connected). The student's device says stuck and its answer again after reconnecting.
 - **Students are told:** the pause and words, the tools, the question, whether something is shown, since when, and whether it is a board or a student’s work (never which or whose), and whether they themself are marked stuck. Never anyone else's presence, stuck or answer. **Staff are told** everything, students by id.
-- **What is shown** is read at `…/shown/updates`, only while shown, rebuilt without anything erased or written over. Staff reading a student's work this way is logged as opening it. When it changes, everyone is sent `{"type":"shown","seq":…}`: for a student's work by the wall's poke, for a teacher's board by saving to it (`live_shown` in D1 lists which classes are shown which board).
+- **What is shown** is read at `…/shown/updates`, only while shown, rebuilt without anything erased or written over. `…/shown/answers` gives a shown work's questions (with no points or made-up numbers' rules) and latest answers, and never a key, verdict or comment. Staff reading a student's work this way is logged as opening it. When it changes, everyone is sent `{"type":"shown","seq":…}`: for a student's work by the wall's poke, for a teacher's board by saving to it (`live_shown` in D1 lists which classes are shown which board).
 
 ## Checking answers
 

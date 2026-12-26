@@ -566,6 +566,15 @@ export function parseStudentWork(value: unknown): StudentWorkBody & { unknown?: 
   };
 }
 
+/** The questions and answers that go with a student's work shown to the class. Nothing else is read. */
+export function parseShownAnswers(value: unknown): Pick<StudentWorkBody, "questions" | "answers"> {
+  const item = record(value);
+  return {
+    questions: list(item.questions, parseQuestion),
+    answers: byName(item.answers, (answer): Answer => parseAnswerValue(answer)),
+  };
+}
+
 export function parseSupports(value: unknown): Supports {
   const item = record(value);
   const extraTime = number(item.extraTime);
