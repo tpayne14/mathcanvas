@@ -240,6 +240,11 @@ export interface BoardKeeper {
   note: ReactNode;
   /** What goes on the board itself when something needs saying: small, as it shares the bottom with the zoom buttons. */
   warning: ReactNode;
+  /**
+   * Controls of its own, always there (Hand in, the replay): where the warning goes, but in a tray they scroll with the
+   * rest, where a warning floats so that it stays in sight.
+   */
+  controls?: ReactNode;
   /** This board's own menu items, in place of New board and Classes. */
   menuItems: MenuItem[];
   /** Rows of its own in the + menu, and what choosing one does, with where the board is looking. */
@@ -1965,7 +1970,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         : "flex flex-wrap items-end justify-between gap-2"
                     }`}
                   >
-                    <div className="flex flex-wrap items-end gap-2">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
                       <ZoomBar
                         canvasReady={canvasReady}
                         onZoomIn={() => canvas.current?.zoomIn()}
@@ -1976,9 +1981,14 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                       <RenamePageHost pages={pages} current={page} actions={actions} />
                       {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                       {keeper ? (
-                        <div data-save-warning="" className="pointer-events-auto self-center">
-                          {keeper.warning}
-                        </div>
+                        <>
+                          {keeper.controls ? (
+                            <div className="pointer-events-auto min-w-0 max-w-full self-center">{keeper.controls}</div>
+                          ) : null}
+                          <div data-save-warning="" className="pointer-events-auto self-center">
+                            {keeper.warning}
+                          </div>
+                        </>
                       ) : saveStatus === "unavailable" ? (
                         <div
                           data-save-warning=""
@@ -2177,7 +2187,8 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
                   />
                 ) : null}
-                {canvasReady && !boardInert && tool === "select" && selectedObjects.length ? (
+                {/* A board that is only watched has nothing to do to what is chosen, so no bar over it. */}
+                {canvasReady && !boardInert && !keeper?.viewOnly && tool === "select" && selectedObjects.length ? (
                   <ContextBar
                     objects={tool === "select" ? selectedObjects : []}
                     doc={doc}

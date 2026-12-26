@@ -81,7 +81,8 @@ function Watched({ opened, classId }: { opened: OpenedReplay; classId: string })
         <span>The answers in the question boxes are as they are now.</span>
       </div>
     ),
-    warning: (
+    warning: null,
+    controls: (
       <div
         role="group"
         aria-label="Replay"
@@ -126,7 +127,7 @@ function Watched({ opened, classId }: { opened: OpenedReplay; classId: string })
           step={1}
           value={n}
           onChange={(e) => go(Number(e.target.value))}
-          className={`w-48 max-w-full accent-(--mc-accent) ${TARGET} ${FOCUS_RING}`}
+          className={`w-[min(12rem,100%)] min-w-0 accent-(--mc-accent) ${TARGET} ${FOCUS_RING}`}
         />
         <label className="flex items-center gap-2">
           Speed
