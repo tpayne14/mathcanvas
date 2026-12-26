@@ -1032,6 +1032,33 @@ describe("work boards", () => {
     expect([full.status, full.text]).toEqual([409, '{"error":{"code":"full"}}']);
   });
 
+  it("asks the class's teacher for room when a co-teacher gives, as that is where it counts", async () => {
+    const { assignment } = await setUp();
+    const bea = await school.teacher(org, "bea");
+    ok(await tess.browser.post(`/api/classes/${klass}/staff`, { email: bea.email, role: "co-teacher" }));
+    const own = ok<AssignmentBody>(
+      await bea.browser.post("/api/assignments", {
+        organizationId: org,
+        title: "Bea's",
+        settings: { points: true },
+        questions: QUESTIONS,
+        keys: KEYS,
+      }),
+    );
+    ok(await bea.browser.send("POST", `/api/boards/${own.boardId}/updates?id=teacher-board-2`, board("bea's")));
+    const fill = (boardId: string, bytes: number) =>
+      school.db.prepare("UPDATE boards SET update_bytes = ?2 WHERE id = ?1").bind(boardId, bytes).run();
+    const give = () => bea.browser.post(`/api/assignments/${own.id}/give`, { classId: klass });
+    // Tess, the teacher, is full: the given work would count toward her, so it is refused.
+    await fill(assignment.boardId, TEACHER_BYTES_MAX);
+    const full = await give();
+    expect([full.status, full.text]).toEqual([409, '{"error":{"code":"full"}}']);
+    // Bea's own room being full is no reason to refuse it.
+    await fill(assignment.boardId, 0);
+    await fill(own.boardId, TEACHER_BYTES_MAX);
+    ok(await give());
+  });
+
   it("moves the count to the co-teacher when the teacher leaves the class", async () => {
     const { samWork } = await setUp();
     await open(sam.browser, samWork);

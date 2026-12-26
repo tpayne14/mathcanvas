@@ -11,7 +11,7 @@ import { record } from "../../../shared/api";
 import { visibleRoster } from "../access/lists";
 import { logStatement } from "../accessLog";
 import { ApiError, json, type Route, type RouteContext } from "../app";
-import { deleteBoard, retryCleanups, teacherHasRoom } from "../boards";
+import { classHasRoom, deleteBoard, retryCleanups } from "../boards";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
 import { picturePrefix } from "../pictures";
@@ -281,7 +281,7 @@ export const assignmentRoutes: readonly Route[] = [
           .all<{ id: string; type: string; bytes: number }>()
       ).results;
       const size = (content?.byteLength ?? 0) + pictures.reduce((sum, p) => sum + p.bytes, 0);
-      if ((content?.byteLength ?? 0) > BOARD_BYTES_MAX || !(await teacherHasRoom(env.DB, userId, size))) {
+      if ((content?.byteLength ?? 0) > BOARD_BYTES_MAX || !(await classHasRoom(env.DB, give.classId, size))) {
         throw new ApiError("full");
       }
       const givenId = newId();

@@ -42,11 +42,15 @@ const workBytes = (work: string) =>
   `((SELECT board_bytes FROM works WHERE id = ${work}) +
     (SELECT COALESCE(SUM(bytes), 0) FROM work_pictures WHERE work_id = ${work}))`;
 
-/** SQL: whose room the class work `work` belongs to counts toward: the teacher's, else a co-teacher's. */
-const workTeacher = (work: string) =>
-  `(SELECT cs.user_id FROM works w JOIN givens g ON g.id = w.given_id JOIN class_staff cs ON cs.class_id = g.class_id
-    AND cs.role IN ('teacher', 'co-teacher') AND cs.removed_at IS NULL WHERE w.id = ${work}
+/** SQL: whose room what is given out in class `classId` counts toward: the teacher's, else a co-teacher's. */
+const classTeacher = (classId: string) =>
+  `(SELECT cs.user_id FROM class_staff cs WHERE cs.class_id = ${classId}
+    AND cs.role IN ('teacher', 'co-teacher') AND cs.removed_at IS NULL
     ORDER BY cs.role = 'teacher' DESC, cs.added_at, cs.user_id LIMIT 1)`;
+
+/** SQL: whose room the class work `work` belongs to counts toward. */
+const workTeacher = (work: string) =>
+  classTeacher(`(SELECT g.class_id FROM works w JOIN givens g ON g.id = w.given_id WHERE w.id = ${work})`);
 
 /** SQL: true if `more` bytes still fit in the work's board and in its class teacher's room. */
 export const workFits = (work: string, more: string) =>
@@ -61,6 +65,15 @@ export async function teacherHasRoom(db: D1Database, userId: string, more: numbe
   const row = await db
     .prepare(`SELECT ${teacherFits("?1", "?2")} AS fits`)
     .bind(userId, more)
+    .first<{ fits: number }>();
+  return row!.fits === 1;
+}
+
+/** Whether what is given out in the class may take this many bytes more. The one giving it may be a co-teacher. */
+export async function classHasRoom(db: D1Database, classId: string, more: number): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT ${teacherFits(classTeacher("?1"), "?2")} AS fits`)
+    .bind(classId, more)
     .first<{ fits: number }>();
   return row!.fits === 1;
 }
