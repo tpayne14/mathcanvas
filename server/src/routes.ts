@@ -1,6 +1,8 @@
 /** The deployed Worker's routes. */
 import type { HealthBody } from "../../shared/api";
 import { json, type Route } from "./app";
+import { accessLogRoutes } from "./routes/accessLog";
+import { accountRoutes } from "./routes/account";
 import { assignmentRoutes } from "./routes/assignments";
 import { authRoutes } from "./routes/auth";
 import { boardRoutes } from "./routes/boards";
@@ -10,6 +12,7 @@ import { goalRoutes } from "./routes/goals";
 import { givenRoutes } from "./routes/given";
 import { invitationRoutes } from "./routes/invitations";
 import { joinRoutes } from "./routes/join";
+import { licenseRoutes } from "./routes/licenses";
 import { liveRoutes } from "./routes/live";
 import { memberRoutes } from "./routes/members";
 import { peopleRoutes } from "./routes/people";
@@ -37,5 +40,8 @@ export const routes: readonly Route[] = [
   ...liveRoutes,
   ...profileRoutes,
   ...goalRoutes,
+  ...licenseRoutes,
+  ...accessLogRoutes,
+  ...accountRoutes,
   ...readyRoutes,
 ];

@@ -19,7 +19,9 @@ import { deleteClass } from "../deletion";
 import { isTestSite } from "../env";
 import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
+import { requireLicense } from "../licenses";
 import { disconnectClass } from "../liveRooms";
+import { schoolYearEnd } from "../yearEnd";
 
 const LIST_MAX = 200;
 /** Classes one person may be the teacher of at once. */
@@ -103,7 +105,10 @@ export const classRoutes: readonly Route[] = [
         [],
         approvalVersion(isTestSite(env)),
       );
-      if (!decision.allowed) throw new ApiError(decision.needsApproval ? "approval_needed" : "not_found");
+      if (!decision.allowed && !decision.needsApproval) throw new ApiError("not_found");
+      // Before asking an individual teacher to confirm anything: without a license there is nothing to confirm for.
+      await requireLicense(env.DB, { organizationId: wanted.organizationId }, now);
+      if (!decision.allowed) throw new ApiError("approval_needed");
       const teaching = await env.DB.prepare(
         "SELECT COUNT(*) AS n FROM class_staff WHERE user_id = ?1 AND role = 'teacher' AND removed_at IS NULL",
       )
@@ -113,9 +118,9 @@ export const classRoutes: readonly Route[] = [
       const classId = newId();
       await env.DB.batch([
         env.DB.prepare(
-          `INSERT INTO classes (id, organization_id, name, starts_on, ends_on, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
-        ).bind(classId, wanted.organizationId, wanted.name, wanted.startsOn, wanted.endsOn, now),
+          `INSERT INTO classes (id, organization_id, name, starts_on, ends_on, delete_on, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+        ).bind(classId, wanted.organizationId, wanted.name, wanted.startsOn, wanted.endsOn, schoolYearEnd(now), now),
         env.DB.prepare(
           `INSERT INTO class_staff (class_id, organization_id, user_id, role, added_at)
            VALUES (?1, ?2, ?3, 'teacher', ?4)`,
@@ -181,6 +186,23 @@ export const classRoutes: readonly Route[] = [
       const response = await edit(context, userId, "status = 'ended'");
       await disconnectClass(context.env, context.params.classId!);
       return response;
+    },
+  },
+  {
+    // An ended class, open again: by its teacher or co-teacher, until it is deleted, with a live license.
+    method: "POST",
+    path: "/api/classes/:classId/reopen",
+    async handler(context) {
+      const userId = await requireUser(context);
+      parseVersion(context.body);
+      await requireAccess(context, { action: "class.reopen", classId: context.params.classId! });
+      // A last day that has passed would leave it ended, so it goes; one still to come stays.
+      return edit(
+        context,
+        userId,
+        "status = 'active', ends_on = CASE WHEN ends_on < ?3 THEN NULL ELSE ends_on END",
+        todayFor(context.now),
+      );
     },
   },
   {

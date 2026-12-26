@@ -28,6 +28,7 @@ const EVERY_GRANT = [
   "user class.create",
   "user class.delete",
   "user class.export",
+  "user class.reopen",
   "user class.see",
   "user goals.add",
   "user goals.change",
@@ -35,8 +36,11 @@ const EVERY_GRANT = [
   "user invitations.manage",
   "user join.manage",
   "user join.student",
+  "user license.grant",
   "user license.manage",
   "user live.run",
+  "user log.organization",
+  "user log.see",
   "user people.manage",
   "user profile.change",
   "user profile.see",
@@ -90,7 +94,11 @@ describe("access rules", () => {
             throw new Error(`${what}: ${describeFailure(actor, request)}`);
           };
           if (!actor) return fail("nobody was let in");
-          // Inviting is the one thing the app's owner can do anywhere.
+          // Inviting and licensing are what the app's owner can do anywhere.
+          if (request.action === "license.grant") {
+            if (!(actor.kind === "user" && world.owners.includes(actor.userId))) fail("licensed without being the owner");
+            return;
+          }
           if (request.action === "invitations.manage") {
             const owner = actor.kind === "user" && world.owners.includes(actor.userId);
             const admin = world.members.some(

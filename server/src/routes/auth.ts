@@ -13,8 +13,10 @@ import { isTestSite, ownerEmails } from "../env";
 import { requireUser } from "../http";
 import { dropWaiting } from "./join";
 import { newToken } from "../ids";
+import { licenseStates } from "../licenses";
 import { disconnectEverywhere, endSession, endSessionByHash } from "../liveRooms";
 import { CLEARED_SESSION_COOKIE, createSession, hashToken, revokeAllSessions, sessionToken } from "../sessions";
+import { comingDeletions } from "../yearEnd";
 
 export const SIGN_IN_COOKIE = "__Host-mathcanvas-signin";
 const SIGN_IN_LASTS = 10 * 60 * 1000;
@@ -166,9 +168,16 @@ export const authRoutes: readonly Route[] = [
       )
         .bind(userId)
         .all<{ id: string; name: string; kind: "school" | "individual"; is_admin: number }>();
+      const ids = results.map((o) => o.id);
+      const licenses = await licenseStates(env.DB, ids, context.now);
       return json({
         user: { ...user, owner: ownerEmails(env).includes(user.email.toLowerCase()) },
-        organizations: results.map(({ is_admin, ...o }) => ({ ...o, admin: is_admin === 1 })),
+        organizations: results.map(({ is_admin, ...o }) => ({
+          ...o,
+          admin: is_admin === 1,
+          license: licenses.get(o.id)!,
+        })),
+        deletions: await comingDeletions(env.DB, userId, context.now),
       } satisfies MeBody);
     },
   },

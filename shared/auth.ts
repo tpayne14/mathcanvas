@@ -1,5 +1,6 @@
 /** Sign-in and invitations, as they cross the network. */
 import { ApiFormatError, record, textField } from "./api";
+import type { ComingDeletion, LicenseState } from "./license";
 
 /** Where a sign-in may come back to: pages of this site, and nothing else. */
 export const RETURN_PATHS = ["/", "/class", "/class/copy"] as const;
@@ -18,7 +19,16 @@ export interface ProvidersBody {
 
 export interface MeBody {
   user: { id: string; name: string; email: string; owner: boolean };
-  organizations: { id: string; name: string; kind: "school" | "individual"; admin: boolean }[];
+  organizations: {
+    id: string;
+    name: string;
+    kind: "school" | "individual";
+    admin: boolean;
+    /** Always sent; absent only in what a device remembered before it was. */
+    license?: LicenseState;
+  }[];
+  /** One's own classes (teacher or co-teacher) to be deleted this 31 August, told from 1 August. */
+  deletions?: ComingDeletion[];
 }
 
 export interface InvitationBody {

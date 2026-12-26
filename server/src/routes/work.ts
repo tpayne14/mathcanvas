@@ -50,11 +50,16 @@ const LOG_AGAIN_AFTER = 3_600_000;
 const ANSWERS_BODY_MAX = 512 * 1024;
 
 /** The work, once the rules let whoever is signed in see it or write on it. */
-async function theirs(context: RouteContext, action: "work.see" | "work.write") {
+async function theirs(
+  context: RouteContext,
+  action: "work.see" | "work.write",
+  readsOnly: (row: WorkRow) => boolean = () => false,
+) {
   await context.requireSession();
   const row = await findWork(context.env.DB, context.params.workId!);
   if (!row) throw new ApiError("not_found");
-  const actor = await requireAccess(context, { action, classId: row.class_id, studentId: row.student_id });
+  const request = { action, classId: row.class_id, studentId: row.student_id };
+  const actor = await requireAccess(context, request, { reading: readsOnly(row) });
   return { actor, row };
 }
 
@@ -277,7 +282,8 @@ export const workRoutes: readonly Route[] = [
     path: "/api/work/:workId/open",
     async handler(context) {
       const student = await requireStudent(context);
-      const { actor, row } = await theirs(context, "work.write");
+      // Opening again only reads; the first time starts a test's clock.
+      const { actor, row } = await theirs(context, "work.write", (work) => work.opened_at !== null);
       if (actor.kind !== "student" || row.student_id !== student.studentId) throw new ApiError("not_found");
       const { env, now } = context;
       await env.DB.prepare(

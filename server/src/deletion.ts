@@ -28,7 +28,8 @@ export async function deleteClass(
   db: D1Database,
   classId: string,
   organizationId: string,
-  userId: string,
+  /** Null: the yearly deletion (yearEnd.ts). */
+  userId: string | null,
   now: number,
 ): Promise<void> {
   await db.batch([

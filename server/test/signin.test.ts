@@ -172,7 +172,9 @@ describe("signing in", () => {
     await invite(teacher.email!, at, { admin: true });
     const who = browser();
     await who.signIn(provider, teacher);
-    expect((await me(who))!.organizations).toEqual([{ id: at, name: "Hill High", kind: "school", admin: true }]);
+    expect((await me(who))!.organizations).toEqual([
+      { id: at, name: "Hill High", kind: "school", admin: true, license: { live: false, until: null } },
+    ]);
     expect(await count("organizations")).toBe(1);
   });
 

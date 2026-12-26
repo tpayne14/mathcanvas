@@ -17,6 +17,7 @@ import { ApiError, errorResponse, json, type Route, type RouteContext } from "..
 import { requireStudent, signedInStudent } from "../http";
 import { newId, newToken } from "../ids";
 import { signInStudent } from "../joining";
+import { requireLicense } from "../licenses";
 import { hashToken } from "../sessions";
 import { hasOpenClass } from "../studentAccess";
 
@@ -125,6 +126,8 @@ export const joinRoutes: readonly Route[] = [
         .first<{ id: string; organization_id: string }>();
       // Another school's code is as wrong as any other.
       if (!open || (self && self.organizationId !== open.organization_id)) return errorResponse("not_found");
+      // Nobody can be let in: joining changes the class (licenses.ts).
+      await requireLicense(env.DB, { classId: open.id }, now);
       if (!(await env.CLASS_JOIN_LIMIT.limit({ key: open.id })).success) throw new ApiError("rate_limited");
 
       const token = newToken();

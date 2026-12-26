@@ -376,6 +376,7 @@ export const goalRoutes: readonly Route[] = [
     // Called as a report or a CSV of goals is made, so every export is in the access log.
     method: "POST",
     path: "/api/students/:studentId/goal-exports",
+    worksUnlicensed: true,
     async handler(context) {
       const { userId, studentId } = await allowed(context, "goals.see");
       const { env, now } = context;

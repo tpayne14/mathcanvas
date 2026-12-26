@@ -72,8 +72,16 @@ export type AccessRequest =
   | { action: "invitations.manage"; organizationId: string | null }
   /** Add and remove teachers. */
   | { action: "teachers.manage"; organizationId: string }
-  /** The license. */
-  | { action: "license.manage"; organizationId: string };
+  /** See the organization's license. */
+  | { action: "license.manage"; organizationId: string }
+  /** Switch licenses on, change and end them; (null) see every organization's. The app's owner alone. */
+  | { action: "license.grant"; organizationId: string | null }
+  /** Make an ended class open again. */
+  | { action: "class.reopen"; classId: string }
+  /** Read a class's access log. */
+  | { action: "log.see"; classId: string }
+  /** Read an organization's access log. */
+  | { action: "log.organization"; organizationId: string };
 
 export type Action = AccessRequest["action"];
 
@@ -96,7 +104,10 @@ export interface ClassFacts {
 export interface Facts {
   /** 'YYYY-MM-DD', see dates.ts. */
   today: string;
-  /** The organization of what is asked about. Null only for an invitation to a space of one's own. */
+  /**
+   * The organization of what is asked about. Null only for an invitation to a space of one's own, and for the list of
+   * every organization's license.
+   */
   organizationId: string | null;
   organizationKind: "school" | "individual" | null;
   /** The actor has confirmed the current approval wording for this organization. */
@@ -151,6 +162,9 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
         (facts.owner || (org !== null && facts.membership?.organizationId === org && facts.membership.admin)),
     );
   }
+  if (request.action === "license.grant") {
+    return when(actor.kind === "user" && request.organizationId === org && facts.owner);
+  }
   if (org === null) return DENY;
 
   if (request.action === "board.see" || request.action === "board.change") {
@@ -182,7 +196,11 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
     return facts.approved ? ALLOW : NEEDS_APPROVAL;
   }
 
-  if (request.action === "teachers.manage" || request.action === "license.manage") {
+  if (
+    request.action === "teachers.manage" ||
+    request.action === "license.manage" ||
+    request.action === "log.organization"
+  ) {
     // Only the organization's admin. Nothing here reaches a class or a student.
     return when(
       actor.kind === "user" &&
@@ -244,6 +262,8 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
       return when(!!cls && (works(role(cls)) || (staff && cls.caseLinked)));
     case "class.delete":
     case "class.export":
+    case "class.reopen":
+    case "log.see":
     case "people.manage":
       return when(!!cls && leads(role(cls)));
     case "student.delete":

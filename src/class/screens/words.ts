@@ -23,6 +23,7 @@ export const FAILURES: Record<Failure, string> = {
   limit: "That is more than MathCanvas allows. Remove some first.",
   full: "There is no room left online.",
   locked: "This is locked. The change was not taken.",
+  license_ended: "There is no live license, so classes can be read and downloaded but not changed.",
   internal: "Something went wrong on our side. Try again in a moment.",
 };
 

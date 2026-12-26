@@ -25,6 +25,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   full: 409,
   limit: 409,
   locked: 409,
+  license_ended: 409,
   internal: 500,
 };
 
@@ -41,6 +42,11 @@ export interface RouteContext {
   env: Env;
   now: number;
   url: URL;
+  /**
+   * True for a request that changes something (not a GET or a DELETE, and not a route that says it works without a
+   * license): about a class or a student, it needs a live license (requireAccess, http.ts).
+   */
+  needsLicense: boolean;
   /** The `:name` parts of the route's path. */
   params: Record<string, string>;
   /** The parsed JSON of a changing request, not yet checked: the handler checks it. */
@@ -56,6 +62,8 @@ export interface Route {
   maxBodyBytes?: number;
   /** The body is bytes (application/octet-stream), given to the handler as a Uint8Array, not JSON. */
   binary?: boolean;
+  /** Still works on a class whose license has ended, though it isn't a GET or a DELETE (server/README.md). */
+  worksUnlicensed?: true;
   handler(context: RouteContext): Response | Promise<Response>;
 }
 
@@ -162,6 +170,7 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
         request,
         env,
         now: started,
+        needsLicense: changing && method !== "DELETE" && !route.worksUnlicensed,
         url,
         params,
         body,

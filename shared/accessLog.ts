@@ -1,0 +1,25 @@
+/** The access log as it is read: codes for the screens to word, and names only of people of the organization. */
+
+export const LOG_ACTIONS = ["open_work", "open_goals", "export", "export_goals", "delete"] as const;
+export const LOG_TARGETS = ["class", "student", "board", "goal"] as const;
+/** "deleted": a deleted account. "system": MathCanvas itself (the yearly deletion). */
+export const LOG_ACTORS = ["staff", "deleted", "system"] as const;
+
+export const LOG_PAGE_MAX = 100;
+
+export interface LogLineBody {
+  id: string;
+  at: number;
+  actor: { kind: (typeof LOG_ACTORS)[number]; name: string | null };
+  action: (typeof LOG_ACTIONS)[number];
+  /** The name is null when what it was is gone, or isn't the reader's to see. */
+  target: { kind: (typeof LOG_TARGETS)[number]; name: string | null };
+  classId: string | null;
+}
+
+export interface AccessLogBody {
+  /** Newest first. */
+  lines: LogLineBody[];
+  /** Ask for older ones with `?before=` this; null at the end. */
+  next: string | null;
+}

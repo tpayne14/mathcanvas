@@ -70,6 +70,14 @@ async function seed(db: D1Database, set: number): Promise<BenchSet> {
     );
     return id;
   };
+  /** Every made-up organization is licensed, so classes can be made and changed (server/src/licenses.ts). */
+  const license = (organizationId: string) =>
+    statements.push(
+      db
+        .prepare("INSERT INTO licenses VALUES (?1, ?2, '2000-01-01', '2999-12-31', 'bench', ?3, NULL, '')")
+        .bind(newId(), organizationId, now),
+    );
+  license(school.id);
   const member = (organizationId: string, userId: string, admin: boolean) =>
     statements.push(
       db
@@ -82,6 +90,7 @@ async function seed(db: D1Database, set: number): Promise<BenchSet> {
     statements.push(
       db.prepare("INSERT INTO organizations VALUES (?1, 'individual', ?2, ?3)").bind(space, LABELS[role][1], now),
     );
+    license(space);
     member(space, userId, true);
   }
   member(school.id, account("admin"), true);

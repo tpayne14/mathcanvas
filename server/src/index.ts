@@ -4,6 +4,7 @@ import { retryCleanups } from "./boards";
 import { deleteExpired } from "./cleanup";
 import type { Env } from "./env";
 import { routes } from "./routes";
+import { deleteEndedClasses } from "./yearEnd";
 
 const app = createApp(routes);
 
@@ -11,7 +12,9 @@ export default {
   fetch: app,
   // Once a day (wrangler.jsonc).
   async scheduled(_controller, env) {
-    await deleteExpired(env.DB, Date.now());
+    const now = Date.now();
+    await deleteExpired(env.DB, now);
+    await deleteEndedClasses(env.DB, now);
     await retryCleanups(env);
   },
 } satisfies ExportedHandler<Env>;

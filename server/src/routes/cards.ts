@@ -107,6 +107,7 @@ export const cardRoutes: readonly Route[] = [
   {
     method: "POST",
     path: "/api/students/:studentId/sign-out",
+    worksUnlicensed: true,
     async handler(context) {
       await requireUser(context);
       const studentId = context.params.studentId!;

@@ -152,6 +152,8 @@ export function requests(world: World): AccessRequest[] {
       { action: "class.see", classId } as const,
       { action: "class.delete", classId } as const,
       { action: "class.export", classId } as const,
+      { action: "class.reopen", classId } as const,
+      { action: "log.see", classId } as const,
       { action: "people.manage", classId } as const,
       { action: "join.manage", classId } as const,
       { action: "assignments.manage", classId } as const,
@@ -181,12 +183,14 @@ export function requests(world: World): AccessRequest[] {
       { action: "board.change", boardId } as const,
     ]),
     ...[...orgIds, null].map((organizationId) => ({ action: "invitations.manage", organizationId }) as const),
+    ...[...orgIds, null].map((organizationId) => ({ action: "license.grant", organizationId }) as const),
     ...orgIds.flatMap((organizationId) => [
       { action: "teachers.manage", organizationId } as const,
       { action: "class.create", organizationId } as const,
       { action: "board.create", organizationId } as const,
       { action: "approval.confirm", organizationId } as const,
       { action: "license.manage", organizationId } as const,
+      { action: "log.organization", organizationId } as const,
     ]),
   ];
 }
@@ -220,7 +224,10 @@ export function factsFromWorld(world: World, actor: Actor, request: AccessReques
     organizationKind: aboutOrganization ? kindOf(world, organizationId) : null,
     approved:
       aboutOrganization && !!world.approvals?.some((a) => a.org === organizationId && a.user === userId && a.current),
-    owner: request.action === "invitations.manage" && userId !== null && world.owners.includes(userId),
+    owner:
+      (request.action === "invitations.manage" || request.action === "license.grant") &&
+      userId !== null &&
+      world.owners.includes(userId),
     membership: member && organizationId ? { organizationId, admin: member.admin } : null,
     self: self ? { studentId: self.id, organizationId: self.org } : null,
     student: student
@@ -286,6 +293,10 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "invitations.manage": { admin: "yes", owner: "yes" },
   "teachers.manage": { admin: "yes" },
   "license.manage": { admin: "yes" },
+  "license.grant": { owner: "yes" },
+  "class.reopen": { teacher: "yes", "co-teacher": "yes" },
+  "log.see": { teacher: "yes", "co-teacher": "yes" },
+  "log.organization": { admin: "yes" },
 };
 
 /** Actions that change something, which an ended class doesn't allow. */
@@ -308,8 +319,11 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
   const classId = "classId" in request ? request.classId : null;
   const studentId = "studentId" in request ? request.studentId : null;
 
-  // An invitation to a space of one's own is in no organization: the owner's alone.
-  if (request.action === "invitations.manage" && request.organizationId === null) {
+  // An invitation to a space of one's own, and every organization's license, are in no organization: the owner's alone.
+  if (
+    (request.action === "invitations.manage" || request.action === "license.grant") &&
+    request.organizationId === null
+  ) {
     return actor.kind === "user" && world.owners.includes(actor.userId) ? { allowed: true, recorded: false } : no;
   }
 
@@ -333,10 +347,12 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
   });
   if (classId && usable.length === 0) return no;
 
-  // The owner may invite into any organization, a member of it or not.
-  if (actor.kind === "user" && request.action === "invitations.manage" && world.owners.includes(actor.userId)) {
+  // The owner may invite into any organization, and license it, a member of it or not.
+  const owners = request.action === "invitations.manage" || request.action === "license.grant";
+  if (actor.kind === "user" && owners && world.owners.includes(actor.userId)) {
     return { allowed: true, recorded: false };
   }
+  if (request.action === "license.grant") return no;
 
   if (actor.kind === "user") {
     const member = world.members.find((m) => m.org === org && m.user === actor.userId && !m.removed);
@@ -389,6 +405,11 @@ export function statements(world: World): [string, ...unknown[]][] {
       "INSERT INTO organizations (id, kind, name, created_at) VALUES (?1, ?2, 'A school', 0)",
       o,
       kindOf(world, o),
+    ]),
+    // Every organization is licensed: what a missing or ended license refuses is tested apart (licenses.test.ts).
+    ...world.orgs.map((o): [string, ...unknown[]] => [
+      "INSERT INTO licenses VALUES (?1, ?1, '2000-01-01', '2999-12-31', 'owner', 0, NULL, '')",
+      o,
     ]),
     ...world.users.map((u): [string, ...unknown[]] => [
       `INSERT INTO users (id, provider, subject, email, name, created_at)

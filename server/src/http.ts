@@ -3,6 +3,7 @@ import { NOTICE_VERSION } from "../../shared/join";
 import { authorize, type AccessRequest, type Actor } from "./access";
 import { ApiError, type RouteContext } from "./app";
 import { isTestSite, ownerEmails } from "./env";
+import { requireLicense } from "./licenses";
 import { approvalVersion } from "../../shared/classes";
 import { findSession, sessionToken } from "./sessions";
 
@@ -13,8 +14,15 @@ export async function requireUser({ requireSession }: RouteContext): Promise<str
   return actor.userId;
 }
 
-/** Refusals look exactly like "no such thing". */
-export async function requireAccess(context: RouteContext, request: AccessRequest): Promise<Actor> {
+/**
+ * Refusals look exactly like "no such thing". Then, for a change to a class or a student, the license (licenses.ts):
+ * `reading` says that this time the request changes nothing, whatever its method.
+ */
+export async function requireAccess(
+  context: RouteContext,
+  request: AccessRequest,
+  { reading = false }: { reading?: boolean } = {},
+): Promise<Actor> {
   const { actor } = await context.requireSession();
   // A student who hasn't confirmed what teachers can see reaches nothing.
   if (actor.kind === "student" && !(await studentOf(context))?.noticeConfirmed) throw new ApiError("not_found");
@@ -27,6 +35,12 @@ export async function requireAccess(context: RouteContext, request: AccessReques
     approvalVersion(isTestSite(context.env)),
   );
   if (!decision.allowed) throw new ApiError("not_found");
+  // Only now, so that "no license" says nothing to someone who may not know the thing is there.
+  if (context.needsLicense && !reading) {
+    if ("classId" in request) await requireLicense(context.env.DB, { classId: request.classId }, context.now);
+    else if ("studentId" in request)
+      await requireLicense(context.env.DB, { studentId: request.studentId }, context.now);
+  }
   return actor;
 }
 

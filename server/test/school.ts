@@ -11,10 +11,19 @@ export async function startSchool(bindings?: Record<string, string>, entry = "se
   const worker = await startWorker({ script, bindings });
   const { mf, db } = worker;
 
-  async function organization(kind: "school" | "individual" = "school") {
+  /** With a license that covers any day a test runs, unless `licensed` is false. */
+  async function organization(kind: "school" | "individual" = "school", { licensed = true } = {}) {
     const id = newId();
     await db.prepare("INSERT INTO organizations VALUES (?1, ?2, 'A school', 0)").bind(id, kind).run();
+    if (licensed) await license(id);
     return id;
+  }
+
+  async function license(organizationId: string, startsOn = "2000-01-01", endsOn = "2999-12-31") {
+    await db
+      .prepare("INSERT INTO licenses VALUES (?1, ?2, ?3, ?4, 'owner', 0, NULL, '')")
+      .bind(newId(), organizationId, startsOn, endsOn)
+      .run();
   }
 
   async function join(organizationId: string, userId: string, admin = false) {
@@ -39,7 +48,7 @@ export async function startSchool(bindings?: Record<string, string>, entry = "se
       ),
     );
 
-  return { ...worker, organization, join, teacher, reset };
+  return { ...worker, organization, license, join, teacher, reset };
 }
 
 export type School = Awaited<ReturnType<typeof startSchool>>;

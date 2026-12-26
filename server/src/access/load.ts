@@ -112,11 +112,12 @@ export async function loadFacts(
       classes = results.map(classFacts);
     }
   }
-  // Only an invitation to a space of one's own has no organization.
+  // Only an invitation to a space of one's own, and the list of licenses, have no organization.
   if (organizationId === null && !("organizationId" in request && request.organizationId === null)) return null;
 
   let owner = false;
-  if (request.action === "invitations.manage" && actor.kind === "user" && owners.length > 0) {
+  const owned = request.action === "invitations.manage" || request.action === "license.grant";
+  if (owned && actor.kind === "user" && owners.length > 0) {
     const row = await db.prepare("SELECT email FROM users WHERE id = ?1").bind(actor.userId).first<{ email: string }>();
     // The address was vouched for by the provider when it was stored (auth/accounts.ts).
     owner = !!row && owners.includes(row.email.toLowerCase());
