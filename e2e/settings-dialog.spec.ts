@@ -26,7 +26,14 @@ test.describe("Settings", () => {
       "https://github.com/tpayne14/mathcanvas",
     );
     await nav.getByRole("button", { name: "Privacy" }).click();
-    await expect(dialog.getByText("no accounts, no tracking")).toBeVisible();
+    await expect(dialog.getByText("saved only in this browser, on this device")).toBeVisible();
+    await expect(dialog.getByText("class work is also kept on MathCanvas's server")).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /What is stored and who can see it/ })).toHaveAttribute(
+      "href",
+      "/class/about-for-schools",
+    );
+    await expect(dialog.getByText("sends the words being read to the maker of your browser")).toBeVisible();
+    await expect(dialog.getByText("to the maker of your browser while the mic is on")).toBeVisible();
     // Closing returns focus, and opening again lands on the section used last.
     await dialog.getByRole("button", { name: "Close settings" }).click();
     await expect(dialog).toBeHidden();

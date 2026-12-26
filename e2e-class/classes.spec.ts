@@ -36,8 +36,10 @@ test("a teacher on their own confirms their school's approval, then makes a clas
   await expect(page.getByRole("alert")).toContainText("Tick the box first.");
   await checkScreen(page, testInfo, "approval");
   await press(page, link(page, "Show a document to give your administrator"));
-  await expect(heading(page, "MathCanvas: information for school review")).toBeFocused();
+  await expect(heading(page, "A document for your administrator")).toBeFocused();
   await checkScreen(page, testInfo, "approval-document");
+  await press(page, link(page, "Read or print the document"));
+  await expect(heading(page, "MathCanvas: information for school review")).toBeFocused();
   // Only the document prints: not the header, the buttons or nothing at all.
   await page.emulateMedia({ media: "print" });
   await expect(heading(page, "MathCanvas: information for school review")).toBeVisible();
@@ -45,6 +47,7 @@ test("a teacher on their own confirms their school's approval, then makes a clas
   await expect(link(page, "Back to the board")).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
+  await page.goBack();
   await press(page, button(page, "Back"));
   await press(page, page.getByRole("checkbox", { name: /has approved MathCanvas/ }), "Space");
   await press(page, button(page, "Confirm and go on"));

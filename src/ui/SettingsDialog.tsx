@@ -369,8 +369,8 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
           <MicrophoneSettings open={open} />
           <p className="m-0 text-(length:--mc-text-sm) text-muted">
             Voice input uses your browser's speech recognition. Chrome and Edge send what you say to Google or Microsoft
-            to turn it into words. The microphone is on only while you hold the mic or test it, and nothing is sent
-            during a test.
+            to turn it into words, and Safari may send it to Apple. The microphone is on only while voice input is
+            listening or you are testing it, and nothing is sent during a test.
           </p>
         </Section>
       );
@@ -521,15 +521,24 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
       return (
         <Section>
           <p className="m-0">
-            MathCanvas has no accounts, no tracking and no ads. Your board is saved only in this browser on this device.
-            Use <strong>Save file</strong> to keep a copy or move it to another device.
+            MathCanvas has no tracking and no ads. The board you use without signing in is saved only in this browser,
+            on this device. Use <strong>Save file</strong> to keep a copy or move it to another device.
           </p>
           <p className="m-0">
-            Online voices for reading aloud send the words being read to Google or Microsoft to turn them into speech.
-            Choose a voice marked "on this device" to keep everything here.
+            In a class you are signed in to, class work is also kept on MathCanvas's server, and so are a teacher's My
+            boards.{" "}
+            <a href="/class/about-for-schools" target="_blank" rel="noopener" className="text-accent underline">
+              What is stored and who can see it (opens in a new tab)
+            </a>
           </p>
           <p className="m-0">
-            Voice input sends what you say to Google or Microsoft in Chrome and Edge, only while you hold the mic.
+            Reading aloud with an online voice sends the words being read to the maker of your browser (Google or
+            Microsoft). The voice picked by default can be an online one. A voice marked "on this device" does not send
+            them.
+          </p>
+          <p className="m-0">
+            Voice input sends what you say to the maker of your browser while the mic is on: Google or Microsoft in
+            Chrome and Edge, and Safari may send it to Apple.
           </p>
         </Section>
       );

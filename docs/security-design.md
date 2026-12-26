@@ -23,7 +23,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 
 - A display name is the only personal detail stored about a student. There are no student emails, passwords, birthdays, photos, voices or locations, and no analytics or third-party scripts.
 - Deletion in one click, 72-hour breach notice, and the strict Content-Security-Policy and Trusted Types (section 8). Families get what the teacher prints or downloads.
-- Hosting is in the US on Cloudflare, with no other company handling student data. Sign-in uses no sign-in vendor beyond the teacher's own Google or Microsoft account (and later passkeys).
+- Hosting is in the US on Cloudflare, which stores the data, and the server gives student data to no other company. The exception is two browser features, on a student's work board too: voice input and online read-aloud voices send what is said or read to the browser's maker (Google, Microsoft or Apple). Sign-in uses no sign-in vendor beyond the teacher's own Google or Microsoft account (and later passkeys).
 
 **What's stored** (the plan for building it is [`phase3-plan.md`](phase3-plan.md), from the owner's answers of 22 December 2026):
 
@@ -35,7 +35,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 
 **What's different:**
 
-- **The server can read class content.** Everything above is stored as it is, protected by TLS 1.3 and HSTS in transit, by Cloudflare's encryption at rest, and by access rules the server enforces on every request. Who may do what is the table in [section 3 of the plan](phase3-plan.md#3-who-may-do-what): nothing crosses an organization, no student reaches another student, and an admin never reaches students' work. These rules are tested as hard as the data model is, with property tests that no request crosses them.
+- **The server can read class content.** Everything above is stored as it is, protected in transit by HTTPS with HSTS (on the pages, `public/_headers`, and on the server's answers; the TLS version is what Cloudflare and the browser agree on, and nothing here requires 1.3), by Cloudflare's encryption at rest, and by access rules the server enforces on every request. Who may do what is the table in [section 3 of the plan](phase3-plan.md#3-who-may-do-what): nothing crosses an organization, no student reaches another student, and an admin never reaches students' work. These rules are tested as hard as the data model is, with property tests that no request crosses them.
 - **MathCanvas staff can technically read stored content.** They don't, except to fix a problem a school reports, and every such access is logged and told to the school. This is what most school software does, and FERPA allows it with "school official" terms (3.0). The teacher page says so plainly while this design is in use.
 - **Sign-in:**
   - Teachers sign in with Google first, then Microsoft, through standard OpenID Connect with a maintained library (`oauth4webapi`), asking only for `openid email profile`. Passkeys, verified with a maintained WebAuthn library, come once the final web address is settled. During the pilot only invited people can make an account.
@@ -46,7 +46,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 - **Answer keys:** practice answers are on the student's device. Anything checked after handing in keeps its answers off the device; a student can never fetch a kept-back key.
 - **Local copies:** class work cached on a device is cleared when the student or teacher signs out, as in section 8. Work done with no internet is kept on the device until it can be sent.
 - **What teachers see:** class work only. A student's own boards stay on their device, and students are told once, when they join, that teachers can see class work at any time.
-- **Keeping and deleting:** a class is deleted on 31 August, with warnings 30 and 7 days before, and its goals and reports with it. There is no archive: teachers download what they need to keep, and the warnings say so and link to the downloads. When a license ends, classes are read-only and downloadable until that same date. Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
+- **Keeping and deleting:** a class is deleted on 31 August, with warnings from 1 August and a stronger one from 24 August, in the app (no email), and its goals and reports with it. There is no archive: teachers download what they need to keep, and the warnings say so and link to the downloads. When a license ends, classes are read-only and downloadable until that same date. Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
 
 **Built so end-to-end encryption can replace it:**
 
