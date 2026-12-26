@@ -196,7 +196,7 @@ The preview is marked as a test site by `TEST_SITE` in `server/wrangler.jsonc` (
 **As the teacher**
 
 1. Open https://redesign.mathcanvas-ano.pages.dev/class → **Sign in with Google**, with the address in `OWNER_EMAILS`. You see **Your classes**.
-2. **New class**, type a name, **Make the class**. The first time, the preview says it is a test site for made-up students only and asks you to tick **I will use only made-up students here**. What you confirmed is recorded with the date, under a name of its own: it never counts as your school's approval. (The real site asks about the school's approval instead.) The class pages say **Test site: made-up students only** at the top.
+2. Making a class needs a live license, and there is no screen for switching one on yet: see [`server/README.md`](../server/README.md), "Licenses", for the one command (with `--env=preview`), or ask Claude. Then **New class**, type a name, **Make the class**. The first time, the preview says it is a test site for made-up students only and asks you to tick **I will use only made-up students here**. What you confirmed is recorded with the date, under a name of its own: it never counts as your school's approval. (The real site asks about the school's approval instead.) The class pages say **Test site: made-up students only** at the top.
 3. **Add students**: type a few made-up names, one on each line.
 4. Open the **Joining** tab. **Start a class code**, or **Make cards for the class** and print them. For one student: **Students** tab → the **⋯** button → **Cards and code**.
 

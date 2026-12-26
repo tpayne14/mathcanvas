@@ -14,6 +14,7 @@ The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/pha
 | `src/classRoom.ts`, `src/routes/live.ts`               | A class's Durable Object for the live screens, and its endpoints                            |
 | `src/work.ts`, `src/historyLog.ts`                     | A student's work: loading it, what each side may see, and the history of its board          |
 | `src/deletion.ts`, `src/accessLog.ts`                  | Deleting a student or class, and the record of exports, deletions and (from B5) opened work |
+| `src/licenses.ts`, `src/yearEnd.ts`, `src/account.ts`  | What needs a license, the yearly deletion, and deleting an account                          |
 | `src/access/`                                          | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                      |
 | `migrations/`                                          | The database. Statements end with `;` at a line's end, with none inside one                 |
 | `test/`                                                | Tests. `test/provider.ts` is the made-up provider: it answers from outside the Worker       |
@@ -52,6 +53,9 @@ Changing requests send JSON and the site's `Origin`. A request that names a pers
 | Path under `/api`                                                                                                 | What                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                                                                           |
+| `me` (DELETE)                                                                                                     | Deleting one's own account (see below)                                                       |
+| `licenses`, `organizations/:id/licenses`, `…/:licenseId`, `…/end`                                                 | Licenses (see Licenses)                                                                      |
+| `classes/:id/reopen`, `classes/:id/access-log`, `organizations/:id/access-log`                                    | Reopening an ended class, and the access log (see below)                                     |
 | `health`, `health/ready`                                                                                          | Is it up; and, after a deploy, can the storage be read and does the visitor's address arrive |
 | `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                                                                                  |
 | `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)                                                           |
@@ -98,6 +102,77 @@ A student's goals and their data points ([`shared/goals.ts`](../shared/goals.ts)
 **Points from linked questions** (`server/src/goals.ts`) are brought up to date whenever the goals are read. A question counts once a teacher or aide has marked it (points, or done or not), or once the work is handed in or a test's time is up and the computer could check it. There is one point a goal, work and question; it follows the mark, and one someone removed isn't made again. Its value is points out of the question's points, or 1 or 0 out of 1. The time taken is known only for work of one question (first open to hand-in, less the class's pauses), so only such work gives a goal about time a point. A goal about help takes no links. When what was given is taken back, the points stay, without the work's ids.
 
 Opening a student's goals is written to the access log (once an hour a person), as are each export and each deleted goal. Goals, links and points go with their student.
+
+## Licenses
+
+A school or an individual teacher's space needs a live license to make classes and to change them. There is no payment here: the app's owner switches one on by hand, and there is no screen for it yet.
+
+| Under `/api`                                  |                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET licenses`                                | The owner: every organization (its id, name and kind) and its licenses         |
+| `GET organizations/:id/licenses`              | The owner, or the organization's admin (who isn't sent the owner's note)       |
+| `POST organizations/:id/licenses`             | The owner: `{startsOn, endsOn, note?}`, whole days, both included              |
+| `PATCH organizations/:id/licenses/:licenseId` | The owner: the same body. One that was ended can't be changed (`409 conflict`) |
+| `POST …/licenses/:licenseId/end`              | The owner: ends it now, or cancels one not yet started. The body is `{}`       |
+
+**Live** means a license that wasn't ended covers today (the day in Hawaii, the last US state to finish it). `GET auth/me` says for each of one's organizations `license: {live, until}`: `until` is the last day of the unbroken run of licenses (a renewal that follows on counts), or the last day that was covered, or `null`.
+
+The first license of a site is switched on like the first invitation (below), if not through the endpoints:
+
+```sh
+npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --command \
+  "INSERT INTO licenses (id, organization_id, starts_on, ends_on, made_by, made_at) SELECT hex(randomblob(11)), id, '2026-12-01', '2027-06-30', 'by-hand', unixepoch() * 1000 FROM organizations WHERE name = 'Hill High'"
+```
+
+(A space of one's own is named after its teacher. For the preview, `--env=preview`.)
+
+### Without a live license
+
+No license yet and one that has ended are the same: no new classes, and the classes there are can be read, downloaded and deleted, not changed. The answer is `409 license_ended`, given only to someone who could otherwise have done it, so it says nothing to anyone else. It is checked in one place, `requireAccess` ([`src/http.ts`](src/http.ts)): every route that isn't a `GET` or `DELETE` and asks about a class or a student is refused unless it says `worksUnlicensed`. [`test/licenses.test.ts`](test/licenses.test.ts) lists every changing route as refused or open, so a new one fails it until someone has said which.
+
+**Refused:**
+
+| Under `/api`                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST classes`, `PATCH classes/:id`, `POST classes/:id/end`, `…/reopen`                                                               |
+| `POST classes/:id/students`, `…/students/matches`, `PATCH students/:id`, `PUT students/:id/profile`                                   |
+| `POST classes/:id/staff`, `POST students/:id/case-managers`                                                                           |
+| `POST classes/:id/cards`, `…/students/:studentId/card`, `…/code`, `POST classes/:id/code`, `…/waiting/:requestId`, `POST join/class`  |
+| `POST assignments/:id/give`, `PATCH given/:id`, `POST given/:id/correct`, `…/students`                                                |
+| `POST work/:id/open` (the first time: opening what was opened before only reads), `…/answers`, `…/hand-in`, `…/updates`, `…/pictures` |
+| `PUT work/:id/marks`, `POST work/:id/return`, `…/accept-late`                                                                         |
+| `POST classes/:id/live/pause`, `…/tools`, `…/question`, `…/clear-stuck`, `…/show`, `…/stuck`, `…/answer`                              |
+| `POST students/:id/goals`, `PATCH …/:goalId`, `POST …/end`, `…/points`, `PATCH …/points/:pointId`, `POST …/links`                     |
+
+**Still works:** everything read (lists, work, keys, goals, `export`, the access logs), every `DELETE` (deleting, cancelling a card, code or share link, taking someone's access away), signing in and out, a student signing in by card or code and confirming the notice, signing a student out, `goal-exports`, invitations, the approval, licenses, and a teacher's own boards and assignments (they aren't a class's). A device holding a student's work that is refused keeps it, as after any failure.
+
+## Keeping and deleting
+
+A class belongs to the school year it was made in (from 1 July, by the date in UTC) and is deleted on **31 August** after that year (`classes.delete_on`, [`src/yearEnd.ts`](src/yearEnd.ts)). The Worker's daily run deletes each class whose day has come, as deleting it by hand does: everything in it, and the goals and records of students then in no class. Each class goes in one batch, so a run that stops or fails part way leaves the rest whole for the next day; 500 a run at most. The rooms and pictures are cleared from `board_cleanups`, retried until done. There is no archive.
+
+`GET auth/me` lists, from 1 August, `deletions: [{classId, name, deleteOn}]`: the classes one teaches or co-teaches that go on the coming 31 August. The screens make the warnings from it ([`src/class/logic/keeping.ts`](../src/class/logic/keeping.ts)).
+
+A class that was ended can be **reopened** by its teacher or co-teacher (`POST classes/:id/reopen {version}`), with a live license, until the day it is deleted. A last day that has passed is cleared.
+
+## The access log
+
+Who opened a student's work or goals, exported, or deleted (ids only in the table). Newest first, `?limit=` 1 to 100 (50), and `?before=` the last page's `next`.
+
+| Under `/api`                       |                                                                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET classes/:id/access-log`       | The class's teacher and co-teacher: the class's lines and its students' goals', with their names     |
+| `GET organizations/:id/access-log` | The admin: all of the organization's, with no class or student named (an admin doesn't see students) |
+
+A line is `{id, at, actor: {kind, name}, action, target: {kind, name}, classId}`, in codes for the screens to word ([`shared/accessLog.ts`](../shared/accessLog.ts)). An actor is `staff` (named only if they belong or belonged to the organization), `deleted` (a deleted account) or `system` (the yearly deletion). A target that no longer exists has no name.
+
+## Deleting an account
+
+`DELETE /api/me`, from the site's own pages, for the signed-in adult ([`src/account.ts`](src/account.ts)). Refused, changing nothing:
+
+- `409 last_teacher`: they are the only teacher or co-teacher of a class that isn't due for deletion.
+- `409 last_admin`: they are the only admin of a school, or their own space still has such a class (a co-teacher's).
+
+Otherwise, in one batch: their boards and assignments (rooms and pictures after), share links, sessions, memberships, case links and invitations. A space of their own goes with them, with what anyone else kept in it and its licenses and access log. Classes, given assignments, students' work, marks and goals stay. Their access log lines keep the action, with the actor as a deleted account. Elsewhere a random id of theirs remains on what they gave or made, naming no one.
 
 ## Live
 
