@@ -8,7 +8,6 @@ import { createPortal } from "react-dom";
 import { announce } from "../../../a11y/announcer";
 import { Button, Switch } from "../../../ui/base";
 import { picturesReady, PRINT_ROOT_ID } from "../../../ui/print";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
 import { failureOf, type Failure } from "../../logic/api";
 import { saveFile } from "../../logic/download";
 import { api } from "../../logic/endpoints";
@@ -34,7 +33,7 @@ import type { SentenceId } from "../../logic/reports/sentences";
 import { DateField } from "../assignments/DateField";
 import { useLoad } from "../hooks";
 import { CHECK, CHECKBOX, Go, Problem, Screen, Select, STACK, WRAP } from "../ui";
-import { TextBox } from "./fields";
+import { Hint, TextBox } from "./fields";
 import { ReportView } from "./ReportView";
 import type { OpenGoal } from "./useGoal";
 import { IEP_NOTE, IEP_SWITCH, SECTION_WORDS, SENTENCE_WORDS } from "./words";
@@ -169,7 +168,7 @@ export function ReportBuilder({ open }: { open: OpenGoal }) {
 
   return (
     <Screen heading={student.name} page="Report">
-      <ShellKeyHint context={HINT} />
+      <Hint context={HINT} />
       <Go to={{ name: "goal", classId: c.id, studentId: student.id, goalId: goal.id }}>Back to the goal</Go>
       <p className={`m-0 ${WRAP}`}>{goal.body.text}</p>
       <section aria-labelledby="dates-heading" className={STACK}>

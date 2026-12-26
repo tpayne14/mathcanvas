@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { announce } from "../../../a11y/announcer";
 import { Button, Dialog } from "../../../ui/base";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
 import { goalForm } from "../../logic/goals/form";
 import { summarize } from "../../logic/goals/load";
 import { may } from "../../logic/permissions";
@@ -12,6 +11,7 @@ import { formatValue, series } from "../../logic/reports/numbers";
 import { navigate } from "../../logic/router";
 import { setNotice } from "../notice";
 import { Confirm, Go, PRIMARY_LINK, Problem, Screen, WRAP } from "../ui";
+import { Hint } from "./fields";
 import { GoalFields } from "./GoalForm";
 import { StatusWords } from "./GoalsTab";
 import { Graph, GraphWords } from "./Graph";
@@ -47,7 +47,7 @@ export function GoalPage({ open }: { open: OpenGoal }) {
 
   return (
     <Screen heading={student.name} page="Goal">
-      <ShellKeyHint context={HINT} />
+      <Hint context={HINT} />
       <Go to={{ name: "goals", classId: c.id }}>All goals</Go>
       <div className={`flex flex-col gap-1 ${WRAP}`}>
         <p className="m-0 font-bold">{text}</p>

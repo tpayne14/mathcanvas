@@ -5,12 +5,11 @@ import { announce } from "../../../a11y/announcer";
 import { Button, Dialog, Field } from "../../../ui/base";
 import { checkPoint, emptyPoint, pointForm, type PointForm, type PointProblem } from "../../logic/goals/form";
 import { formatDate } from "../../logic/reports/dates";
-import { pointInput } from "../../logic/reports/fromGoals";
+import { localDay, pointInput } from "../../logic/reports/fromGoals";
 import { duration, formatValue, measured } from "../../logic/reports/numbers";
-import { localDay } from "../../logic/reports/fromGoals";
 import { HELP_WORDS } from "../../logic/reports/types";
 import { DateField } from "../assignments/DateField";
-import { Confirm, Problem, Select, STACK, WRAP } from "../ui";
+import { Confirm, Select, STACK, WRAP } from "../ui";
 import { TextBox } from "./fields";
 import type { OpenGoal } from "./useGoal";
 import { HELP_OPTIONS, POINT_PROBLEMS } from "./words";
@@ -231,7 +230,6 @@ export function Points({ open, canAdd }: { open: OpenGoal; canAdd: boolean }) {
           </p>
         </Confirm>
       ) : null}
-      <Problem failure={open.goals.store.getState().failure} />
     </section>
   );
 }

@@ -37,7 +37,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3, R1: goals and reports**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Planned in the handoff as R1a (goals and data), R1b (the report engine), R1c (the screens).
+Nothing claimed.
 
 ---
 
@@ -54,6 +54,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, R1: goals and reports** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): goals on the server with points from marked questions, the report engine, and the screens (the class's Goals tab, a goal's page with its graph, data and linked questions, and the report builder with print, copy, Word and CSV). Tested with made-up students on a computer; nothing deployed.
 
 - **Phase 3, L2: the live screens** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): the class's Live tab (a wall of every student's board live, with their answers; who is stuck first, who is away; pause, which also stops a timed test's clock (the owner's decision); math tools on or off; showing the teacher's board or a student's work without a name; a quick question with answers) and helping on one board, on a layer of the teacher's own that the student sees at once (the owner's decision); the student's side (the paused page, tools, the shown board, the quick question, "I'm stuck", a button to show or hide the teacher's marks, the owner's ask). Also fixed: Tab going round a watched board, Tab stalling at a question's math answer, Escape out of it. Tested with 35 made-up students on a computer; nothing deployed. Open for the owner: whether a teacher's help shows when a student's work is shown to the class.
 

@@ -1,6 +1,17 @@
 /** A box for more than one line, with its name and what is wrong with it. Looks are plain on purpose. */
 import { useId } from "react";
 import { FOCUS_RING } from "../../../ui/base/styles";
+import type { HintContext } from "../../../ui/hints";
+import { ShellKeyHint } from "../../../ui/shell/KeyHint";
+
+/** The key hint as a line of the page, which gives way (with an ellipsis) where there isn't room. */
+export function Hint({ context }: { context: HintContext }) {
+  return (
+    <div className="w-full min-w-0 [&>p]:mx-0 [&>p]:w-full">
+      <ShellKeyHint context={context} />
+    </div>
+  );
+}
 
 export function TextBox({
   label,

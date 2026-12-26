@@ -5,7 +5,6 @@ import type { MeBody } from "../../../../shared/auth";
 import type { ClassBody } from "../../../../shared/classes";
 import type { GoalBody } from "../../../../shared/goals";
 import { Button, Dialog } from "../../../ui/base";
-import { ShellKeyHint } from "../../../ui/shell/KeyHint";
 import { failureOf, type Failure } from "../../logic/api";
 import { emptyGoal } from "../../logic/goals/form";
 import { loadClassGoals, summarize, type StudentGoals } from "../../logic/goals/load";
@@ -17,6 +16,7 @@ import { formatDate } from "../../logic/reports/dates";
 import { navigate } from "../../logic/router";
 import { useLoad } from "../hooks";
 import { Go, LIST, Problem, ROW, Select, WRAP } from "../ui";
+import { Hint } from "./fields";
 import { GoalFields } from "./GoalForm";
 import { STATUS_WORDS } from "./words";
 
@@ -82,7 +82,7 @@ export function GoalsTab({ me, c }: { me: MeBody; c: ClassBody }) {
   if (!data) return <Problem failure={failure} onRetry={() => void reload()} />;
   return (
     <div className="flex flex-col items-start gap-4">
-      <ShellKeyHint context={HINT} />
+      <Hint context={HINT} />
       <Problem failure={failure} onRetry={() => void reload()} />
       {may(c).goalsChange && data.length ? (
         <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
