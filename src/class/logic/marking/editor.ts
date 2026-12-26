@@ -177,6 +177,20 @@ export function createMarking(options: MarkingOptions) {
   };
 
   let saving: Promise<Failure | null> | null = null;
+  /** Goes up with each write and each look, so that a look they have overtaken is dropped. */
+  let version = 0;
+  let writing = 0;
+
+  /** A write to the server: nothing read while it is going is taken. */
+  async function write<T>(run: () => Promise<T>): Promise<T> {
+    writing++;
+    try {
+      return await run();
+    } finally {
+      writing--;
+      version++;
+    }
+  }
 
   async function send(): Promise<Failure | null> {
     clearTimeout(pause);
@@ -229,7 +243,7 @@ export function createMarking(options: MarkingOptions) {
 
   /** One save at a time; asked again while one is going, it goes after it. */
   function save(): Promise<Failure | null> {
-    const next: Promise<Failure | null> = (saving ?? Promise.resolve(null)).then(send);
+    const next: Promise<Failure | null> = (saving ?? Promise.resolve(null)).then(() => write(send));
     saving = next;
     void next.finally(() => {
       if (saving === next) saving = null;
@@ -271,13 +285,28 @@ export function createMarking(options: MarkingOptions) {
         const failure = await saveNow();
         if (failure) throw new ApiFailure(failure);
       }
-      await api.sendBack();
-      await api.load().then(take, () => {});
+      await write(async () => {
+        await api.sendBack();
+        await api.load().then(take, () => {});
+      });
     },
     /** Counts (or stops counting) what came after a test's time. Throws an ApiFailure. */
     async acceptLate(accept: boolean) {
-      await api.acceptLate(accept);
-      await api.load().then(take, () => {});
+      await write(async () => {
+        await api.acceptLate(accept);
+        await api.load().then(take, () => {});
+      });
+    },
+    /**
+     * Looks for what has changed since (answers, a hand-in, another's marks). What is typed and not on the server
+     * stays. Dropped if a save overtakes it: its answer could be older than what was just saved.
+     */
+    async refresh() {
+      if (writing) return;
+      const mine = ++version;
+      const fresh = await api.load();
+      if (writing || mine !== version || JSON.stringify(fresh) === JSON.stringify(store.getState().work)) return;
+      take(fresh);
     },
     /** The page is being left: what is left is sent once, and nothing is tried after that. */
     stop() {

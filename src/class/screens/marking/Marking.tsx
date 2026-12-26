@@ -9,6 +9,7 @@ import { FIELD_LOOK } from "../../../ui/fields";
 import { hasPoints, offers, pointsMax, WHOLE, type Marking } from "../../logic/marking/editor";
 import { hold } from "../../logic/leave";
 import { lookSet, openMarking } from "../../logic/marking/open";
+import { keepFresh } from "../../logic/marking/watch";
 import { shownMark } from "../../logic/marking/grid";
 import { may } from "../../logic/permissions";
 import { useAction, useLoad } from "../hooks";
@@ -141,6 +142,7 @@ function Marked({
   const [said, setSaid] = useState("");
   const action = useAction();
   useEffect(() => () => marking.stop(), [marking]);
+  useEffect(() => keepFresh(() => marking.refresh()), [marking]);
   const close = () => {
     setAsking(null);
     action.clear();

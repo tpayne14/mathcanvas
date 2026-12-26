@@ -41,7 +41,7 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
     if (trouble) announce(trouble);
   }, [trouble]);
 
-  const whole = teacherMarkWords(board.work.marks[""]);
+  const whole = teacherMarkWords(state.work.marks[""]);
   const about = (
     <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
       <span className="font-bold">

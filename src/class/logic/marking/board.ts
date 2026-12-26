@@ -1,7 +1,8 @@
 /**
  * A student's board opened to mark it (docs/pm/phase3-handoff.md, step Q4b): the teacher's marks are the board being
  * edited, saved to the work's `marks` layer through F3's queue, and the student's own board lies under it, read and
- * never written. Who may look but not mark gets both read and nothing sent. Logic only.
+ * never written. Who may look but not mark gets both read and nothing sent. Their answers, hand-in and typed marks are
+ * asked for again with each look. Logic only.
  */
 import { createWorkspace, type Workspace } from "../../../doc/workspace";
 import { pagesOf, withPages, type WorkspaceDocument } from "../../../doc/types";
@@ -16,18 +17,23 @@ import type { QuestionSetStore } from "../questions/set";
 import { createReader } from "../sync/reader";
 import type { Transport } from "../sync/transport";
 import { lookSet } from "./open";
+import { keepFresh } from "./watch";
 
 export interface BoardState {
   /** The student's board; null when it holds nothing or hasn't been read. */
   under: WorkspaceDocument | null;
   /** The last try to read the student's board failed. */
   unread: boolean;
+  /** Their answers, hand-in and the typed marks, as last asked. */
+  work: StaffWork;
 }
 
 export interface MarkingBoard {
   c: ClassBody;
   studentName: string;
-  work: StaffWork;
+  /** The same as `state().work`. */
+  readonly work: StaffWork;
+  /** Holds the answers of `work`, changed in place when they change. */
   set: QuestionSetStore;
   /** False for someone who may look and not mark: the board is read-only and nothing is sent. */
   canMark: boolean;
@@ -36,7 +42,7 @@ export interface MarkingBoard {
   sync: OpenBoard | null;
   state(): BoardState;
   subscribe(listener: () => void): () => void;
-  /** Reads the student's board (and, for a viewer, the marks) again. */
+  /** Reads the student's board and work (and, for a viewer, the marks) again. */
   refresh(): Promise<void>;
   close(): Promise<void>;
 }
@@ -70,7 +76,20 @@ export async function openMarkingBoard(
   const viewed = canMark ? null : createReader(marksTransport);
   const sync = canMark ? (parts.open ?? openBoard)(userId, marksBoard(workId), workspace, marksTransport) : null;
 
-  let now: BoardState = { under: null, unread: false };
+  let now: BoardState = { under: null, unread: false, work };
+  const set = lookSet(work);
+  let asked = 0;
+
+  /** A newer copy of the work, or the one held when it can't be had or says nothing new. */
+  async function latestWork(): Promise<StaffWork> {
+    const mine = ++asked;
+    const fresh = await calls.staffWork(userId, workId, true).catch(() => null);
+    // An older answer never replaces a newer one.
+    if (closed || mine !== asked || !fresh || JSON.stringify(fresh) === JSON.stringify(now.work)) return now.work;
+    const { questions, keys, order, answers, results, showPoints } = lookSet(fresh).getState();
+    set.setState({ questions, keys, order, answers, results, showPoints });
+    return fresh;
+  }
   const listeners = new Set<() => void>();
   let closed = false;
 
@@ -87,8 +106,8 @@ export async function openMarkingBoard(
 
   let shownMarks: WorkspaceDocument | null = null;
 
-  async function refresh() {
-    const read = await theirs.pull();
+  async function refresh({ first = false } = {}) {
+    const [read, latest] = await Promise.all([theirs.pull(), first ? work : latestWork()]);
     if (closed) return;
     if (viewed) {
       await viewed.pull();
@@ -101,8 +120,8 @@ export async function openMarkingBoard(
     if (closed) return;
     const under = theirs.doc();
     if (under) samePages(under);
-    if (under !== now.under || read === now.unread) {
-      now = { under, unread: !read };
+    if (under !== now.under || read === now.unread || latest !== now.work) {
+      now = { under, unread: !read, work: latest };
       listeners.forEach((listener) => listener());
     }
   }
@@ -111,24 +130,18 @@ export async function openMarkingBoard(
     await sync.close();
     throw new ApiFailure("offline");
   }
-  await refresh();
+  await refresh({ first: true });
   if (!canMark) workspace.actions.setReadOnly(true);
 
-  const inView = () => typeof document === "undefined" || document.visibilityState === "visible";
-  const again = () => {
-    if (inView()) void refresh();
-  };
-  const page = typeof window === "undefined" ? null : window;
-  page?.addEventListener("focus", again);
-  page?.addEventListener("online", again);
-  page?.document.addEventListener("visibilitychange", again);
-  const look = setInterval(again, parts.lookEvery ?? LOOK_EVERY);
+  const stopLooking = keepFresh(() => refresh(), parts.lookEvery ?? LOOK_EVERY);
 
   return {
     c,
     studentName: students.find((s) => s.id === work.studentId)?.name ?? "A student",
-    work,
-    set: lookSet(work),
+    get work() {
+      return now.work;
+    },
+    set,
     canMark,
     workspace,
     sync,
@@ -137,14 +150,11 @@ export async function openMarkingBoard(
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    refresh,
+    refresh: () => refresh(),
     async close() {
       if (closed) return;
       closed = true;
-      clearInterval(look);
-      page?.removeEventListener("focus", again);
-      page?.removeEventListener("online", again);
-      page?.document.removeEventListener("visibilitychange", again);
+      stopLooking();
       listeners.clear();
       await sync?.close();
     },
