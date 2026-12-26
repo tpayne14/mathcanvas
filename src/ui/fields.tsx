@@ -62,6 +62,8 @@ export function TextField(props: {
   /** Called with what is in the field when Enter is pressed, after it is committed (the calculator works its sum out). */
   onEnter?(value: string): void;
   maxLength?: number;
+  /** Can be reached and read, not typed in. */
+  readOnly?: boolean;
 }) {
   const field = useCommitted(props.value, props.onCommit);
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -83,6 +85,7 @@ export function TextField(props: {
           type="text"
           className={INPUT}
           maxLength={props.maxLength}
+          readOnly={props.readOnly}
           placeholder={props.placeholder}
           aria-describedby={hintId}
           value={field.value}

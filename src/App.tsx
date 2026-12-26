@@ -165,8 +165,8 @@ import { NoteFlyout, ToolStyleBar } from "./ui/shell/ToolStyleBar";
 import { FunctionFlyout } from "./ui/shell/FunctionFlyout";
 import { VoiceStrip } from "./ui/VoiceControls";
 import { useFullscreen } from "./ui/useFullscreen";
-import { ClassRulesProvider } from "./ui/classRules";
-import { CALCULATOR_OFF, runBoardCommand, type BoardContext } from "./voice/boardCommands";
+import { CALCULATOR_OFF, ClassRulesProvider } from "./ui/classRules";
+import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
 import {
   capitalize,
   runTypedCommand,
@@ -938,11 +938,23 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
     if ((edit.kind === "formula" || edit.kind === "system") && edit.id) startEditing(edit.id);
   };
 
+  // Where the teacher turned it off, a calculator shows and nothing works it.
+  const calculatorOff = keeper?.hideAdd?.includes("calculator") ?? false;
+  // A sum being typed as it goes off is kept: leaving the field saves it.
+  useEffect(() => {
+    if (calculatorOff && calcEdit && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }, [calculatorOff, calcEdit]);
+
   /** Opens the math field over a calculator's input line, to type a sum there. */
   const startCalcEdit = (id: ObjectId) => {
     const view = canvas.current;
     const obj = store.getState().doc.objects[id];
     if (!view || obj?.type !== "calculator") return;
+    if (calculatorOff) {
+      actions.select([id]);
+      announce(CALCULATOR_OFF, "assertive");
+      return;
+    }
     edits.current++;
     setPlacement(null);
     actions.select([id]);
@@ -953,6 +965,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const calculateOnBoard = (id: ObjectId, text: string) => {
     const calc = store.getState().doc.objects[id];
     if (calc?.type !== "calculator") return { ok: false, message: "" };
+    if (calculatorOff) return { ok: false, message: CALCULATOR_OFF };
     const result = calculateLine(calc, text);
     if (result.ok) actions.update(id, result.patch, "Calculated");
     announce(result.message, result.ok ? "polite" : "assertive");
@@ -1381,7 +1394,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
     voiceBoard.current = {
       workspace,
       ...(keeper?.stuck && { stuck: keeper.stuck }),
-      noCalculator: keeper?.hideAdd?.includes("calculator") ?? false,
+      noCalculator: calculatorOff,
       noHints: keeper?.hints === false,
       under,
       over,
@@ -1837,7 +1850,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                             : shownTool === "select" &&
                                 selection.length === 1 &&
                                 (doc.objects[selection[0]!]?.type === "xbox" ||
-                                  doc.objects[selection[0]!]?.type === "calculator")
+                                  (doc.objects[selection[0]!]?.type === "calculator" && !calculatorOff))
                               ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
                               : shownTool === "select" && selection.length
                                 ? { kind: "selection" }
@@ -1900,7 +1913,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   };
 
   return (
-    <ClassRulesProvider value={{ hints: keeper?.hints !== false }}>
+    <ClassRulesProvider value={{ hints: keeper?.hints !== false, calculator: !calculatorOff }}>
       {/*
         The app is exactly the window: the page itself never scrolls. `relative` makes this box hold everything
         positioned inside it (screen-reader-only text too), so nothing pokes out below or to the right and gives the

@@ -78,7 +78,7 @@ import { TOOL_INFO, type AppTool } from "../ui/tools";
 import { focusRegion, regionName } from "../ui/regions";
 import { pressButton } from "./pressCommands";
 import { editChosenColor, resetColors } from "./colorSlotCommands";
-import { HINTS_OFF } from "../ui/classRules";
+import { CALCULATOR_OFF, HINTS_OFF } from "../ui/classRules";
 import { spokenToLatex } from "./spokenMath";
 
 export interface BoardContext {
@@ -118,16 +118,13 @@ export interface BoardContext {
   chooseTool(tool: AppTool): void;
   /** Class work: says the student is stuck, or no longer. Missing anywhere else. */
   readonly stuck?: (stuck: boolean) => string;
-  /** A test that doesn't allow a calculator: none is added (one already on the board can still be used). */
+  /** The teacher turned the calculator off: none is added, and one on the board isn't worked. */
   readonly noCalculator?: boolean;
   /** A test whose teacher turned hints off: no X-box hint is given. */
   readonly noHints?: boolean;
   /** Whoever opened the board offers stickers (a teacher's marking board). */
   readonly stickers?: boolean;
 }
-
-/** What is said when a calculator is asked for where the teacher turned it off (a test, or the class). */
-export const CALCULATOR_OFF = "Your teacher turned the calculator off.";
 
 export type BoardOutcome =
   | {
@@ -1065,6 +1062,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     case "calculate":
     case "calculatorClear":
     case "calculatorAngle": {
+      if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
       const calcs = doc.order.map((id) => doc.objects[id]).filter((o): o is Calculator => o?.type === "calculator");
       const chosen = selected(doc, selection);
       let calc: DocObject | undefined =
@@ -1072,7 +1070,6 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (calc?.type !== "calculator") {
         if (command.kind !== "calculate")
           return { ok: false, message: "There is no calculator on the board. Say “add a calculator”." };
-        if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
         const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);
         [calc] = actions.addObjects([createCalculator({ position: centred(ctx, size) })], "Added a calculator");
       }

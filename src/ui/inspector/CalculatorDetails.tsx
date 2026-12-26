@@ -7,6 +7,7 @@ import type { Calculator } from "../../doc/types";
 import { CALCULATOR_MAX_INPUT } from "../../math/calculate";
 import { useSettings } from "../../settings/settings";
 import { Button } from "../base/Button";
+import { CALCULATOR_OFF, useCalculatorAllowed } from "../classRules";
 import { bigKeyboardAvailable } from "../math/keyboardPolicy";
 import { TextField } from "../fields";
 
@@ -34,6 +35,7 @@ export function CalculatorDetails({
   const [problem, setProblem] = useState("");
   // The keys are for switch, dwell and big-key users (item 38); everyone else types in the field on the board.
   const keysShown = useSettings(bigKeyboardAvailable);
+  const allowed = useCalculatorAllowed();
   const apply = (result: ReturnType<typeof pressKey>, label: string) => {
     setProblem(result.ok ? "" : result.message);
     if (Object.keys(result.patch).length) actions.update(calc.id, result.patch, label);
@@ -45,16 +47,23 @@ export function CalculatorDetails({
       <p className="m-0" data-testid="calculator-summary">
         {describeCalculator(calc)}
       </p>
+      {allowed ? null : (
+        <p className="m-0 font-bold" data-testid="calculator-off">
+          {CALCULATOR_OFF}
+        </p>
+      )}
       <TextField
         label="Sum to work out"
+        readOnly={!allowed}
         value={calc.input}
         maxLength={CALCULATOR_MAX_INPUT}
         inputRef={registerFirstField}
         onCommit={(v) => {
+          if (!allowed) return;
           // Enter or leaving the field saves what was typed; Enter in it also works the sum out.
           if (v !== calc.input) actions.update(calc.id, { input: v }, "Typed on the calculator");
         }}
-        onEnter={(v) => apply(calculateLine({ ...calc, input: v }, v), "Calculated")}
+        onEnter={(v) => allowed && apply(calculateLine({ ...calc, input: v }, v), "Calculated")}
       />
       <p className="m-0" role="status" data-testid="calculator-problem">
         {problem}
@@ -65,7 +74,8 @@ export function CalculatorDetails({
             <Button
               key={key.id}
               aria-label={keyName(key, calc)}
-              onClick={() => press(key)}
+              aria-disabled={!allowed || undefined}
+              onClick={() => allowed && press(key)}
               data-testid={`calc-key-${key.id}`}
             >
               {key.action === "angle" ? (calc.angle === "degrees" ? "DEG" : "RAD") : key.label}

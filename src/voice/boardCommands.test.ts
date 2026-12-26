@@ -666,19 +666,21 @@ describe("a student's test that turns the calculator and hints off", () => {
 
   it("refuses a calculator, said or typed, and a sum that would add one", () => {
     const { say, count } = setup({ noCalculator: true });
-    const off = { ok: false, message: "Your teacher turned the calculator off." };
+    const off = { ok: false, message: "Your teacher has turned the calculator off." };
     expect(say("add a calculator")).toEqual(off);
     expect(say("calculate 3 times 4")).toEqual(off);
     expect(count("calculator")).toBe(0);
   });
 
-  it("still works a calculator the teacher put on the board", () => {
+  it("doesn't work a calculator already on the board, until it is turned on again", () => {
     const workspace = createWorkspace();
     setup({}, workspace).say("add a calculator");
+    const off = { ok: false, message: "Your teacher has turned the calculator off." };
     const { say, count } = setup({ noCalculator: true }, workspace);
+    expect(say("calculate 3 times 4")).toEqual(off);
+    expect(say("clear the calculator")).toEqual(off);
     expect(count("calculator")).toBe(1);
-    expect(say("calculate 3 times 4")).toMatchObject({ ok: true });
-    expect(count("calculator")).toBe(1);
+    expect(setup({}, workspace).say("calculate 3 times 4")).toMatchObject({ ok: true });
   });
 
   it("gives no X-box hint, and says so", () => {
