@@ -29,6 +29,9 @@ export type Route =
   | { name: "marking"; classId: string; workId: string }
   | { name: "work-board"; classId: string; workId: string }
   | { name: "work-replay"; classId: string; workId: string }
+  | { name: "live"; classId: string }
+  /** One student's board, opened to help from the live screens. */
+  | { name: "live-board"; classId: string; workId: string }
   | { name: "not-found" };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -41,6 +44,7 @@ const CLASS_PAGES = {
   joining: "joining",
   settings: "class-settings",
   work: "work",
+  live: "live",
 } as const;
 
 const WORK_PAGES = { board: "work-board", replay: "work-replay" } as const;
@@ -72,6 +76,11 @@ export function parsePath(pathname: string): Route {
   if (area === "class" && first && second === "work" && extra && (rest.length === 3 || under)) {
     if (!ID.test(first) || !ID.test(extra) || RESERVED.includes(first)) return { name: "not-found" };
     return { name: under ? WORK_PAGES[under as keyof typeof WORK_PAGES] : "marking", classId: first, workId: extra };
+  }
+  // /class/:classId/live/:workId, one student's board opened to help.
+  if (area === "class" && first && second === "live" && extra && rest.length === 3) {
+    if (!ID.test(first) || !ID.test(extra) || RESERVED.includes(first)) return { name: "not-found" };
+    return { name: "live-board", classId: first, workId: extra };
   }
   if (area !== "class" || extra !== undefined) return { name: "not-found" };
   if (!first) return { name: "classes" };
@@ -137,6 +146,10 @@ export function pathOf(route: Route): string {
       return `/class/assignment/${route.assignmentId}/give`;
     case "work":
       return `/class/${route.classId}/work`;
+    case "live":
+      return `/class/${route.classId}/live`;
+    case "live-board":
+      return `/class/${route.classId}/live/${route.workId}`;
     case "marking":
       return `/class/${route.classId}/work/${route.workId}`;
     case "work-board":

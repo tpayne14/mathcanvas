@@ -13,6 +13,7 @@ import { navigate, type Route } from "../logic/router";
 import { AddStudents } from "./AddStudents";
 import { Work } from "./assignments/Work";
 import { JoiningTab } from "./JoiningTab";
+import { LiveTab } from "./live/LiveTab";
 import { ClassFields } from "./Classes";
 import { useAction, useLoad, type Loaded } from "./hooks";
 import { setNotice } from "./notice";
@@ -21,11 +22,12 @@ import { Students } from "./Students";
 import { Confirm, Go, Problem, Screen, STACK } from "./ui";
 import { day, FAILURES } from "./words";
 
-export type ClassPageName = "work" | "students" | "add-students" | "joining" | "people" | "class-settings";
+export type ClassPageName = "live" | "work" | "students" | "add-students" | "joining" | "people" | "class-settings";
 
 const PAGE_TITLES: Record<ClassPageName, string> = {
   students: "Students",
   work: "Work",
+  live: "Live",
   "add-students": "Add students",
   people: "Teachers and helpers",
   joining: "Joining",
@@ -61,6 +63,7 @@ export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageNa
       <nav aria-label="Class">
         <ul className="m-0 mb-4 flex list-none flex-wrap gap-(--mc-size-gap) border-0 border-b border-solid border-line p-0 pb-2">
           {tab("work", "Work")}
+          {may(c).live ? tab("live", "Live") : null}
           {tab("students", "Students")}
           {may(c).change ? tab("joining", "Joining") : null}
           {tab("people", "People")}
@@ -68,6 +71,7 @@ export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageNa
         </ul>
       </nav>
       {page === "work" ? <Work me={me} c={c} /> : null}
+      {page === "live" ? <LiveTab me={me} c={c} /> : null}
       {page === "students" ? <Students c={c} userId={me.user.id} /> : null}
       {page === "add-students" ? <AddStudents c={c} /> : null}
       {page === "joining" ? <JoiningTab c={c} /> : null}

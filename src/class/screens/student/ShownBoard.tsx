@@ -9,11 +9,14 @@ import { LiveRegions } from "../../../a11y/LiveRegions";
 import { useApplySettings, useResolvedSettings } from "../../../settings/settings";
 import { createWorkspace } from "../../../doc/workspace";
 import { setQuestionSlot } from "../../../doc/questionSlot";
+import type { StudentWorkBody } from "../../../../shared/work";
 import { Button } from "../../../ui/base";
 import { api } from "../../logic/endpoints";
 import { showOn } from "../../logic/marking/replay";
 import { studentRooms, viewingShown } from "../../logic/live/rooms";
+import { createQuestionSet } from "../../logic/questions/set";
 import { createReader } from "../../logic/sync/reader";
+import { createQuestionSlot } from "../questions/slot";
 import { WRAP } from "../ui";
 import { QuestionButton } from "./QuickQuestion";
 import { StuckButtons } from "./StuckButton";
@@ -21,6 +24,19 @@ import { sayStuck, useRooms, useSaidOfLesson } from "./useRooms";
 import { BACK_TO_MINE, SHOWN_LOADING, SHOWN_TROUBLE, SHOWN_WORDS } from "./words";
 
 const AGAIN = 5000;
+
+/** Puts what was read into the boxes' set; the questions only when they differ, so nothing is made afresh. */
+function putAnswers(set: ReturnType<typeof createQuestionSet>, news: Pick<StudentWorkBody, "questions" | "answers">) {
+  const now = set.getState();
+  const questions = Object.fromEntries(news.questions.map((q) => [q.id, q]));
+  set.setState({
+    answers: news.answers,
+    ...(JSON.stringify(now.questions) !== JSON.stringify(questions) && {
+      questions,
+      order: news.questions.map((q) => q.id),
+    }),
+  });
+}
 
 function Showing({ studentId, classId, kind }: { studentId: string; classId: string; kind: "board" | "work" }) {
   const { classes } = useRooms();
@@ -37,12 +53,24 @@ function Showing({ studentId, classId, kind }: { studentId: string; classId: str
     }),
   );
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  // A shown work's questions, to look at: nothing to type or check, and no points or verdicts.
+  const [set] = useState(() => createQuestionSet({ mode: "look", questions: [], showPoints: false }));
 
   useEffect(() => {
     let left = false;
     let again: ReturnType<typeof setTimeout> | undefined;
+    const answers = async () => {
+      try {
+        const news = await api.shownAnswers(studentId, classId);
+        if (!left) putAnswers(set, news);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const read = async () => {
-      const ok = await reader.pull();
+      const [board, boxes] = await Promise.all([reader.pull(), kind === "work" ? answers() : true]);
+      const ok = board && boxes;
       if (left) return;
       const doc = reader.doc();
       if (doc) showOn(workspace, doc);
@@ -55,9 +83,12 @@ function Showing({ studentId, classId, kind }: { studentId: string; classId: str
       left = true;
       clearTimeout(again);
     };
-  }, [reader, workspace, shownSeq]);
-  // The boxes of a question are not the student's own here: they stay unfilled.
-  useEffect(() => setQuestionSlot(null), []);
+  }, [reader, workspace, shownSeq, set, studentId, classId, kind]);
+  // A teacher's board has no questions of anyone's: its boxes stay unfilled.
+  useEffect(() => {
+    setQuestionSlot(kind === "work" ? createQuestionSlot(set, { theirs: true }) : null);
+    return () => setQuestionSlot(null);
+  }, [kind, set]);
 
   const names = SHOWN_WORDS[kind];
   const trouble = state === "failed" ? SHOWN_TROUBLE : state === "loading" ? SHOWN_LOADING : null;

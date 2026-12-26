@@ -39,6 +39,16 @@ async function inLesson(page: Page, people: BenchSet, browser: Browser, { open =
   return { cls, given, juniper: juniper!, marigold: marigold!, student, context, say };
 }
 
+/** Types an answer in the question's math field. */
+async function answer(page: Page, text: string) {
+  const box = card(page).getByRole("textbox", { name: "Your answer" });
+  await box.focus();
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type(text);
+  await expect(card(page).locator("math-field")).toHaveJSProperty("value", text);
+}
+
 async function openWork(student: Page) {
   await link(student, /^(Open|Keep working on) Sums/).click();
   await expect(button(student, "Add object")).toBeEnabled({ timeout: 30_000 });
@@ -197,6 +207,7 @@ test("what the teacher shows is seen read-only, without a name, and one can step
   const other = await signedInStudent(browser, page, people, cls.id, marigold.id);
   await openWork(other.student);
   await draw(other.student);
+  await answer(other.student, "7");
   await expect(lesson(other.student)).toContainText("Saved", { timeout: 20_000 });
   const detail = await api<{ students: { name: string; workId: string }[] }>(page, "GET", `given/${given.givenId}`);
   const workId = detail.students.find((s) => s.name === "Marigold")!.workId;
@@ -209,6 +220,11 @@ test("what the teacher shows is seen read-only, without a name, and one can step
   await expect(button(student, "Shapes")).toHaveCount(0);
   await drag(student);
   expect(await objects(student)).toBe(2);
+  // Their answer is in the question's box, to look at: nothing to type, check or be marked by.
+  await expect(card(student)).toContainText("Their answer:", { timeout: 10_000 });
+  await expect(card(student).getByRole("img", { name: "7", exact: true })).toBeVisible();
+  await expect(card(student).getByRole("textbox")).toHaveCount(0);
+  await expect(card(student).getByRole("button", { name: /^Check/ })).toHaveCount(0);
   // No name anywhere: not in the text, and not in any accessible name.
   const everything = await student.evaluate(() => document.documentElement.outerHTML);
   expect(everything).not.toContain("Marigold");
@@ -221,6 +237,9 @@ test("what the teacher shows is seen read-only, without a name, and one can step
   await draw(other.student, 200);
   await expect.poll(() => objects(other.student)).toBe(3);
   await expect.poll(() => objects(student), { timeout: 10_000 }).toBe(3);
+  // And so does a changed answer.
+  await answer(other.student, "9");
+  await expect(card(student).getByRole("img", { name: "9", exact: true })).toBeVisible({ timeout: 10_000 });
 
   await checkScreen(student, testInfo, "live-shown");
 

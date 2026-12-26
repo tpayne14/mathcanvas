@@ -43,6 +43,8 @@ export const MODES = [
   "replay",
   "paused",
   "shown",
+  "live",
+  "help",
 ] as const;
 export type ModeKind = (typeof MODES)[number];
 
@@ -180,6 +182,9 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   paused: [words("Paused by your teacher"), words("Read aloud and settings still work")],
   shown: [words("Your teacher's screen: look, or listen to it"), words("Back to my work leaves it")],
   marks: [words("Draw or add a note to mark"), words("their work underneath can't be changed")],
+  // The class's live screens: the wall of boards, and one opened to help.
+  live: [key("Tab", "from board to board"), key("Enter", "opens one"), words("Stuck students come first")],
+  help: [words("Draw or type to help"), words("they see it as you write")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
@@ -258,6 +263,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
   "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
   "mode:replay": [words("Tap Play, or step through")],
+  "mode:live": [words("Tap a board to open it"), words("Stuck students come first")],
   "mode:work": [words("Tap a question to answer it")],
   "mode:tiles": [words("Drag a tile from the tray onto the mat"), words("tap Done when finished")],
   "tool:select": [words("Tap to select"), words("Drag to move")],

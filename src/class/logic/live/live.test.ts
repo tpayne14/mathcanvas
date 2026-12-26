@@ -214,11 +214,14 @@ describe("the class's room on this device", () => {
     last().says({ type: "student", id: them.id, student: them });
     last().says({ type: "student", id: them.id, student: { ...them, stuck: true } });
     last().says({ type: "poke", workId: "work-000000001", seq: 3 });
+    last().says({ type: "answers", workId: "work-000000001" });
+    last().says({ type: "answers", workId: "work-000000001" });
     expect(live.store.getState()).toMatchObject({
       connected: true,
       joined: 1,
       room: { students: [{ ...them, stuck: true }] },
       pokes: { "work-000000001": 3 },
+      answered: { "work-000000001": 2 },
     });
     last().says({ type: "student", id: them.id, student: null });
     expect((live.store.getState().room as StaffState).students).toEqual([]);

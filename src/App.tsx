@@ -261,6 +261,8 @@ export interface BoardKeeper {
   work?: boolean;
   /** A teacher marking a student's work: the board holds the marks, and the key hint says so. */
   marks?: boolean;
+  /** A teacher writing on a student's work from the live screens: the key hint says so. */
+  help?: boolean;
   /** A board that is only watched (replay of a student's work): no tool dock, and the key hint says how to replay. */
   viewOnly?: boolean;
   /** A viewOnly board that is what the teacher shows the class, and not a replay: the key hint says so. */
@@ -270,7 +272,10 @@ export interface BoardKeeper {
    * Settings, Read aloud and the Board panel stay.
    */
   paused?: ReactNode;
-  /** What the class is doing, over the top of the board: in the top tray, which scrolls when room runs out. */
+  /**
+   * Said at the top of the board for as long as it is open (what the class is doing, or who is being helped): in the
+   * top tray, which scrolls when room runs out.
+   */
   banner?: ReactNode;
   /** A student's class work: says they are stuck, or no longer, when asked by voice. Returns what to say. */
   stuck?(stuck: boolean): string;
@@ -1860,7 +1865,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                                     ? { kind: "mode", mode: "work" }
                                     : keeper?.marks && shownTool === "select"
                                       ? { kind: "mode", mode: "marks" }
-                                      : { kind: "tool", tool: shownTool };
+                                      : keeper?.help && shownTool === "select"
+                                        ? { kind: "mode", mode: "help" }
+                                        : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;

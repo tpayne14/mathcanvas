@@ -15,4 +15,8 @@ function words({ connected, room }: LiveStore): string {
 }
 
 const { store } = openLive({ classId: query.get("class")!, as: query.get("as")! });
-store.subscribe((state) => (line.textContent = words(state)));
+store.subscribe((state) => {
+  line.textContent = words(state);
+  // For tests to read what there are no screens for yet (which question is asked).
+  document.body.dataset.room = JSON.stringify(state.room);
+});
