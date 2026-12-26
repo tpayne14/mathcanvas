@@ -37,7 +37,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-Nothing claimed.
+- **Phase 3, K1: keeping, deleting and licenses**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Planned in the handoff as K1a (the server), K1b (the no-license page, the demo class, the class panel), K1c (the rest of the screens).
 
 ---
 
