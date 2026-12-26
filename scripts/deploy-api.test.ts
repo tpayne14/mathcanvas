@@ -449,10 +449,13 @@ describe("CI", () => {
     expect(job("e2e-chromium")).toContain("name: playwright-report-chromium-${{ matrix.shard }}");
     const gate = job("e2e");
     expect(gate).toContain("name: e2e (chromium)");
-    expect(gate).toContain("needs: e2e-chromium");
+    // The offline tests count under the same name, so they are required too.
+    expect(gate).toContain("needs: [e2e-chromium, e2e-offline]");
     // Skipped would count as passed.
     expect(gate).toContain("if: always() &&");
     expect(gate).toContain('run: test "${{ needs.e2e-chromium.result }}" = success');
+    expect(gate).toContain('test "${{ needs.e2e-offline.result }}" = success');
+    expect(job("e2e-offline")).toContain("run: npm run test:e2e-offline");
     expect(job("e2e-webkit")).toContain("name: e2e (webkit-board)");
   });
 
