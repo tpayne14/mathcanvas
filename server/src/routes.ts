@@ -6,6 +6,7 @@ import { authRoutes } from "./routes/auth";
 import { boardRoutes } from "./routes/boards";
 import { cardRoutes } from "./routes/cards";
 import { classRoutes } from "./routes/classes";
+import { goalRoutes } from "./routes/goals";
 import { givenRoutes } from "./routes/given";
 import { invitationRoutes } from "./routes/invitations";
 import { joinRoutes } from "./routes/join";
@@ -35,5 +36,6 @@ export const routes: readonly Route[] = [
   ...workRoutes,
   ...liveRoutes,
   ...profileRoutes,
+  ...goalRoutes,
   ...readyRoutes,
 ];

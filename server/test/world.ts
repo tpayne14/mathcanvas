@@ -174,6 +174,7 @@ export function requests(world: World): AccessRequest[] {
       { action: "student.signout", studentId } as const,
       { action: "goals.see", studentId } as const,
       { action: "goals.add", studentId } as const,
+      { action: "goals.change", studentId } as const,
     ]),
     ...[...(world.boards ?? []).map((b) => b.id), id("noboard")].flatMap((boardId) => [
       { action: "board.see", boardId } as const,
@@ -264,6 +265,7 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "answerkey.get": { teacher: "yes", "co-teacher": "yes", aide: "yes" },
   "goals.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes" },
   "goals.add": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes" },
+  "goals.change": { teacher: "yes", "co-teacher": "yes", caseManager: "yes" },
   "class.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes" },
   "class.delete": { teacher: "yes", "co-teacher": "yes" },
   "class.export": { teacher: "yes", "co-teacher": "yes" },
@@ -293,6 +295,7 @@ const CHANGES = new Set<Action>([
   "assignments.manage",
   "work.write",
   "goals.add",
+  "goals.change",
   "join.manage",
   "join.student",
   "live.run",

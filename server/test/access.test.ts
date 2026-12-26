@@ -30,6 +30,7 @@ const EVERY_GRANT = [
   "user class.export",
   "user class.see",
   "user goals.add",
+  "user goals.change",
   "user goals.see",
   "user invitations.manage",
   "user join.manage",

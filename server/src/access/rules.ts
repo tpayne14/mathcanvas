@@ -30,8 +30,10 @@ export type AccessRequest =
   | { action: "answerkey.get"; classId: string }
   /** See a student's goals and reports. */
   | { action: "goals.see"; studentId: string }
-  /** Add data to a student's goal. */
+  /** Add, change or remove data points of a student's goal. */
   | { action: "goals.add"; studentId: string }
+  /** Make, change, end and delete a student's goals, and link questions to them. */
+  | { action: "goals.change"; studentId: string }
   /** See the class itself (its name and dates). */
   | { action: "class.see"; classId: string }
   /** Delete the class and everything in it, ended or not. */
@@ -253,6 +255,9 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
       return when(classes.some((c) => c.studentEnrolled && leads(role(c))));
     case "goals.add":
       return when(caseManager || classes.some((c) => c.studentEnrolled && open(c, today) && works(role(c))));
+    case "goals.change":
+      // Not an aide: they record data, they don't set goals.
+      return when(caseManager || classes.some((c) => c.studentEnrolled && open(c, today) && leads(role(c))));
     default:
       return DENY;
   }

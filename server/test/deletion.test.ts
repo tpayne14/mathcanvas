@@ -99,6 +99,23 @@ async function setUp() {
   await tess.browser.send("PUT", `/api/work/${workId}/marks`, { marks: [{ questionId: null, comment: "Zebedee" }] });
   await tess.browser.get(`/api/work/${workId}`);
   await tess.browser.post(`/api/classes/${made.id}/live/pause`, { paused: true, words: "" });
+  // A goal with a typed point and a linked question's.
+  const goals = `/api/students/${sam!.id}/goals`;
+  const goal = (
+    await tess.browser.post(goals, {
+      body: {
+        text: "Zebedee will solve equations",
+        measure: { kind: "percent" },
+        start: { value: 10, at: "2027-01-10" },
+        target: { value: 80, by: "2027-06-10" },
+        notes: "",
+      },
+    })
+  ).json as { id: string };
+  await tess.browser.post(`${goals}/${goal.id}/points`, { at: 1, body: { value: 1, outOf: 2, note: "Zebedee" } });
+  await tess.browser.post(`${goals}/${goal.id}/links`, { givenId: given.id, questionIds: ["question-one"] });
+  await tess.browser.get(goals);
+  await tess.browser.post(`/api/students/${sam!.id}/goal-exports`);
   return { org, tess, made, sam: sam!, lee: lee!, workId, given: given.id, assignment: assignment.id };
 }
 
@@ -118,6 +135,9 @@ describe("deleting", () => {
       "access_log.target_id",
       "case_links.student_id",
       "enrollments.student_id",
+      "goal_points.body",
+      "goals.body",
+      "goals.student_id",
       "join_cards.student_id",
       "join_requests.student_id",
       "personal_codes.student_id",
@@ -133,7 +153,15 @@ describe("deleting", () => {
     expect((await tess.browser.send("DELETE", `/api/students/${sam.id}`)).status).toBe(200);
     expect(await mentions(sam.id, "Zebedee")).toEqual([]);
     expect(await mentions(lee.id)).not.toEqual([]);
-    for (const table of ["work_answers", "work_handins", "work_marks", "work_pictures"])
+    for (const table of [
+      "work_answers",
+      "work_handins",
+      "work_marks",
+      "work_pictures",
+      "goals",
+      "goal_points",
+      "goal_links",
+    ])
       expect(await count(table), table).toBe(0);
     await cleared(workId);
     const log = await school.db.prepare("SELECT * FROM access_log WHERE action = 'delete'").all();
@@ -158,6 +186,9 @@ describe("deleting", () => {
       "work_handins",
       "work_marks",
       "work_pictures",
+      "goals",
+      "goal_points",
+      "goal_links",
     ])
       expect(await count(table), table).toBe(0);
     await cleared(workId);

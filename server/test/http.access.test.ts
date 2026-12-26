@@ -87,6 +87,16 @@ const UPDATE = (() => {
 const send = (browser: Browser, call: Pick<Call, "method" | "path" | "body" | "bytes" | "headers">) =>
   browser.send(call.method, call.path, call.bytes ?? call.body, call.headers);
 const token = (who: string) => createHash("sha256").update(who).digest("base64url");
+const goalId = (studentId: string) => id(`goal${studentId.replaceAll("_", "")}`);
+const pointId = (studentId: string) => id(`point${studentId.replaceAll("_", "")}`);
+const goalText = (studentId: string) => `Solve ${studentId.replaceAll("_", "")}`;
+const GOAL = {
+  text: "Solve one-step equations",
+  measure: { kind: "percent" },
+  start: { value: 20, at: "2027-01-10" },
+  target: { value: 80, by: "2027-06-10" },
+  notes: "",
+};
 const requestId = (classId: string) => id(`ask${classId.replaceAll("_", "")}`);
 const waiterName = (classId: string) => `Waiter ${classId.replaceAll("_", "")}`;
 const invitationId = (org: string | null) => id(`invite${org ? org.replaceAll("_", "") : "own"}`);
@@ -115,6 +125,20 @@ async function fill(world: World) {
         Date.now() + 86_400_000,
       );
   await seedAssigned(db, world);
+  if (world.students.length) {
+    await db.batch(
+      world.students.flatMap((s) => [
+        db
+          .prepare(
+            "INSERT INTO goals (id, organization_id, student_id, made_by, made_at, body) VALUES (?1,?2,?3,'x',1,?4)",
+          )
+          .bind(goalId(s.id), s.org, s.id, JSON.stringify({ ...GOAL, text: goalText(s.id) })),
+        db
+          .prepare("INSERT INTO goal_points (id, goal_id, at, by_user, source, body) VALUES (?1,?2,1,'x','typed',?3)")
+          .bind(pointId(s.id), goalId(s.id), JSON.stringify({ value: 1, outOf: 2 })),
+      ]),
+    );
+  }
   // Every assignment has a share link, to try copying with.
   const shares = assigned(world).assignments.map((a) =>
     db
@@ -476,6 +500,49 @@ function calls(world: World): Call[] {
       body: { extraTime: 2, hints: false, calculator: true, fewerQuestions: false, version: 0 },
     });
   }
+  for (const { id: studentId } of students) {
+    const at = { studentId, goalId: goalId(studentId), pointId: pointId(studentId) };
+    const see: AccessRequest[] = [{ action: "goals.see", studentId }];
+    const add_: AccessRequest[] = [{ action: "goals.add", studentId }];
+    const change: AccessRequest[] = [{ action: "goals.change", studentId }];
+    add("GET /api/students/:studentId/goals", at, { needs: see });
+    add("POST /api/students/:studentId/goal-exports", at, { needs: see, body: {} });
+    add("POST /api/students/:studentId/goals", at, { needs: change, body: { body: GOAL } });
+    add("PATCH /api/students/:studentId/goals/:goalId", at, { needs: change, body: { body: GOAL, version: 1 } });
+    add("POST /api/students/:studentId/goals/:goalId/end", at, { needs: change, body: { version: 1 } });
+    add("DELETE /api/students/:studentId/goals/:goalId", at, { needs: change, body: {} });
+    const point = { at: 2, body: { value: 2, outOf: 2 } };
+    add("POST /api/students/:studentId/goals/:goalId/points", at, { needs: add_, body: point });
+    add("PATCH /api/students/:studentId/goals/:goalId/points/:pointId", at, { needs: add_, body: point });
+    add("DELETE /api/students/:studentId/goals/:goalId/points/:pointId", at, { needs: add_, body: {} });
+    // Another student's goal under this one's address is no goal at all.
+    for (const other of students.filter((s) => s.id !== studentId)) {
+      const theirs = { studentId, goalId: goalId(other.id), pointId: pointId(other.id) };
+      add("PATCH /api/students/:studentId/goals/:goalId/points/:pointId", theirs, {
+        needs: add_,
+        body: point,
+        absent: true,
+        variant: "another's",
+      });
+      add("DELETE /api/students/:studentId/goals/:goalId", theirs, {
+        needs: change,
+        body: {},
+        absent: true,
+        variant: "another's",
+      });
+    }
+    for (const given of givens) {
+      const mine = works.some((w) => w.givenId === given.id && w.studentId === studentId);
+      const link = { givenId: given.id, questionIds: [QUESTION] };
+      add("POST /api/students/:studentId/goals/:goalId/links", at, {
+        needs: [...change, { action: "work.see", classId: given.classId, studentId }],
+        body: link,
+        absent: !mine,
+        variant: mine ? "" : "not theirs",
+      });
+      add("DELETE /api/students/:studentId/goals/:goalId/links", at, { needs: change, body: link });
+    }
+  }
   for (const organizationId of [...world.orgs, id("noorg")]) {
     const needs: AccessRequest[] = [{ action: "teachers.manage", organizationId }];
     add("GET /api/organizations/:organizationId/members", { organizationId }, { needs });
@@ -521,7 +588,9 @@ function foreign(world: World, actor: Actor): string[] {
   return [
     ...[...assignments, ...givens, ...works].filter((x) => !home.has(x.org)).map((x) => x.id),
     ...world.classes.filter((c) => !home.has(c.org)).flatMap((c) => [c.id, classNameOf(c.id), waiterName(c.id)]),
-    ...world.students.filter((s) => !home.has(s.org)).flatMap((s) => [s.id, studentNameOf(s.id)]),
+    ...world.students
+      .filter((s) => !home.has(s.org))
+      .flatMap((s) => [s.id, studentNameOf(s.id), goalId(s.id), goalText(s.id)]),
     // Nobody else's board, in whichever school.
     ...(world.boards ?? [])
       .filter((b) => !(actor.kind === "user" && b.owner === actor.userId && home.has(b.org)))
@@ -568,6 +637,9 @@ async function snapshot(): Promise<string> {
     "work_pictures",
     "student_profiles",
     "live_shown",
+    "goals",
+    "goal_links",
+    "goal_points",
   ];
   const results = await db.batch(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`)));
   return JSON.stringify(results.map((r) => r.results));

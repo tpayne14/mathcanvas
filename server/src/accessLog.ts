@@ -1,5 +1,5 @@
 /**
- * The access log (docs/phase3-plan.md, section 3): who opened a student's work, exported or deleted, and when. Ids
+ * The access log (docs/phase3-plan.md, section 3): who opened a student's work or goals, exported or deleted, and when. Ids
  * only, never names. Reading it comes with B8.
  */
 import { newId } from "./ids";
@@ -8,7 +8,7 @@ export interface LogEntry {
   organizationId: string;
   classId: string | null;
   userId: string;
-  action: "open_work" | "export" | "delete";
+  action: "open_work" | "open_goals" | "export" | "export_goals" | "delete";
   targetKind: "class" | "student" | "board" | "goal";
   /** Null only for a deletion. */
   targetId: string | null;
