@@ -369,6 +369,7 @@ describe("classes without a live license", () => {
       `${c}/students`,
       `${c}/staff`,
       `${c}/export`,
+      `${c}/students/${s.sam.id}/export`,
       `${c}/given`,
       `${c}/access-log`,
       `/api/given/${s.given}`,

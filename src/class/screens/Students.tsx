@@ -10,6 +10,7 @@ import { api } from "../logic/endpoints";
 import type { PrintedCard } from "../logic/joining";
 import { may } from "../logic/permissions";
 import { CardSheet } from "./CardSheet";
+import { DownloadRecord } from "./keeping/Download";
 import { useReadOnly } from "./keeping/useReadOnly";
 import { JoinWays } from "./JoinWays";
 import { Supports } from "./assignments/Supports";
@@ -19,7 +20,7 @@ import { focusHeading } from "./focus";
 import { NAME_PROBLEMS } from "./words";
 
 type Asking = {
-  what: "actions" | "join" | "rename" | "supports" | "helpers" | "take-out" | "delete";
+  what: "actions" | "join" | "rename" | "supports" | "helpers" | "record" | "take-out" | "delete";
   student: StudentBody;
 };
 
@@ -83,7 +84,7 @@ export function Students({ c, userId }: { c: ClassBody; userId: string }) {
         {data?.students.map((student) => (
           <li key={student.id} className={ROW}>
             <span className={`font-bold ${WRAP}`}>{student.name}</span>
-            {allowed.change ? (
+            {allowed.manage ? (
               <Button
                 iconOnly
                 icon={<MoreHorizontal size={20} />}
@@ -108,21 +109,28 @@ export function Students({ c, userId }: { c: ClassBody; userId: string }) {
                 ["rename", "Rename"],
                 ["supports", "Supports"],
                 ["helpers", "Case managers"],
+                ["record", "Download their record"],
                 ["take-out", "Take out of this class"],
                 ["delete", "Delete the student"],
               ] as const
-            ).map(([what, words]) => (
-              <Button
-                key={what}
-                variant={what === "delete" ? "danger" : "default"}
-                onClick={() => setAsking({ what, student: asking.student })}
-                {...(what === "rename" ? off : {})}
-              >
-                {words}
-              </Button>
-            ))}
+            )
+              // An ended class: only the download is left.
+              .filter(([what]) => allowed.change || what === "record")
+              .map(([what, words]) => (
+                <Button
+                  key={what}
+                  variant={what === "delete" ? "danger" : "default"}
+                  onClick={() => setAsking({ what, student: asking.student })}
+                  {...(what === "rename" ? off : {})}
+                >
+                  {words}
+                </Button>
+              ))}
           </div>
         </Dialog>
+      ) : null}
+      {asking?.what === "record" ? (
+        <DownloadRecord c={c} userId={userId} student={asking.student} returnFocus={opener} onClose={close} />
       ) : null}
       {asking?.what === "supports" ? <Supports student={asking.student} userId={userId} onClose={close} /> : null}
       {asking?.what === "join" ? (

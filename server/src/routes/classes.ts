@@ -241,4 +241,24 @@ export const classRoutes: readonly Route[] = [
       });
     },
   },
+  {
+    // Asked before one student's record is put together on the teacher's device, so that the download is in the access
+    // log. Only for a student of this class, by those who may download the class.
+    method: "GET",
+    path: "/api/classes/:classId/students/:studentId/export",
+    async handler(context) {
+      const userId = await requireUser(context);
+      const { classId, studentId } = context.params as { classId: string; studentId: string };
+      await requireAccess(context, { action: "class.export", classId });
+      await requireAccess(context, { action: "work.see", classId, studentId });
+      const { env, now } = context;
+      const { organizationId } = await findClass(env.DB, userId, classId);
+      await logStatement(
+        env.DB,
+        { organizationId, classId, userId, action: "export", targetKind: "student", targetId: studentId },
+        now,
+      ).run();
+      return json({ status: "ok" });
+    },
+  },
 ];

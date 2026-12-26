@@ -1,12 +1,14 @@
 /**
- * A class put together on the device as one zip: the class list, the marks grid, each student's given work (their board
+ * A class, or one student of it, put together on the device as one zip: the class list, the marks grid, each student's given work (their board
  * as pictures with the teacher's marks over it, and the answers and marks in words) and each student's goals reports.
  * Everything comes from the routes the screens already use; the class list's export is asked first, which writes the
- * download to the access log. What can't be had is listed rather than left out quietly. Logic only: how a board is
+ * download to the access log. One student's record is the same for that student alone, without the class list, with
+ * their supports, and logged under their name. What can't be had is listed rather than left out quietly. Logic only: how a board is
  * drawn is given in (`picture`).
  */
 import { zipSync, strToU8, type Zippable } from "fflate";
 import type { ClassBody, StudentBody } from "../../../shared/classes";
+import type { ProfileBody } from "../../../shared/work";
 import type { GivenDetail, StaffWork } from "../../../shared/replies";
 import { mergeDocs } from "../../doc/pages";
 import type { WorkspaceDocument } from "../../doc/types";
@@ -48,7 +50,15 @@ export interface ClassDownload {
 export interface DownloadParts {
   api?: Pick<
     typeof api,
-    "classList" | "students" | "given" | "givenDetail" | "staffWork" | "goals" | "profile" | "goalsExported"
+    | "classList"
+    | "studentExported"
+    | "students"
+    | "given"
+    | "givenDetail"
+    | "staffWork"
+    | "goals"
+    | "profile"
+    | "goalsExported"
   >;
   /** One layer of a student's work, or null when it holds nothing; throws when it couldn't be read. */
   layer?(userId: string, workId: string, layer?: "help" | "marks"): Promise<WorkspaceDocument | null>;
@@ -79,6 +89,21 @@ function unused(taken: Set<string>, wanted: string): string {
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} (${n})`;
   taken.add(name.toLowerCase());
   return name;
+}
+
+/** A student's supports, in words. */
+function supportsText(student: string, p: ProfileBody): string {
+  const yes = (on: boolean) => (on ? "Yes" : "No");
+  return [
+    "Supports",
+    student,
+    "",
+    `Time on timed work: ${p.extraTime === 1 ? "the usual time" : `${p.extraTime} times as long`}`,
+    `Hints: ${yes(p.hints)}`,
+    `Calculator: ${yes(p.calculator)}`,
+    `Fewer questions: ${yes(p.fewerQuestions)}`,
+    "",
+  ].join("\r\n");
 }
 
 const VERDICTS = { right: "Right", wrong: "Wrong", partly: "Partly right", look: "Needs a look", none: "" } as const;
@@ -119,6 +144,8 @@ export async function makeClassDownload(
   parts: DownloadParts,
   onStep: (step: Step) => void,
   signal: AbortSignal,
+  /** Only this student's record. */
+  only?: Pick<StudentBody, "id">,
 ): Promise<ClassDownload> {
   const calls = parts.api ?? api;
   const layer = parts.layer ?? readLayer;
@@ -142,11 +169,20 @@ export async function makeClassDownload(
   };
 
   check();
-  onStep({ words: "The class list", done: 0, total: 1 });
+  onStep({ words: only ? "The record" : "The class list", done: 0, total: 1 });
   // First: the server writes this export to the access log. Without it, nothing is given out.
-  text("class-list.csv", await calls.classList(c.id));
+  if (only) await calls.studentExported(c.id, only.id);
+  else text("class-list.csv", await calls.classList(c.id));
   check();
-  const students: StudentBody[] = (await calls.students(c.id)).students;
+  const all: StudentBody[] = (await calls.students(c.id)).students;
+  const students = only ? all.filter((s) => s.id === only.id) : all;
+  if (only && !students.length) throw new ApiFailure("not_found");
+  if (only) {
+    const student = students[0]!;
+    await orNote(`Supports of ${student.name}`, async () =>
+      text("supports.txt", supportsText(student.name, await calls.profile(student.id))),
+    );
+  }
   const given = await calls.given(c.id);
   const details: GivenDetail[] = await inTurns(given.given, (g) => calls.givenDetail(g.id));
   check();
@@ -169,7 +205,8 @@ export async function makeClassDownload(
     onStep({ words: `Work: ${what}`, done: done++, total });
     let taken = titles.get(work.studentId);
     if (!taken) titles.set(work.studentId, (taken = new Set()));
-    const path = `work/${folderOf.get(work.studentId)!}/${unused(taken, fileName(work.given.title))}`;
+    const folder = only ? "work" : `work/${folderOf.get(work.studentId)!}`;
+    const path = `${folder}/${unused(taken, fileName(work.given.title))}`;
     const staff = await orNote(`Answers and marks of ${what}`, () => calls.staffWork(userId, work.workId));
     if (staff) {
       loaded.set(work.workId, staff);
@@ -214,7 +251,7 @@ export async function makeClassDownload(
           }),
           { range, include: DEFAULT_INCLUDE, now: "latest" },
         );
-        const path = `goals/${folderOf.get(student.id)!}/goal ${n + 1}`;
+        const path = `${only ? "goals" : `goals/${folderOf.get(student.id)!}`}/goal ${n + 1}`;
         text(`${path}.txt`, toText(report, { iep: false }));
         text(`${path}.csv`, toCsv(report));
       }
@@ -223,5 +260,6 @@ export async function makeClassDownload(
   check();
   if (missing.length) text("not-included.txt", `These couldn't be put in:\r\n${missing.join("\r\n")}\r\n`);
   onStep({ words: "Packing the files", done: total, total });
-  return { name: `${fileName(c.name)} - MathCanvas.zip`, zip: zipSync(files), missing };
+  const name = only ? `${students[0]!.name} - ${c.name}` : c.name;
+  return { name: `${fileName(name)} - MathCanvas.zip`, zip: zipSync(files), missing };
 }

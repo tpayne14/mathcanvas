@@ -16,7 +16,7 @@ This follows the shape of the Student Data Privacy Consortium's National Data Pr
 ## Article 2. Ownership and control
 
 2.1 Student Data is and stays the property of, and under the control of, the School. Student-made content stays the student's or the School's, not Provider's.
-2.2 Students' families and eligible students exercise their rights through the School. Teachers in the app can see and correct records, download a class's records and delete them. Where the app can't do what a request needs, Provider will, within **10 business days** of the School's written request, so the School can meet its own deadline (FERPA: 45 days at most; some states are shorter).
+2.2 Students' families and eligible students exercise their rights through the School. Teachers in the app can see and correct records, download a class's records or one student's, and delete them. Where the app can't do what a request needs, Provider will, within **10 business days** of the School's written request, so the School can meet its own deadline (FERPA: 45 days at most; some states are shorter).
 2.3 If a family, student or anyone else asks Provider directly, Provider sends them to the School and tells the School.
 2.4 Requests from law enforcement or courts: Provider tells the School before disclosing, unless the law forbids it.
 2.5 [California] A student may keep their own work: on request the School gets it as files to give the student.

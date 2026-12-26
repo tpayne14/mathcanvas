@@ -172,6 +172,22 @@ describe("students", () => {
       { actor_id: tess.id, action: "export", target_kind: "class", target_id: made.id, class_id: made.id },
     ]);
   });
+
+  it("records one student's record download, for the class's teachers only and the class's students only", async () => {
+    const made = await makeClass(tess.browser, org);
+    const other = await makeClass(tess.browser, org, "Geometry");
+    const [sam] = await addStudents(tess.browser, made.id, "Sam K.");
+    const [ivy] = await addStudents(tess.browser, other.id, "Ivy Q.");
+    await tess.browser.post(`/api/classes/${made.id}/staff`, { email: ada.email, role: "aide" });
+    const at = (classId: string, studentId: string) => `/api/classes/${classId}/students/${studentId}/export`;
+    expect(code(await ada.browser.get(at(made.id, sam!.id)))).toEqual([404, "not_found"]);
+    expect(code(await cole.browser.get(at(made.id, sam!.id)))).toEqual([404, "not_found"]);
+    expect(code(await tess.browser.get(at(made.id, ivy!.id)))).toEqual([404, "not_found"]);
+    expect((await tess.browser.get(at(made.id, sam!.id))).status).toBe(200);
+    expect(await rows("SELECT actor_id, action, target_kind, target_id, class_id FROM access_log")).toEqual([
+      { actor_id: tess.id, action: "export", target_kind: "student", target_id: sam!.id, class_id: made.id },
+    ]);
+  });
 });
 
 describe("people", () => {

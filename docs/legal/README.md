@@ -56,7 +56,7 @@ The pilot is 13 and over. Before younger students: verifiable parental consent, 
 **Where the code falls short of the law or the drafts** (decide which must be built)
 
 15. A school administrator can't see, export or delete students' records, or add a teacher to a class. If the only teacher of a class leaves suddenly, nobody at the school can reach it; only we can, by hand in the database.
-16. There is no download of one student's whole record, only of a class. A student can't move their class work to their own boards or account.
+16. A teacher can download one student's record from one class at a time; there is no one download across all their classes, and no school administrator's. A student can't move their class work to their own boards or account.
 17. No tool or script for deleting a school's data or an account for someone else; it would be done by hand in the database, board storage and picture store.
 18. Unused accounts, removed members' own boards and accounts, and old schools' spaces are never deleted automatically; each needs a rule decided first. (Invitation addresses now go within a day of being accepted, withdrawn or expired.)
 19. No privacy policy, terms or contact is linked in the app; there is no security.txt.

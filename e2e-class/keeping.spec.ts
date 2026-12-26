@@ -112,6 +112,46 @@ test("a license ended by the owner leaves the class read-only, with words, and d
   await expect(heading(page, "Geometry")).toBeFocused();
 });
 
+test("a teacher downloads one student's record, and it is in the log", async ({ page, people }, testInfo) => {
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra One", STUDENTS);
+  await giveWithBoxes(page, made.id, {
+    title: "Linear equations",
+    questions: [{ prompt: "What is x if 2x = 8?", answer: "4" }],
+  });
+  await page.goto(`/class/${made.id}`);
+  await press(page, button(page, "Actions for Tobiah Marsh"));
+  await press(page, button(page, "Download their record"));
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("The download is written in the access log.");
+  await checkScreen(page, testInfo, "record-ask");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    press(page, dialog.getByRole("button", { name: "Download", exact: true })),
+  ]);
+  expect(file.suggestedFilename()).toBe("Tobiah Marsh - Algebra One - MathCanvas.zip");
+  const files = unzipSync(new Uint8Array(await readFile((await file.path())!)));
+  const names = Object.keys(files);
+  expect(names).toEqual(
+    expect.arrayContaining([
+      "supports.txt",
+      "marks.csv",
+      "work/Linear equations - answers.txt",
+      "work/Linear equations.png",
+    ]),
+  );
+  for (const [path, bytes] of Object.entries(files)) {
+    expect(path).not.toContain("Wrenna");
+    if (!path.endsWith(".png")) expect(strFromU8(bytes), path).not.toContain("Wrenna");
+  }
+  await expect(dialog).toContainText("Downloaded Tobiah Marsh - Algebra One - MathCanvas.zip.");
+  await checkScreen(page, testInfo, "record-done");
+  await press(page, dialog.getByRole("button", { name: "Close" }).last());
+
+  await press(page, link(page, "Access log"));
+  await expect(page.getByRole("list", { name: "Access log" })).toContainText("downloaded Tobiah Marsh");
+});
+
 test("a school admin sees the license and the school's access log", async ({ page, people }, testInfo) => {
   await signedIn(page, people, "admin");
   await press(page, link(page, people.school.name));

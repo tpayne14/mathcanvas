@@ -119,6 +119,9 @@ export const api = {
     call("POST", `classes/${id(classId)}/reopen`, parseClass, { version }),
   deleteClass: (classId: string) => call("DELETE", `classes/${id(classId)}`, parseStatus),
   classList: (classId: string) => fetchText(`classes/${id(classId)}/export`, "text/csv"),
+  /** Writes one student's record download to the access log; asked before anything is put together. */
+  studentExported: (classId: string, studentId: string) =>
+    call("GET", `classes/${id(classId)}/students/${id(studentId)}/export`, parseStatus),
   approve: (organizationId: string, version: string) =>
     call("POST", `organizations/${id(organizationId)}/approval`, parseStatus, { version }),
 

@@ -58,6 +58,39 @@ describe("the class's download", () => {
     await expect(make(fake(), stopped.signal)).rejects.toThrow();
   });
 
+  it("puts together one student's record: theirs alone, logged first, with their supports", async () => {
+    const asked: string[] = [];
+    const { name, zip, missing } = await makeClassDownload(
+      "teacher",
+      { id: "c1", name: "Algebra: One" },
+      fake({
+        studentExported: async (c: string, s: string) => void asked.push(`${c} ${s}`),
+        classList: async () => {
+          throw new Error("not for one student");
+        },
+        students: async () => ({ students: [students[0], { id: "s3", name: "Tobiah Marsh" }] }),
+        given: async () => ({ given: [{ id: "g1" }] }),
+        givenDetail: async () => ({
+          id: "g1",
+          title: "Lines",
+          givenAt: 1,
+          students: [{ studentId: "s3", workId: "w3", status: "not_started", mark: {} }],
+        }),
+        profile: async () => ({ extraTime: 2, hints: true, calculator: false, fewerQuestions: false, version: 1 }),
+      }),
+      () => {},
+      new AbortController().signal,
+      { id: "s1" },
+    );
+    expect(asked).toEqual(["c1 s1"]);
+    expect(missing).toEqual([]);
+    expect(name).toBe("Wrenna Okafor - Algebra One - MathCanvas.zip");
+    const files = unzipSync(zip);
+    expect(Object.keys(files)).toEqual(["supports.txt", "marks.csv"]);
+    expect(strFromU8(files["supports.txt"]!)).toContain("2 times as long");
+    expect(strFromU8(files["marks.csv"]!)).not.toContain("Tobiah");
+  });
+
   it("makes safe file names", () => {
     expect(fileName('a/b\\c: "d"?')).toBe("a b c d");
     expect(fileName("...")).toBe("unnamed");

@@ -247,6 +247,9 @@ function calls(world: World): Call[] {
       add("DELETE /api/classes/:classId/students/:studentId/card/:kind", one, { needs: card, body: {} });
       add("POST /api/classes/:classId/students/:studentId/code", one, { needs: card, body: {} });
       add("DELETE /api/classes/:classId/students/:studentId/code", one, { needs: card, body: {} });
+      add("GET /api/classes/:classId/students/:studentId/export", one, {
+        needs: [...of("class.export"), { action: "work.see", classId, studentId }],
+      });
     }
     for (const user of world.users) {
       add("POST /api/classes/:classId/staff", at, {
