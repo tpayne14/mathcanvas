@@ -350,3 +350,53 @@ test("I'm stuck is told to the teacher, from the work and from home, until it is
   await press(student, button(student, "I'm not stuck any more"));
   await expect.poll(stuck).toBe(false);
 });
+
+test("a pause stops a timed test's clock: it says so, and the work doesn't lock at its first end", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(400_000);
+  await signedIn(page, people, "staff");
+  const cls = await schoolClass(page, people, "Algebra 1", ["Juniper"]);
+  await giveWithBoxes(page, cls.id, {
+    title: "Quiz",
+    questions: SUMS,
+    settings: { check: "later", test: { shuffle: false, numbers: false, minutes: 1 } },
+  });
+  const { student } = await signedInStudent(browser, page, people, cls.id, cls.students[0]!.id);
+  await link(student, /^Open Quiz/).click();
+  await expect(button(student, "Add object")).toBeEnabled({ timeout: 30_000 });
+  const opened = Date.now();
+  const workId = new URL(student.url()).pathname.split("/").pop()!;
+  const say = (paused: boolean) => api(page, "POST", `classes/${cls.id}/live/pause`, { paused, words: "" });
+  const clock = lesson(student).getByText(/seconds? left/);
+  await expect(clock).toBeVisible();
+
+  await say(true);
+  await expect(clock).toHaveText(/^Paused: \d+ seconds? left$/, { timeout: 5000 });
+  const said = student.getByTestId("announcer-polite");
+  await expect(said.filter({ hasText: "Your test's clock is paused." })).toHaveCount(1);
+  // What the server says is left, asked for as the pause arrived.
+  await student.waitForTimeout(3000);
+  const held = await clock.textContent();
+  const left = Number(/\d+/.exec(held!)![0]);
+  // Past the first end, the half minute allowed for the network too.
+  await student.waitForTimeout(Math.max(0, opened + 95_000 - Date.now()));
+  await expect(clock).toHaveText(held!);
+  await expect(button(student, "Hand in the test")).toHaveCount(0);
+
+  await say(false);
+  await expect(said.filter({ hasText: "Your test's clock is going again." })).toHaveCount(1);
+  await expect(clock).toHaveText(/^\d+ seconds? left$/, { timeout: 5000 });
+  const after = Number(/\d+/.exec((await clock.textContent())!)![0]);
+  expect(after).toBeLessThanOrEqual(left + 1);
+  expect(after).toBeGreaterThan(left - 8);
+  // Still open: the answer is taken and counts, and the server hasn't locked it.
+  await expect(button(student, "Hand in the test")).toBeVisible();
+  await answer(student, "5");
+  await expect(lesson(student)).toContainText("Saved", { timeout: 20_000 });
+  const view = await api<{ locked: boolean; timeLeft: number; notCounted: object }>(student, "GET", `work/${workId}`);
+  expect([view.locked, view.notCounted]).toEqual([false, {}]);
+  expect(view.timeLeft).toBeGreaterThan(0);
+});
