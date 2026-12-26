@@ -18,13 +18,14 @@ Keep this section true: it is changed in the same push as the work it describes.
 | Q2b. Making and giving an assignment        | Done                       | `/class/assignments`, the assignment's board and form, settings, giving, the class's Work tab, supports. Nothing deployed.                                     |
 | Q3. Doing an assignment                     | Done                       | The student's home and `/join/work/:id`, browser tests in `e2e-class/`. Nothing deployed. See section 4, Q3.                                                   |
 | Q4. Marking and feedback                    | Done                       | The grid, marking, the teacher's layer and stickers, replay, sharing a copy, the Algebra 1 drafts. Nothing deployed.                                           |
+| O1. Opens with no internet                  | Done                       | A service worker keeps the built app, never `/api` ([`hosting.md`](../hosting.md), "Opening with no internet"). `npm run test:e2e-offline`.                    |
 | Everything after them                       | Not started                | Section 4, in order: L1.                                                                                                                                       |
 
 **Unfinished pieces** (what is half done, on which files, and the very next thing to do):
 
 - Q3 is done (25 December 2026); what it left for the steps after it is under Q3 in section 4.
-- P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons): done (out of room, the top row and bottom controls become scrolling trays); then step O1 (opens with no internet).
-- Q4 is done (25 December 2026); what it built and left is under Q4 in section 4. Next in section 4: L1, then step O1 (opens with no internet).
+- P1's follow-ups (claimed on the board): CI finishing again with the browser tests in shards is done (green with deploy at d3f1e08). In order from here: (1) the preview's own approval step: done (`TEST_SITE` in server/wrangler.jsonc's preview part; the teacher's online board screen doesn't carry the test-site line); (2) the flaky "a teacher ending the sign-in clears the device": done, a race in the test and not the app (Sign out was pressed while the notice was giving way to the student's page, so none was sent); (3) section 4's loose end (the board at 1366x768, 200% text, Largest buttons): done (out of room, the top row and bottom controls become scrolling trays); then step O1 (opens with no internet): done (26 December 2026).
+- Q4 is done (25 December 2026); what it built and left is under Q4 in section 4. Next in section 4: L1 (step O1, opens with no internet, is done).
 
 **Waiting on the owner:** the Google and Cloudflare setup for classes on the preview ([`hosting.md`](../hosting.md), "Classes on the preview"). It holds up trying classes online, not the building.
 
@@ -111,7 +112,7 @@ F3's queue is written so students' work uses it too (Q3).
 - **Q2b:** `openBoard(userId, boardId)` ([`logic/boards/open.ts`](../../src/class/logic/boards/open.ts)) gives the workspace, and `App` takes it with a `keeper` (where the work is, a small warning button, its own menu items). `newBoard(userId, organizationId, name, content)` makes one from content. An assignment's board isn't listed in My boards (the server leaves it out), and is saved and read with the same endpoints.
 - **Q3:** `transportTo({ path: "work/<id>", as: studentId, clocks: true })` with `names: studentNames(studentId)`: the queue of unsent changes stays when a shared device is cleared and only that student's code opens it; the copy of the board goes. `sync/student.test.ts` covers it. Q3 still has to call `sendWaiting` when the student is signed in again, `lockTeachersWork(true)` on every opening, and say what `locked` means (handed in). **Q3 must clear `locked`:** `problem === "locked"` stops `drain` for good, and a successful pull doesn't clear it, so work a teacher sends back would never be sent again without reopening the board. A student's screens must not use the teacher's `rememberMe`.
 - **Every request says whose it is** (`?as=`); the server refuses one that doesn't match the sign-in. Keep that on new update routes.
-- **Not done:** opening or reloading a page with no internet at all (the app has no service worker, so only an open page carries on, and the tests block `/api` only); pictures kept apart from the board (they are inside it, so a board holds at most 20 MB of changes, pictures included); changes from elsewhere arrive on opening, on coming back and every 30 seconds, not live (L1); nothing has run against Cloudflare.
+- **Not done** (opening and reloading with no internet was done after it, step O1; F3's own tests block `/api` only): pictures kept apart from the board (they are inside it, so a board holds at most 20 MB of changes, pictures included); changes from elsewhere arrive on opening, on coming back and every 30 seconds, not live (L1); nothing has run against Cloudflare.
 
 **What Q2b built, and what it left for the steps after it**
 
@@ -120,7 +121,7 @@ F3's queue is written so students' work uses it too (Q3).
 - **`studentsMayChange`** is a new optional field on board objects (never on a question box); `teacherLock.ts` honors it. Q3 must call `lockTeachersWork(true)` on every opening, as Q2a said.
 - **Q3:** the student's supports are read with `GET /api/student/supports`. A student's board must not use `openAssignment` (that is the teacher's); it needs `studentNames` and `transportTo` on `work/<id>` (see F3 above), and must clear `locked`.
 - **Q4:** the Work tab ([`Work.tsx`](../../src/class/screens/assignments/Work.tsx)) lists what was given and has due date, release, correction, add students and take back; the grid of students and their marks goes beside it (`GET /api/given/:id`, `parseGivenDetail` reads only names and states so far).
-- **Not done:** no "Share a copy" link (C11); a question's edits in the editor aren't undone by Ctrl+Z; removing a question in the form deletes its content after asking; the class-area pages need the internet to load, as F3 said.
+- **Not done:** no "Share a copy" link (C11); a question's edits in the editor aren't undone by Ctrl+Z; removing a question in the form deletes its content after asking. (The class-area pages now load with no internet: step O1.)
 
 ### Q1. Questions, checking and their server (C1 to C5), beside F1
 

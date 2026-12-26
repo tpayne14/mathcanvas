@@ -38,6 +38,18 @@ Until step 4 is done, the deploy job is skipped and CI still passes.
 - **Roll back:** in the Cloudflare dashboard, go to **Workers & Pages → mathcanvas → Deployments**, open an earlier deployment's menu and choose **Rollback to this deployment**.
 - **Cost:** both free plans are enough. GitHub gives private repositories 2,000 Actions minutes a month, and each push uses roughly 5 to 10.
 
+## Opening with no internet
+
+After one visit, the app opens and reloads with no internet (`/`, the class pages and the joining pages). A service worker does it (`src/pwa/sw.ts`, built with `vite-plugin-pwa`, which is Workbox).
+
+- **What it keeps:** the files of the build, listed when it is built: the page, scripts (the parts loaded later too: the canvas, the math engine, PDF worksheets, braille, the class area, QR codes), styles, `.woff2` fonts, the icon and the braille rule files. About 14 MB, downloaded in the background after the first visit. A copy of the page fetched from `/join` is kept too, so the joining pages have their own headers (the camera).
+- **What it never keeps:** anything from `/api` (sign-in, classes, students, cards, boards, answers, marks), or anything else not in the build. There is no runtime caching. Boards and work not yet sent are kept by the app itself (IndexedDB and localStorage), not by the service worker.
+- **New versions:** the browser checks on each visit (and hourly in a page left open) and downloads a new version in the background. The page says **"A new version of MathCanvas is ready. Reload to use it."** with **Reload** and **Later**. It never reloads by itself. With other MathCanvas tabs open, Reload asks for them to be closed first. Otherwise the new version is used once every tab has been closed and the app is opened again. So after a deploy, a page shows the old version until then.
+- **Headers:** `/sw.js` is sent with `Cache-Control: no-cache`, so a new version is noticed.
+- **Where it is on:** production builds (`npm run build`, then `vite preview`, and everything deployed). Off in `npm run dev`, `npm run dev:class` and the test builds (`--mode e2e`) unless `VITE_SW=on`. Its tests: `npm run test:e2e-offline`.
+- **Still needs the internet:** signing in, anything on the server, and the browser's online voices and speech recognition.
+- **If a bad worker is ever deployed:** deploy a fixed build; people get it as above. To remove the worker from everyone's browser, set `selfDestroying: true` in the `VitePWA` settings (`vite.config.ts`) and deploy.
+
 ## Security headers
 
 `public/_headers` sets the headers Cloudflare sends. `vite preview` sends the same ones (`vite.config.ts`), so the end-to-end tests run under them. If a change breaks the policy, the test that caused it fails (`e2e/test.ts`).
