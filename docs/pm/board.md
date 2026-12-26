@@ -37,7 +37,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3: Q4's loose ends and flaky tests, then O1 (opens with no internet) and L1 (live server)**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
+- **Phase 3: Q4's loose ends and flaky tests, then L1 (live server)**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
 
 ---
 
@@ -54,6 +54,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, O1: opens with no internet** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): after one visit the app opens and reloads with no internet (a service worker keeping only the app's own files, never anything from `/api`); a new version waits and is offered with Reload, never forced. DOMPurify moved to 3.5.2 at the same time.
 
 - **Phase 3, Q4: marking and feedback** (25 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): the class's grid of students and assignments with CSV; marking each question and the whole work, saved as it is typed (the owner's choice); sending back; the teacher's pen, notes and stickers on a layer of their own over the student's board, which students see once they may; replay of how a student built their work; a link that gives another teacher a copy; eight draft Algebra 1 assignments for the owner to correct ([`algebra-set-draft.md`](../algebra-set-draft.md)). Tested on a computer; nothing deployed.
 
