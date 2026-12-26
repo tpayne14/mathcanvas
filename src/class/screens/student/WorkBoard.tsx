@@ -202,13 +202,13 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         <span className={`min-w-0 ${WRAP}`}>{words}</span>
         {ended ? <span className={`min-w-0 ${WRAP}`}>{ended}</span> : null}
         {marked ? <span className={`min-w-0 ${WRAP}`}>{marked}</span> : null}
+        {/* Its name says what a press does, so it isn't also a pressed toggle: read out, that would be both. */}
         {theirs ? (
-          <ToggleButton
+          <Button
             iconOnly
             aria-label={hidden ? SHOW_TEACHER : HIDE_TEACHER}
             icon={hidden ? <EyeOff size={20} /> : <Eye size={20} />}
-            pressed={hidden}
-            onPressedChange={hide}
+            onClick={() => hide(!hidden)}
           />
         ) : null}
         {added ? (

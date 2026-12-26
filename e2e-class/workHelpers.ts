@@ -13,11 +13,14 @@ export async function giveWithBoxes(
     questions,
     settings = {},
     studentIds,
+    change,
   }: {
     title: string;
     questions: { prompt: string; answer: string }[];
     settings?: Partial<Settings>;
     studentIds?: string[];
+    /** Turns a question made on the board (a number one) into another kind, before the work is given. */
+    change?: (questions: object[], keys: Record<string, object>) => void;
   },
 ): Promise<GivenWork> {
   await page.goto("/class/assignments");
@@ -47,13 +50,14 @@ export async function giveWithBoxes(
   await page.keyboard.press("Escape");
   // Out of the board, so nothing of it writes over the settings.
   await page.goto("/class");
-  if (Object.keys(settings).length) {
+  if (Object.keys(settings).length || change) {
     const now = await api<{ title: string; settings: Settings; questions: unknown[]; version: number }>(
       page,
       "GET",
       `assignments/${id}`,
     );
     const { keys } = await api<{ keys: unknown }>(page, "GET", `assignments/${id}/key`);
+    change?.(now.questions as object[], keys as Record<string, object>);
     await api(page, "PATCH", `assignments/${id}`, {
       title: now.title,
       settings: { ...now.settings, ...settings },

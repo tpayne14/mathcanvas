@@ -66,6 +66,30 @@ export function isTabbable(el: Element): el is HTMLElement | SVGElement {
   return typeof el.checkVisibility === "function" ? el.checkVisibility() : true;
 }
 
+/**
+ * Puts the focus on a stop at once. A math field's own `focus()` moves it only a moment later, so a Tab pressed before
+ * then started again from where the last one did: held down, or from switch scanning, the key got nowhere. Its typing
+ * target (inside the field) takes the focus straight away, and the field notices it as it does a click.
+ * `preventScroll` keeps the page and the board still; a question box's own scrolling part still brings the control
+ * into its view.
+ */
+export function focusStop(el: HTMLElement | SVGElement, options?: FocusOptions): void {
+  const typing = el.matches("math-field") ? el.shadowRoot?.querySelector<HTMLElement>(".ML__keyboard-sink") : null;
+  (typing ?? el).focus(options);
+  const scroller = el.parentElement?.closest<HTMLElement>(".mc-question-scroll");
+  if (scroller) scrollWithin(scroller, el);
+}
+
+/** Scrolls `scroller`, and nothing round it, just far enough to show `el` (its top, when it is the taller). */
+function scrollWithin(scroller: HTMLElement, el: Element): void {
+  const outer = scroller.getBoundingClientRect();
+  const inner = el.getBoundingClientRect();
+  // The board scales what is on it: rectangles are screen pixels, `scrollTop` the box's own.
+  const scale = scroller.offsetHeight ? outer.height / scroller.offsetHeight : 1;
+  const past = Math.min(inner.top - outer.top, Math.max(0, inner.bottom - outer.bottom));
+  if (past) scroller.scrollTop += past / scale;
+}
+
 const objectSelector = (id: ObjectId) => `[data-object-id="${CSS.escape(id)}"]`;
 
 /** One Tab stop on the board, and the object it belongs to. */

@@ -89,7 +89,7 @@ import {
 import { leadOf, selectionFor, strokeGroupOf } from "./readingOrder";
 import { groupName } from "./strokeGroups";
 import { setStrokeGroupOpen, useOpenStrokeGroups } from "./strokeGroupState";
-import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
+import { besideBoard, boardStops, focusRingCorners, focusStop, pixels, type Stop } from "./focus";
 import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
 import { BIG_GRID_STEPS, GRID_STEP, nudgeChanges, snapModeOf, snapMove, snapPoint } from "./snapping";
 import { isSwitchKey } from "../../access/switchKeys";
@@ -2664,7 +2664,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const target = stops[i + (back ? -1 : 1)]?.el ?? besideBoard(el, !back) ?? besideBoard(el, !back, true);
       if (!target) return;
       e.preventDefault();
-      target.focus({ preventScroll: el.contains(target) });
+      focusStop(target, { preventScroll: el.contains(target) });
     };
 
     // The last key pressed anywhere, until the pointer is used: what brought the focus to the board.

@@ -392,7 +392,7 @@ test("help goes on the teacher's own layer, is seen at once, and the student can
   await checkScreen(s.work, testInfo, "live-help-student");
 
   await keyOn(s.work, hide);
-  await expect(show).toHaveAttribute("aria-pressed", "true");
+  await expect(show).not.toHaveAttribute("aria-pressed");
   await expect(note).toHaveCount(0);
   await openList(s.work);
   await expect(help).toHaveCount(0);
@@ -411,7 +411,7 @@ test("help goes on the teacher's own layer, is seen at once, and the student can
   await expect(note).toHaveCount(0);
   await keyOn(s.work, button(s.work, "Show it"));
   await expect(note).toHaveCount(2);
-  await expect(hide).toHaveAttribute("aria-pressed", "false");
+  await expect(hide).not.toHaveAttribute("aria-pressed");
   await keyOn(s.work, hide);
   await expect(note).toHaveCount(0);
 

@@ -288,3 +288,97 @@ test("the whole practice can be done with only the keyboard", async ({ page, peo
   await student.keyboard.press("Enter");
   await expect(where(student)).toContainText("Handed in", { timeout: 20_000 });
 });
+
+/** What has the focus, inside a math field too: its name for a person, and the question box it is in. */
+function focused(page: Page) {
+  return page.evaluate(() => {
+    let el = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    const root = el?.getRootNode();
+    const host = root instanceof ShadowRoot ? root.host : el;
+    if (!host || host === document.body) return "page";
+    const labelled = host.getAttribute("aria-labelledby");
+    const name =
+      host.getAttribute("aria-label") ??
+      (labelled ? document.getElementById(labelled)?.textContent : null) ??
+      host.closest("label")?.textContent ??
+      host.textContent ??
+      "";
+    const box = host.closest(".mc-question-card")?.getAttribute("aria-label");
+    return [box, name.trim().slice(0, 60)].filter(Boolean).join(" | ");
+  });
+}
+
+/**
+ * Presses Tab (or Shift and Tab), one straight after the other, until the focus is on what is named, and returns every
+ * stop on the way. No press may leave the focus where it was.
+ */
+async function walk(page: Page, key: "Tab" | "Shift+Tab", to: string) {
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press(key);
+    const now = await focused(page);
+    expect(now, `${key} stayed put after ${seen.join(" > ")}`).not.toBe(seen.at(-1));
+    seen.push(now);
+    if (now === to) return seen;
+  }
+  throw new Error(`${key} never reached "${to}": ${seen.join(" > ")}`);
+}
+
+test("Tab goes through every question's controls to Hand in, and Shift + Tab back: no keyboard trap", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", ["Maya R."]);
+  await giveWithBoxes(page, made.id, {
+    title: "Sums",
+    questions: [SUMS[0]!, { prompt: "Which is even?", answer: "8" }],
+    change: (questions, keys) => {
+      const second = questions[1] as { id: string };
+      Object.assign(second, {
+        type: "choice",
+        several: false,
+        choices: [
+          { id: "three", text: "Three" },
+          { id: "four", text: "Four" },
+        ],
+      });
+      keys[second.id] = { correct: ["four"] };
+    },
+  });
+  const { student } = await signedInStudent(browser, page, people, made.id, made.students[0]!.id);
+  await openWork(student, "Sums");
+  const field = "Question 1 | Your answer";
+  const check = card(student, 1).getByRole("button", { name: "Check Question 1" });
+
+  // From the top of the page, through both boxes and on to the controls after the board.
+  await student.getByRole("link", { name: "Skip to outline" }).focus();
+  await walk(student, "Tab", "Question 1 | Open larger: Question 1");
+  await walk(student, "Tab", field);
+  await walk(student, "Tab", "Question 1 | Check Question 1");
+  // Scrolled into the box's view with the focus on it.
+  await expect(check).toBeInViewport();
+  const on = await walk(student, "Tab", "Hand in");
+  expect(on).toContain("Question 2 | Four");
+  expect(on).toContain("Question 2 | Check Question 2");
+
+  // And back the same way.
+  const back = await walk(student, "Shift+Tab", "Question 1 | Open larger: Question 1");
+  expect(back).toContain("Question 2 | Check Question 2");
+  expect(back).toContain(field);
+
+  // The field is typed in when reached this way, and Tab goes on from it; Escape goes back to its box.
+  await walk(student, "Tab", field);
+  await student.keyboard.type("5");
+  await expect(card(student, 1).locator("math-field")).toHaveJSProperty("value", "5");
+  await student.keyboard.press("Tab");
+  expect(await focused(student)).toBe("Question 1 | Math keyboard for Your answer");
+  await student.keyboard.press("Shift+Tab");
+  expect(await focused(student)).toBe(field);
+  await student.keyboard.press("Escape");
+  await expect(student.locator('#canvas-region .mc-objects > [data-object-type="question"]').first()).toBeFocused();
+  await walk(student, "Tab", "Hand in");
+});
