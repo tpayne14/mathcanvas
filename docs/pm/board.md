@@ -37,6 +37,8 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
+- **Phase 3: Q4's loose ends and flaky tests, then O1 (opens with no internet) and L1 (live server)**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
+
 ---
 
 ## Up next
