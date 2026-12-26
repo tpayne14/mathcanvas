@@ -21,4 +21,8 @@ export const may = (c: ClassBody, now = Date.now()) => ({
   live: (leads(c) || c.role === "aide") && isOpen(c, now),
   /** Type marks and comments on students' work (an aide's are recorded as theirs). Not a case manager. */
   mark: (leads(c) || c.role === "aide") && isOpen(c, now),
+  /** Make, change, end and delete a student's goals. Not an aide; a linked case manager (no role) may. */
+  goalsChange: (leads(c) && isOpen(c, now)) || c.role === null,
+  /** Add, change and remove a goal's data points: aides too. */
+  goalsAdd: ((leads(c) || c.role === "aide") && isOpen(c, now)) || c.role === null,
 });

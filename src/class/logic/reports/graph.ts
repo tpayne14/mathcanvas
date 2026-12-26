@@ -87,7 +87,27 @@ function scaleOf(measure: Measure, values: number[]): Scale {
 
 const n = (value: number) => Math.round(value * 100) / 100;
 
+/** One element of the drawing. A screen makes these into its own elements; `graphSvg` writes them as SVG text. */
+export interface SvgNode {
+  tag: "svg" | "title" | "desc" | "text" | "line" | "circle" | "rect" | "path" | "polyline";
+  attrs: Record<string, string | number>;
+  /** Words, or the elements inside. */
+  body?: string | SvgNode[];
+}
+
+function write({ tag, attrs, body }: SvgNode): string {
+  const open = `<${tag}${Object.entries(attrs)
+    .map(([name, value]) => ` ${name}="${escapeXml(String(value))}"`)
+    .join("")}`;
+  if (body === undefined) return `${open}/>`;
+  return `${open}>${typeof body === "string" ? escapeXml(body) : body.map(write).join("")}</${tag}>`;
+}
+
 export function graphSvg(graph: GraphData, options: GraphOptions = {}): string {
+  return write(graphNodes(graph, options));
+}
+
+export function graphNodes(graph: GraphData, options: GraphOptions = {}): SvgNode {
   const { theme = "screen", iep = false, height = 360, idPrefix = "report-graph" } = options;
   // Narrower than this, the labels would run into each other.
   const width = Math.max(360, options.width ?? 640);
@@ -136,21 +156,31 @@ export function graphSvg(graph: GraphData, options: GraphOptions = {}): string {
     return n(box.y1 - up * (box.y1 - box.y0));
   };
 
-  const text = (tx: number, ty: number, body: string, extra = "") =>
-    `<text x="${n(tx)}" y="${n(ty)}" fill="${fg}" font-family="${font}" font-size="16"${extra}>${escapeXml(body)}</text>`;
-  const line = (x1: number, y1: number, x2: number, y2: number, color: string, extra = "") =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="2"${extra}/>`;
-  const circle = (cx: number, cy: number) => `<circle cx="${cx}" cy="${cy}" r="6" fill="${series}"/>`;
+  type Extra = SvgNode["attrs"];
+  const text = (tx: number, ty: number, body: string, extra: Extra = {}): SvgNode => ({
+    tag: "text",
+    attrs: { x: n(tx), y: n(ty), fill: fg, "font-family": font, "font-size": 16, ...extra },
+    body,
+  });
+  const line = (x1: number, y1: number, x2: number, y2: number, color: string, extra: Extra = {}): SvgNode => ({
+    tag: "line",
+    attrs: { x1, y1, x2, y2, stroke: color, "stroke-width": 2, ...extra },
+  });
+  const circle = (cx: number, cy: number): SvgNode => ({ tag: "circle", attrs: { cx, cy, r: 6, fill: series } });
   // Open, and wider than a result's circle, so a result on the start shows inside it.
-  const square = (cx: number, cy: number) =>
-    `<rect x="${n(cx - 9)}" y="${n(cy - 9)}" width="18" height="18" fill="none" stroke="${fg}" stroke-width="2"/>`;
-  const triangle = (cx: number, cy: number) =>
-    `<path d="M${cx} ${n(cy - 8)}L${n(cx + 8)} ${n(cy + 6)}L${n(cx - 8)} ${n(cy + 6)}Z" fill="${fg}"/>`;
+  const square = (cx: number, cy: number): SvgNode => ({
+    tag: "rect",
+    attrs: { x: n(cx - 9), y: n(cy - 9), width: 18, height: 18, fill: "none", stroke: fg, "stroke-width": 2 },
+  });
+  const triangle = (cx: number, cy: number): SvgNode => ({
+    tag: "path",
+    attrs: { d: `M${cx} ${n(cy - 8)}L${n(cx + 8)} ${n(cy + 6)}L${n(cx - 8)} ${n(cy + 6)}Z`, fill: fg },
+  });
 
-  const parts: string[] = [];
+  const parts: SvgNode[] = [];
   for (const tick of scale.ticks) {
-    parts.push(line(box.x0, y(tick.value), box.x1, y(tick.value), grid, ' stroke-opacity="0.8"'));
-    parts.push(text(box.x0 - 10, y(tick.value) + 5, tick.label, ' text-anchor="end"'));
+    parts.push(line(box.x0, y(tick.value), box.x1, y(tick.value), grid, { "stroke-opacity": 0.8 }));
+    parts.push(text(box.x0 - 10, y(tick.value) + 5, tick.label, { "text-anchor": "end" }));
   }
   parts.push(line(box.x0, box.y1, box.x1, box.y1, fg), line(box.x0, box.y0, box.x0, box.y1, fg));
 
@@ -162,18 +192,18 @@ export function graphSvg(graph: GraphData, options: GraphOptions = {}): string {
   dates.forEach((day, i) => {
     const date = fromDayNumber(day);
     const anchor = i === 0 ? "start" : i === dates.length - 1 ? "end" : "middle";
-    parts.push(text(x(date), box.y1 + 22, shortDate(date, years), ` text-anchor="${anchor}"`));
+    parts.push(text(x(date), box.y1 + 22, shortDate(date, years), { "text-anchor": anchor }));
   });
-  parts.push(text((box.x0 + box.x1) / 2, box.y1 + 44, "Date", ' text-anchor="middle"'));
+  parts.push(text((box.x0 + box.x1) / 2, box.y1 + 44, "Date", { "text-anchor": "middle" }));
   const mid = (box.y0 + box.y1) / 2;
-  parts.push(text(18, mid, axisName(measure), ` text-anchor="middle" transform="rotate(-90 18 ${n(mid)})"`));
+  parts.push(text(18, mid, axisName(measure), { "text-anchor": "middle", transform: `rotate(-90 18 ${n(mid)})` }));
 
   const from = { x: x(start.at), y: y(start.value) };
   const to = { x: x(target.by), y: y(target.value) };
-  parts.push(line(from.x, from.y, to.x, to.y, fg, ' stroke-dasharray="8 6"'));
+  parts.push(line(from.x, from.y, to.x, to.y, fg, { "stroke-dasharray": "8 6" }));
   if (data.length > 1) {
     const path = data.map((d) => `${x(d.at)},${y(d.value)}`).join(" ");
-    parts.push(`<polyline points="${path}" fill="none" stroke="${series}" stroke-width="3"/>`);
+    parts.push({ tag: "polyline", attrs: { points: path, fill: "none", stroke: series, "stroke-width": 3 } });
   }
   parts.push(triangle(to.x, to.y), ...data.map((d) => circle(x(d.at), y(d.value))), square(from.x, from.y));
 
@@ -182,15 +212,24 @@ export function graphSvg(graph: GraphData, options: GraphOptions = {}): string {
   parts.push(circle(results.x + 8, results.y), text(results.x + 22, results.y + 5, results.name));
   parts.push(square(begin.x + 10, begin.y), text(begin.x + 26, begin.y + 5, begin.name));
   parts.push(triangle(aim.x + 10, aim.y), text(aim.x + 24, aim.y + 5, aim.name));
-  parts.push(line(goalLine.x, goalLine.y, goalLine.x + 30, goalLine.y, fg, ' stroke-dasharray="8 6"'));
+  parts.push(line(goalLine.x, goalLine.y, goalLine.x + 30, goalLine.y, fg, { "stroke-dasharray": "8 6" }));
   parts.push(text(goalLine.x + 36, goalLine.y + 5, goalLine.name));
 
-  const id = escapeXml(idPrefix);
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" ` +
-    `role="img" aria-labelledby="${id}-title ${id}-desc">` +
-    `<title id="${id}-title">${escapeXml(`${iep ? "Progress toward the annual goal" : "Progress"}: ${axisName(measure)}`)}</title>` +
-    `<desc id="${id}-desc">${escapeXml(graphSummary(graph, options))}</desc>` +
-    `${parts.join("")}</svg>`
-  );
+  const title = `${iep ? "Progress toward the annual goal" : "Progress"}: ${axisName(measure)}`;
+  return {
+    tag: "svg",
+    attrs: {
+      xmlns: "http://www.w3.org/2000/svg",
+      viewBox: `0 0 ${width} ${height}`,
+      width,
+      height,
+      role: "img",
+      "aria-labelledby": `${idPrefix}-title ${idPrefix}-desc`,
+    },
+    body: [
+      { tag: "title", attrs: { id: `${idPrefix}-title` }, body: title },
+      { tag: "desc", attrs: { id: `${idPrefix}-desc` }, body: graphSummary(graph, options) },
+      ...parts,
+    ],
+  };
 }

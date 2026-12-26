@@ -27,6 +27,9 @@ const routes: Route[] = [
   { name: "marking", classId: "abc", workId: "w_1" },
   { name: "work-board", classId: "abc", workId: "w_1" },
   { name: "work-replay", classId: "abc", workId: "w_1" },
+  { name: "goals", classId: "abc" },
+  { name: "goal", classId: "abc", studentId: "s_1", goalId: "g_1" },
+  { name: "report", classId: "abc", studentId: "s_1", goalId: "g_1" },
 ];
 
 describe("the class area's addresses", () => {
@@ -58,6 +61,11 @@ describe("the class area's addresses", () => {
       "/class/abc/work/a%20b",
       "/class/boards/work/w1",
       "/class/abc/people/w1",
+      "/class/abc/goals/s1",
+      "/class/abc/goals/s1/g1/x",
+      "/class/abc/goals/s1/g1/report/x",
+      "/class/boards/goals/s1/g1",
+      "/class/abc/goals/s1/a%20b",
     ])
       expect(parsePath(path), path).toEqual({ name: "not-found" });
     expect(parsePath("/class/")).toEqual({ name: "classes" });

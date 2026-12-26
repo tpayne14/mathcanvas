@@ -30,6 +30,9 @@ export type Route =
   | { name: "work-board"; classId: string; workId: string }
   | { name: "work-replay"; classId: string; workId: string }
   | { name: "live"; classId: string }
+  | { name: "goals"; classId: string }
+  | { name: "goal"; classId: string; studentId: string; goalId: string }
+  | { name: "report"; classId: string; studentId: string; goalId: string }
   /** One student's board, opened to help from the live screens. */
   | { name: "live-board"; classId: string; workId: string }
   | { name: "not-found" };
@@ -45,6 +48,7 @@ const CLASS_PAGES = {
   settings: "class-settings",
   work: "work",
   live: "live",
+  goals: "goals",
 } as const;
 
 const WORK_PAGES = { board: "work-board", replay: "work-replay" } as const;
@@ -81,6 +85,13 @@ export function parsePath(pathname: string): Route {
   if (area === "class" && first && second === "live" && extra && rest.length === 3) {
     if (!ID.test(first) || !ID.test(extra) || RESERVED.includes(first)) return { name: "not-found" };
     return { name: "live-board", classId: first, workId: extra };
+  }
+  // /class/:classId/goals/:studentId/:goalId, one goal of a student; under it /report, the report builder.
+  if (area === "class" && first && second === "goals" && extra && (rest.length === 4 || rest[4] === "report")) {
+    const goalId = rest[3];
+    if (!goalId || rest.length > 5 || ![first, extra, goalId].every((part) => ID.test(part)) || RESERVED.includes(first))
+      return { name: "not-found" };
+    return { name: rest.length === 5 ? "report" : "goal", classId: first, studentId: extra, goalId };
   }
   if (area !== "class" || extra !== undefined) return { name: "not-found" };
   if (!first) return { name: "classes" };
@@ -148,6 +159,12 @@ export function pathOf(route: Route): string {
       return `/class/${route.classId}/work`;
     case "live":
       return `/class/${route.classId}/live`;
+    case "goals":
+      return `/class/${route.classId}/goals`;
+    case "goal":
+      return `/class/${route.classId}/goals/${route.studentId}/${route.goalId}`;
+    case "report":
+      return `/class/${route.classId}/goals/${route.studentId}/${route.goalId}/report`;
     case "live-board":
       return `/class/${route.classId}/live/${route.workId}`;
     case "marking":

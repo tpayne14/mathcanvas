@@ -1,6 +1,6 @@
-/** Saves text the server gave as a file, made in this page (nothing else is fetched). */
-export function saveFile(name: string, type: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+/** Saves text the server gave, or a file made in this page, as a download (nothing else is fetched). */
+export function saveFile(name: string, type: string, content: string | Blob): void {
+  const url = URL.createObjectURL(typeof content === "string" ? new Blob([content], { type }) : content);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
