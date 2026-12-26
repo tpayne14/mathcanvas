@@ -8,7 +8,7 @@ type Action = (typeof LOG_ACTIONS)[number];
 export const ACTION_LABELS: Record<Action, string> = {
   open_work: "Opened a student's work",
   open_goals: "Opened a student's goals",
-  export: "Downloaded a class",
+  export: "Downloaded class work",
   export_goals: "Made a goals file or report",
   delete: "Deleted something",
   license_on: "License switched on",
