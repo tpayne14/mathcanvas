@@ -1,8 +1,6 @@
 // A student doing a piece of work (handoff step Q3d): the board with its questions, checking, handing in, a test and
 // its clock, no internet, one at a time, keyboard only, and every screen checked. Found by role and name.
-import type { Locator, Page, TestInfo } from "@playwright/test";
-import { expectAccessible } from "../e2e/helpers";
-import { findLayoutProblems } from "../scripts/check-overlap.mjs";
+import type { Locator, Page } from "@playwright/test";
 import {
   api,
   button,
@@ -46,35 +44,6 @@ async function check(page: Page, n: number) {
   const check = card(page, n).getByRole("button", { name: `Check Question ${n}` });
   await check.focus();
   await page.keyboard.press("Enter");
-}
-
-/**
- * The board with the work's own controls: axe in every theme, and at the narrowest width and the largest text none of
- * them overlaps or is cut off (floating over the drawing is what every control on a board does, so over the board's
- * picture doesn't count; the board's other loose ends are the handoff's, "the largest sizes").
- */
-async function boardFits(page: Page, testInfo: TestInfo, label: string) {
-  const html = page.locator("html");
-  for (const theme of ["dark", "high-contrast", "light"]) {
-    await html.evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
-    await expectAccessible(page, testInfo, `${label}-${theme}`);
-  }
-  const size = page.viewportSize()!;
-  const mine = /Hand in|One at a time|Previous question|Next question|Hide the time|Show the time|Question \d of/;
-  for (const width of [360, 768, 1366]) {
-    await page.setViewportSize({ width, height: 1600 });
-    for (const scale of ["1", "2"]) {
-      await html.evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
-      const problems = ((await findLayoutProblems(page)) as string[]).filter(
-        (p) => mine.test(p) && !p.includes("and picture <svg"),
-      );
-      if (problems.length)
-        await page.screenshot({ path: `/tmp/claude-0/s/654909354121/scratchpad/fit-${width}-${scale}.png` });
-      expect(problems, `${label} at ${width} wide, text ${scale}00%`).toEqual([]);
-    }
-  }
-  await html.evaluate((el) => el.style.removeProperty("--mc-text-scale"));
-  await page.setViewportSize(size);
 }
 
 /** Tabs to the answer's field, which a math field shows as a hidden "keyboard sink" (so it is never "visible"). */
@@ -121,7 +90,7 @@ test("practice checked right away: a wrong try, the right one, and it is all the
   await openWork(student, "Sums");
   await expect(where(student)).toContainText("Saved");
   await expect(button(student, "Hand in")).toBeVisible();
-  await boardFits(student, testInfo, "student-work");
+  await checkScreen(student, testInfo, "student-work");
 
   await answer(student, 1, "4");
   await check(student, 1);

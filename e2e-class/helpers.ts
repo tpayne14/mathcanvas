@@ -141,17 +141,52 @@ export async function checkScreen(page: Page, testInfo: TestInfo, label: string)
   }
   await page.locator("html").evaluate((el, motion) => el.setAttribute("data-motion", motion ?? "full"), motion);
   const before = page.viewportSize()!;
+  // Off every control: a pointer left resting on one brings up its tooltip where the control no longer is.
+  await page.mouse.move(1, 400);
   for (const width of [360, 768, 1366]) {
     await page.setViewportSize({ width, height: 800 });
     for (const scale of ["1", "2"]) {
       await page.locator("html").evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
-      expect(await findLayoutProblems(page), `${label} at ${width} wide, text ${scale}00%`).toEqual([]);
+      // Polled: a board lays itself out again (useCramped) a frame after the size changes.
+      await expect
+        .poll(() => findLayoutProblems(page), { message: `${label} at ${width} wide, text ${scale}00%` })
+        .toEqual([]);
     }
   }
   await page.locator("html").evaluate((el, [scale, theme]) => {
     (el as HTMLElement).style.setProperty("--mc-text-scale", scale!);
     (el as HTMLElement).dataset.theme = theme;
   }, found);
+  await page.setViewportSize(before);
+}
+
+/**
+ * The board's open menu at the same widths and text sizes: what is in it holds its words and is big enough. (A menu lies
+ * over the board, so what overlaps what is under it isn't a fault.)
+ */
+export async function checkMenu(page: Page, label: string) {
+  const before = page.viewportSize()!;
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  for (const width of [360, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const scale of ["1", "2"]) {
+      await page.locator("html").evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
+      // Opened anew at each size: the board lays itself out only while no menu is open (useCramped).
+      await menu.click();
+      await expect(page.getByTestId("main-menu")).toBeVisible();
+      await expect
+        .poll(
+          async () =>
+            ((await findLayoutProblems(page)) as string[]).filter((p) =>
+              /^(spills out|cut off|button holds|text under|too small|ellipsized|off the side|out of reach)/.test(p),
+            ),
+          { message: `${label} at ${width} wide, text ${scale}00%` },
+        )
+        .toEqual([]);
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.locator("html").evaluate((el) => el.style.removeProperty("--mc-text-scale"));
   await page.setViewportSize(before);
 }
 
