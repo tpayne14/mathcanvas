@@ -48,6 +48,8 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
 
 ## Endpoints
 
+A teacher's or admin's session lasts 30 days, and ends sooner if nothing has used it for 14 (`STAFF_IDLE`; the last use is noted at most once an hour; an app left open and online keeps using it). A student's own device stays signed in until the class ends, a shared device 8 hours.
+
 Changing requests send JSON and the site's `Origin`. A request that names a person (`?as=<id>`) is answered `signed_out` if the session is anyone else's: the app's queue of unsent changes always says whose they are. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student). A body may be 64 KB unless its route says more, and a larger one is read only for someone signed in.
 
 | Path under `/api`                                                                                                 | What                                                                                         |

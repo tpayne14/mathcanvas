@@ -1,11 +1,13 @@
 // Sessions against a local D1 (docs/phase3-plan.md, section 2).
 import type { Miniflare } from "miniflare";
+import { deleteExpired } from "../src/cleanup";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   CLEARED_SESSION_COOKIE,
   createSession,
   deleteExpiredSessions,
   findSession,
+  STAFF_IDLE,
   revokeAllSessions,
   revokeSession,
   SESSION_COOKIE,
@@ -58,6 +60,8 @@ describe("sessions", () => {
 
   it("finds a session until it expires", async () => {
     const { token, expiresAt } = await createSession(db, { actor: teacherActor, sharedDevice: false }, NOW);
+    // Used now and then, so it isn't ended for being left unused.
+    for (const days of [9, 18, 27]) await findSession(db, token, NOW + days * 24 * HOUR);
     expect(await findSession(db, token, expiresAt - 1)).toEqual({
       actor: teacherActor,
       sharedDevice: false,
@@ -78,6 +82,26 @@ describe("sessions", () => {
     const shared = await createSession(db, { actor: studentActor, sharedDevice: true, classEndsAt: NOW + HOUR }, NOW);
     expect(shared.cookie).not.toContain("Max-Age");
     expect((await findSession(db, shared.token, NOW))?.actor).toEqual(studentActor);
+  });
+
+  it("ends a staff session that nothing has used for 14 days, and only a staff one", async () => {
+    const DAY = 24 * HOUR;
+    const make = (actor: typeof teacherActor | typeof studentActor) =>
+      createSession(db, { actor, sharedDevice: false, classEndsAt: NOW + 900 * DAY }, NOW);
+    const [used, left, theirs] = [await make(teacherActor), await make(teacherActor), await make(studentActor)];
+    // Used every ten days, it lasts its 30.
+    expect(await findSession(db, used.token, NOW + 10 * DAY)).not.toBeNull();
+    expect(await findSession(db, used.token, NOW + 20 * DAY)).not.toBeNull();
+    expect(await findSession(db, left.token, NOW + STAFF_IDLE - 1)).not.toBeNull();
+    // That use counted: 14 days from it, not from the sign-in.
+    expect(await findSession(db, left.token, NOW + 2 * STAFF_IDLE - HOUR)).not.toBeNull();
+    expect(await findSession(db, theirs.token, NOW + 25 * DAY)).not.toBeNull();
+    const idle = await make(teacherActor);
+    expect(await findSession(db, idle.token, NOW + STAFF_IDLE)).toBeNull();
+    // The daily run takes the ones that nobody comes back to.
+    await make(teacherActor);
+    await deleteExpired(db, NOW + STAFF_IDLE);
+    expect((await stored()).map((s) => s.kind).sort()).toEqual(["staff", "staff", "student"]);
   });
 
   it("revokes one session, or all of someone's", async () => {

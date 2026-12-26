@@ -101,7 +101,7 @@ export async function sessionFor(
   await db
     .prepare(
       `INSERT INTO sessions (token_hash, kind, user_id, student_id, shared_device, created_at, expires_at)
-       VALUES (?1, ?2, ?3, ?4, 0, 0, ?5)`,
+       VALUES (?1, ?2, ?3, ?4, 0, ?6, ?5)`,
     )
     .bind(
       createHash("sha256").update(token).digest("hex"),
@@ -109,6 +109,7 @@ export async function sessionFor(
       user,
       "studentId" in who ? who.studentId : null,
       Date.now() + 86_400_000,
+      Date.now(),
     )
     .run();
   const browser = new Browser(mf);

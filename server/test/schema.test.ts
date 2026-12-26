@@ -68,8 +68,8 @@ describe("the database", () => {
       run("UPDATE classes SET starts_on = '2027-05-01', ends_on = '2027-04-01'"),
       run("UPDATE classes SET status = 'open'"),
       run("UPDATE class_staff SET role = 'admin'"),
-      run("INSERT INTO sessions VALUES (?1, 'staff', NULL, NULL, 0, 0, 1)", "0".repeat(64)),
-      run("INSERT INTO sessions VALUES ('the token itself', 'staff', ?1, NULL, 0, 0, 1)", teacher),
+      run("INSERT INTO sessions VALUES (?1, 'staff', NULL, NULL, 0, 0, 1, NULL)", "0".repeat(64)),
+      run("INSERT INTO sessions VALUES ('the token itself', 'staff', ?1, NULL, 0, 0, 1, NULL)", teacher),
     ];
     await Promise.all(refused.map((attempt) => expect(attempt).rejects.toThrow(/CHECK/)));
   });

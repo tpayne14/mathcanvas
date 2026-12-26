@@ -12,6 +12,10 @@ export const SESSION_COOKIE = "__Host-mathcanvas-session";
 const HOUR = 60 * 60 * 1000;
 export const STAFF_LIFETIME = 30 * 24 * HOUR;
 export const SHARED_DEVICE_LIFETIME = 8 * HOUR;
+/** A teacher's (or admin's) session that nothing has used for this long ends, though its 30 days aren't up. */
+export const STAFF_IDLE = 14 * 24 * HOUR;
+/** How stale the note of a session's last use may get: it spares a write on most requests. */
+const USE_NOTED_EVERY = HOUR;
 
 export interface Session {
   actor: Actor;
@@ -75,7 +79,7 @@ export async function findSession(db: D1Database, token: string, now = Date.now(
   const hash = await hashToken(token);
   const row = await db
     .prepare(
-      `SELECT user_id, student_id, shared_device, expires_at,
+      `SELECT user_id, student_id, shared_device, expires_at, COALESCE(used_at, created_at) AS used_at,
          (student_id IS NULL OR ${hasOpenClass("sessions.student_id", "?2")}) AS usable
        FROM sessions WHERE token_hash = ?1`,
     )
@@ -85,14 +89,19 @@ export async function findSession(db: D1Database, token: string, now = Date.now(
       student_id: string | null;
       shared_device: number;
       expires_at: number;
+      used_at: number;
       usable: number;
     }>();
   if (!row) return null;
-  if (row.expires_at <= now) {
+  // Students' sessions aren't ended for being left: theirs last as their class does, or 8 hours on a shared device.
+  if (row.expires_at <= now || (row.user_id && row.used_at + STAFF_IDLE <= now)) {
     await db.prepare("DELETE FROM sessions WHERE token_hash = ?1").bind(hash).run();
     return null;
   }
   if (!row.usable) return null;
+  if (row.user_id && now - row.used_at >= USE_NOTED_EVERY) {
+    await db.prepare("UPDATE sessions SET used_at = ?2 WHERE token_hash = ?1").bind(hash, now).run();
+  }
   const actor: Actor | null = row.user_id
     ? { kind: "user", userId: row.user_id }
     : row.student_id
