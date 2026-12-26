@@ -6,6 +6,8 @@ export type Route =
   | { name: "classes" }
   /** What the Class button opens for someone without a license. */
   | { name: "license" }
+  /** What a school administrator reads before approving a pilot. */
+  | { name: "about-for-schools" }
   /** In the demo class, a screen it doesn't have. */
   | { name: "not-in-demo" }
   | { name: "new-class" }
@@ -58,6 +60,7 @@ const RESERVED = [
   "assignment",
   "copy",
   "license",
+  "about-for-schools",
   "demo",
   "account",
   "licenses",
@@ -157,6 +160,7 @@ function parse(pathname: string): Route {
   if (first === "boards" && !second) return { name: "boards" };
   if (first === "license" && !second) return { name: "license" };
   if (first === "licenses" && !second) return { name: "licenses" };
+  if (first === "about-for-schools" && !second) return { name: "about-for-schools" };
   if (first === "account" && !second) return { name: "delete-account" };
   if (first === "assignments" && !second) return { name: "assignments" };
   if (first === "copy" && !second) return { name: "shared-copy" };
@@ -183,6 +187,8 @@ function plainPath(route: Route): string {
       return "/class/license";
     case "licenses":
       return "/class/licenses";
+    case "about-for-schools":
+      return "/class/about-for-schools";
     case "delete-account":
       return "/class/account";
     case "access-log":

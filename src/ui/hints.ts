@@ -49,6 +49,7 @@ export const MODES = [
   "goal",
   "report",
   "license",
+  "aboutSchools",
   "demo",
   "classPanel",
   "keeping",
@@ -202,6 +203,7 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   report: [key("Tab", "through the choices"), key("Space", "ticks a box"), words("The preview is at the bottom")],
   // Without a license (the page the Class button opens), the demo class, and the class panel over a board.
   license: [key("Tab", "to Try the demo class"), key("Enter", "opens it")],
+  aboutSchools: [key("Tab", "to Print"), key("Enter", "prints or saves it")],
   demo: [key("Tab", "through the demo"), key("Enter", "opens")],
   classPanel: [key("Tab", "through the class panel"), key("Esc", "closes it")],
   // Keeping, deleting and licenses: read-only classes, the year-end warning, the download, the log and accounts.
@@ -269,6 +271,7 @@ export function hintText(hint: Hint): string {
  */
 const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "mode:license": [words("Tap Try the demo class to look around")],
+  "mode:aboutSchools": [words("Tap Print or save as PDF to keep a copy")],
   "mode:demo": [words("Tap to look around the demo")],
   "mode:classPanel": [words("Tap the X to close the class panel")],
   "mode:keeping": [words("Tap Download the class to keep a copy")],

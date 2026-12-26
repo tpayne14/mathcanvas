@@ -29,6 +29,7 @@ import { DemoBanner, License, NotInDemo } from "./License";
 import { StudentPages } from "./student/StudentPages";
 import { ShownBoard } from "./student/ShownBoard";
 import { useInRooms, useRooms } from "./student/useRooms";
+import { AboutForSchools } from "./AboutForSchools";
 import { useAccess } from "./access";
 import { namesFor } from "../logic/boards/device";
 import { sendAll } from "../logic/boards/library";
@@ -141,21 +142,22 @@ function Pages() {
   const [refusal] = useState(() => refusalFrom(window.location.search));
   // The joining page is a student's: who the teacher is there is its own question.
   const joining = route.name === "join" || route.name === "student-work";
-  // The page without a license asks the server nothing, and the demo has its session already (logic/demo).
-  const license = route.name === "license";
+  // The page without a license and the one for schools ask the server nothing, and the demo has its session already
+  // (logic/demo).
+  const open = route.name === "license" || route.name === "about-for-schools";
   const demo = inDemo();
   useEffect(() => {
-    if (joining || license || demo) return;
+    if (joining || open || demo) return;
     clearSearch();
     void loadSession();
-  }, [joining, license, demo]);
-  useSendWaiting(session.status === "signed-in" && !joining && !license && !demo ? session.me.user.id : null);
+  }, [joining, open, demo]);
+  useSendWaiting(session.status === "signed-in" && !joining && !open && !demo ? session.me.user.id : null);
   return (
     <div
       data-class-area
       className="flex min-h-dvh flex-col bg-bg font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg"
     >
-      <Header session={joining || license ? null : session} route={route} />
+      <Header session={joining || open ? null : session} route={route} />
       {testSite ? (
         <p data-print="hide" className="m-0 px-2 pt-2 text-(length:--mc-text-sm) text-muted">
           Test site: made-up students only
@@ -169,8 +171,10 @@ function Pages() {
       <main className={`mx-auto w-full max-w-3xl p-4 ${WRAP}`} key={path} data-scan-region="page" aria-label="Page">
         {joining ? (
           <StudentPages workId={route.name === "student-work" ? route.workId : undefined} />
-        ) : license ? (
+        ) : route.name === "license" ? (
           <License />
+        ) : route.name === "about-for-schools" ? (
+          <AboutForSchools />
         ) : (
           <Content session={session} route={route} refusal={refusal} />
         )}
