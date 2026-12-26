@@ -158,3 +158,32 @@ describe("a student's board opened to mark it", () => {
     expect(asked[0]).toMatch(/^\/api\/work\/work-1\/updates\?id=c1&as=teacher-kim&layer=marks&deviceAt=1&sentAt=\d+$/);
   });
 });
+
+describe("looking again at a board being marked", () => {
+  it("brings in their new answers, their hand-in and the typed marks", async () => {
+    const { server: work } = studentBoard();
+    let held = staffWork;
+    const board = await open(work, new FakeServer(TEACHER), undefined, {
+      api: {
+        class: async () => aClass(),
+        students: async () => ({ students: [] }) as never,
+        staffWork: async () => held,
+      },
+    });
+    let told = 0;
+    board.subscribe(() => told++);
+    await board.refresh();
+    expect(told).toBe(0);
+    held = {
+      ...staffWork,
+      status: "handed_in",
+      results: { q1: { verdict: "right", answer: { text: "6" } } },
+      marks: { "": { done: true, points: null, comment: "Good", by: "u", at: 1 } },
+    } as unknown as StaffWork;
+    await board.refresh();
+    expect(told).toBe(1);
+    expect(board.state().work.status).toBe("handed_in");
+    expect(board.work.marks[""]!.comment).toBe("Good");
+    expect(board.set.getState().answers).toEqual({ q1: { text: "6" } });
+  });
+});

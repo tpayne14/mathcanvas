@@ -3,12 +3,14 @@
  * order to a fresh Yjs document, so the board can be shown as it was after any of them. Logic only, nothing is sent
  * anywhere and the student's work is not changed.
  *
- * A step is one kept entry (changes made within seconds of each other are one entry). What the board began with (the
- * entries by "start", the copy of the assignment's board) is not a step: it is `at(0)`.
+ * A step is one kept entry (changes made within seconds of each other are one entry) or one answer (the server keeps
+ * every answer sent, with when it was made). What the board began with (the entries by "start", the copy of the
+ * assignment's board) is not a step: it is `at(0)`.
  */
 import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { HistoryChange, HistoryPage } from "../../../../shared/replies";
+import type { Answer } from "../../../../shared/questions";
+import type { HistoryChange, HistoryPage, StaffWork } from "../../../../shared/replies";
 import { deepEqual } from "../../../doc/equality";
 import { emptyDocument, type WorkspaceDocument } from "../../../doc/types";
 import type { Workspace } from "../../../doc/workspace";
@@ -32,11 +34,16 @@ export interface Step {
   by: string;
   late: boolean;
   offline: boolean;
+  /** The change to the board; empty for an answer. */
   data: Uint8Array;
+  /** An answer given at this step, and why it doesn't count, when it doesn't. */
+  answer?: { questionId: string; value: Answer; notCounted?: NonNullable<NotCounted> };
 }
 
+type NotCounted = StaffWork["results"][string]["notCounted"][string] | undefined;
+
 /** What a step did to the board, as far as can be told from the objects on it. */
-export type StepKind = "added" | "removed" | "changed" | "other";
+export type StepKind = "added" | "removed" | "changed" | "answered" | "other";
 
 function bytes(update: string): Uint8Array {
   return fromBase64(update.replaceAll("-", "+").replaceAll("_", "/"));
@@ -83,6 +90,35 @@ export function toSteps(entries: readonly HistoryChange[]): { start: Uint8Array[
   return { start, steps: [...found.values()] };
 }
 
+/** Every answer that arrived, as steps, in the order the student made them. */
+export function answerSteps(work: Pick<StaffWork, "entries" | "results" | "studentId">): Step[] {
+  return [...work.entries]
+    .sort((a, b) => a.deviceAt - b.deviceAt || a.n - b.n || (a.id < b.id ? -1 : 1))
+    .map((entry) => {
+      const notCounted = work.results[entry.questionId]?.notCounted[entry.id];
+      return {
+        at: entry.madeAt,
+        deviceAt: entry.deviceAt,
+        by: entry.by ?? work.studentId,
+        late: false,
+        offline: entry.receivedAt - entry.madeAt > OFFLINE_AFTER,
+        data: new Uint8Array(),
+        answer: { questionId: entry.questionId, value: entry.answer, ...(notCounted && { notCounted }) },
+      };
+    });
+}
+
+/** Both kinds by time, each kind staying in its own order. */
+function inTurn(board: readonly Step[], answers: readonly Step[]): Step[] {
+  const all: Step[] = [];
+  let next = 0;
+  for (const step of board) {
+    while (next < answers.length && answers[next]!.at <= step.at) all.push(answers[next++]!);
+    all.push(step);
+  }
+  return [...all, ...answers.slice(next)];
+}
+
 function read(ydoc: Y.Doc): WorkspaceDocument {
   // A board that began empty may not say its format yet.
   if (metaOf(ydoc).get("schemaVersion") === undefined) metaOf(ydoc).set("schemaVersion", 1);
@@ -109,6 +145,8 @@ export interface Replay {
   /** The board after the first `n` steps. */
   at(n: number): WorkspaceDocument;
   kind(n: number): StepKind;
+  /** Each question's answer as it was after the first `n` steps; none for a question not yet answered. */
+  answersAt(n: number): Record<string, Answer>;
   /** Plays from here, or from the start when at the end. */
   play(): void;
   pause(): void;
@@ -119,8 +157,9 @@ export interface Replay {
   stop(): void;
 }
 
-export function createReplay(entries: readonly HistoryChange[]): Replay {
-  const { start, steps } = toSteps(entries);
+export function createReplay(entries: readonly HistoryChange[], answers: readonly Step[] = []): Replay {
+  const { start, steps: board } = toSteps(entries);
+  const steps = inTurn(board, answers);
   const total = steps.length;
 
   let ydoc = new Y.Doc();
@@ -140,7 +179,8 @@ export function createReplay(entries: readonly HistoryChange[]): Replay {
       position = from;
     }
     while (position < n) {
-      Y.applyUpdate(ydoc, steps[position]!.data);
+      const { data, answer } = steps[position]!;
+      if (!answer) Y.applyUpdate(ydoc, data);
       position++;
       if (position % SNAPSHOT_EVERY === 0 && !snapshots.has(position))
         snapshots.set(position, Y.encodeStateAsUpdate(ydoc));
@@ -168,7 +208,11 @@ export function createReplay(entries: readonly HistoryChange[]): Replay {
     store,
     steps,
     at,
-    kind: (n) => (n < 1 || n > total ? "other" : kindOf(at(n - 1), at(n))),
+    kind: (n) => (n < 1 || n > total ? "other" : steps[n - 1]!.answer ? "answered" : kindOf(at(n - 1), at(n))),
+    answersAt: (n) =>
+      Object.fromEntries(
+        steps.slice(0, Math.max(0, n)).flatMap(({ answer }) => (answer ? [[answer.questionId, answer.value]] : [])),
+      ),
     play() {
       if (!total) return;
       if (store.getState().n >= total) store.setState({ n: 0 });

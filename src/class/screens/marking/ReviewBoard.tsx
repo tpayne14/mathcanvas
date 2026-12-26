@@ -14,11 +14,20 @@ import { STICKER_ITEMS } from "../../../ui/addObject";
 import { pathOf } from "../../logic/router";
 import { failureOf, type Failure } from "../../logic/api";
 import { SaveNote, SaveWarning } from "../boards/SaveNote";
+import { useStatus } from "../boards/status";
 import { where } from "../boards/words";
 import type { OpenBoard } from "../../logic/boards/open";
 import { createQuestionSlot } from "../questions/slot";
 import { Go, Problem, Screen, WRAP } from "../ui";
-import { teacherMarkWords } from "./words";
+import { SaveMark } from "./SaveMark";
+import { boardSaveMark, teacherMarkWords } from "./words";
+
+/** The quiet mark that says whether the teacher's pen and notes are saved. */
+function BoardSaveMark({ board }: { board: OpenBoard }) {
+  const status = useStatus(board);
+  // What is wrong is announced by the board already.
+  return <SaveMark state={boardSaveMark(status)} trouble={null} />;
+}
 
 /** What the queue says when there is something to say. */
 function useTrouble(sync: OpenBoard | null) {
@@ -41,7 +50,7 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
     if (trouble) announce(trouble);
   }, [trouble]);
 
-  const whole = teacherMarkWords(board.work.marks[""]);
+  const whole = teacherMarkWords(state.work.marks[""]);
   const about = (
     <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
       <span className="font-bold">
@@ -65,12 +74,17 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
     warning:
       board.sync && trouble ? (
         <SaveWarning board={board.sync} />
-      ) : state.unread ? (
-        <p className="m-0 flex items-center gap-1 rounded-(--mc-radius) bg-warn-bg p-2">
-          <CloudOff size={20} aria-hidden="true" />
-          Their board isn't up to date
-        </p>
-      ) : null,
+      ) : (
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-(--mc-size-gap)">
+          {board.sync ? <BoardSaveMark board={board.sync} /> : null}
+          {state.unread ? (
+            <p className="m-0 flex items-center gap-1 rounded-(--mc-radius) bg-warn-bg p-2">
+              <CloudOff size={20} aria-hidden="true" />
+              Their board isn't up to date
+            </p>
+          ) : null}
+        </div>
+      ),
     menuItems: [
       {
         label: "Replay their work",

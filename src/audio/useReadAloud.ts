@@ -3,7 +3,7 @@ import { readAloudTextIn } from "../doc/describe";
 import { outlineOrder } from "../doc/frames";
 import { typeName } from "../doc/naming";
 import { pagesOf, type DocObject, type ObjectId, type WorkspaceDocument } from "../doc/types";
-import { pagePlace } from "../doc/pages";
+import { backgroundSpeech, marksSpeech, pagePlace } from "../doc/pages";
 import { describeLikeTerms } from "../math/likeTerms";
 import { useSettings } from "../settings/settings";
 import { speak, speechSupported, stopSpeaking, useReading } from "./speech";
@@ -45,6 +45,25 @@ export function textForBoard(doc: WorkspaceDocument, page?: ObjectId, backdrop?:
   if (objects.length === 0) return paged ? `${where}The page is empty.${behind}` : `The board is empty.${behind}`;
   const count = objects.length === 1 ? "1 object" : `${objects.length} objects`;
   return `${where}${paged ? "The page" : "The board"} has ${count}.${behind}\n${textForObjects(objects, doc)}`;
+}
+
+/**
+ * The board as it is read where others are drawn with it: after the board's own objects, a student's locked work (a
+ * teacher marking it, as the List names it) and the teacher's marks over the board.
+ */
+export function textForSeen(
+  doc: WorkspaceDocument,
+  page: ObjectId | undefined,
+  backdrop: WorkspaceDocument | null | undefined,
+  { under, over }: { under?: WorkspaceDocument | null; over?: WorkspaceDocument | null },
+): string {
+  return [
+    textForBoard(doc, page, backdrop),
+    under ? backgroundSpeech(under).replace(/^Background/, "The student's work") : "",
+    over ? marksSpeech(over) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function useReadAloud() {

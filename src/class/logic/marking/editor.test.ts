@@ -320,3 +320,44 @@ describe("marking one work", () => {
     marking.stop();
   });
 });
+
+describe("looking again while marking", () => {
+  const answered = { verdict: "right" } as never;
+
+  it("takes in what is new, and keeps what is typed and not yet saved", async () => {
+    const s = server();
+    const { marking } = make(s);
+    marking.edit("q1", { comment: "Say wh" });
+    const fresh = work({
+      status: "handed_in",
+      results: { q1: answered },
+      marks: { q2: { done: true, points: null, comment: null, by: "other", at: 2 } },
+    });
+    s.api.load = async () => fresh;
+    await marking.refresh();
+    const now = marking.store.getState();
+    expect(now.work.status).toBe("handed_in");
+    expect(now.drafts.q1!.comment).toBe("Say wh");
+    expect(now.drafts.q2!.done).toBe(true);
+    expect(now.dirty).toBe(true);
+    await settled();
+    expect(s.state.sent).toEqual([[{ questionId: "q1", done: null, points: null, comment: "Say wh" }]]);
+  });
+
+  it("is dropped when a save overtakes it, so an older answer doesn't undo a mark", async () => {
+    const s = server();
+    const { marking } = make(s);
+    const load = s.api.load;
+    let release!: (old: StaffWork) => void;
+    s.api.load = () => new Promise<StaffWork>((resolve) => (release = resolve));
+    const looking = marking.refresh();
+    const old = release;
+    s.api.load = load;
+    marking.edit("q1", { done: true });
+    await settled();
+    old(work());
+    await looking;
+    expect(marking.store.getState().drafts.q1!.done).toBe(true);
+    expect(marking.store.getState().dirty).toBe(false);
+  });
+});

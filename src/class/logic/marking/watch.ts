@@ -1,4 +1,7 @@
-/** Keeps the grid up to date: asked at once, then every 30 seconds while the page can be seen. */
+/**
+ * Keeps what a teacher is looking at up to date: the grid (asked at once, then every 30 seconds while the page can be
+ * seen), and one student's work (again when the page is come back to, and every 30 seconds).
+ */
 import { createStore } from "zustand/vanilla";
 import type { StudentBody } from "../../../../shared/classes";
 import type { GivenDetail, GivenSummary } from "../../../../shared/replies";
@@ -50,5 +53,26 @@ export function watchGrid(source: GridSource, every = GRID_EVERY) {
     start: () => poll(ask, { every, atOnce: true }),
     /** Asks now (something here has just changed it). */
     reload: () => ask().catch(() => {}),
+  };
+}
+
+/**
+ * Asks again when the page is focused, seen again or back online, and every `every` ms while it can be seen. Returns
+ * what stops it. What `ask` throws is dropped: what was there stays, and the next time tries again.
+ */
+export function keepFresh(ask: () => Promise<unknown>, every = GRID_EVERY): () => void {
+  const page = typeof window === "undefined" ? null : window;
+  const again = () => {
+    if (page?.document.visibilityState !== "hidden") void ask().catch(() => {});
+  };
+  page?.addEventListener("focus", again);
+  page?.addEventListener("online", again);
+  page?.document.addEventListener("visibilitychange", again);
+  const timer = setInterval(again, every);
+  return () => {
+    clearInterval(timer);
+    page?.removeEventListener("focus", again);
+    page?.removeEventListener("online", again);
+    page?.document.removeEventListener("visibilitychange", again);
   };
 }

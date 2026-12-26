@@ -10,6 +10,7 @@ import { announce } from "../../../a11y/announcer";
 import { LiveRegions } from "../../../a11y/LiveRegions";
 import { useApplySettings, useResolvedSettings } from "../../../settings/settings";
 import { setQuestionSlot } from "../../../doc/questionSlot";
+import { deepEqual } from "../../../doc/equality";
 import { createWorkspace } from "../../../doc/workspace";
 import { Button, ToggleButton } from "../../../ui/base";
 import { TARGET, FOCUS_RING } from "../../../ui/base/styles";
@@ -45,15 +46,24 @@ function Watched({ opened, classId }: { opened: OpenedReplay; classId: string })
   }, [set, work]);
   useEffect(() => () => replay.stop(), [replay]);
   useEffect(() => showOn(workspace, replay.at(n)), [workspace, replay, n]);
+  // The boxes show the answers as they were; a verdict is said only of the answer it was made about.
+  useEffect(() => {
+    const answers = replay.answersAt(n);
+    const results = Object.fromEntries(
+      Object.entries(work.results).filter(([id, r]) => r.answer && deepEqual(r.answer, answers[id])),
+    );
+    set.setState({ answers, results });
+  }, [set, work, replay, n]);
 
   const words = useMemo(() => {
-    if (!total) return "Nothing has been done on their board yet.";
+    if (!total) return "Nothing has been done on their work yet.";
     const step = replay.steps[n - 1];
     if (!step) return "The board as it was given.";
     return stepWords(step, {
       started: work.openedAt ?? replay.steps[0]!.at,
       kind: replay.kind(n),
       by: step.by === work.studentId ? null : (names[step.by] ?? "a teacher"),
+      ...(step.answer && { question: work.questions.findIndex((q) => q.id === step.answer!.questionId) + 1 }),
     });
   }, [replay, n, total, work, names]);
 
@@ -78,7 +88,7 @@ function Watched({ opened, classId }: { opened: OpenedReplay; classId: string })
         <span className="font-bold">
           Replay of {studentName}'s work: {work.title}
         </span>
-        <span>The answers in the question boxes are as they are now.</span>
+        <span>The answers in the question boxes are as they were at this step.</span>
       </div>
     ),
     warning: (

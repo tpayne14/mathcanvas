@@ -1,10 +1,12 @@
 /** What a teacher reads about one step of a replay. */
 import type { Step, StepKind } from "../../logic/marking/replay";
+import { NOT_COUNTED } from "./words";
 
 const DID: Record<StepKind, string> = {
   added: "Added something",
   removed: "Took something away",
   changed: "Changed something",
+  answered: "Answered",
   other: "",
 };
 
@@ -28,7 +30,7 @@ function since(ms: number): string {
  */
 export function stepWords(
   step: Step,
-  { started, kind, by }: { started: number; kind: StepKind; by: string | null },
+  { started, kind, by, question }: { started: number; kind: StepKind; by: string | null; question?: number },
 ): string {
   const time = step.offline ? step.deviceAt : step.at;
   const day = sameDay(time, started)
@@ -39,7 +41,8 @@ export function stepWords(
   return [
     `${day}${clock(time)}${after}${notes.map((n) => `; ${n}`).join("")}.`,
     by === null ? "" : `By ${by}.`,
-    DID[kind] ? `${DID[kind]}.` : "",
+    DID[kind] ? `${DID[kind]}${question ? ` question ${question}` : ""}.` : "",
+    step.answer?.notCounted ? `It doesn't count: it ${NOT_COUNTED[step.answer.notCounted]}.` : "",
   ]
     .filter(Boolean)
     .join(" ");

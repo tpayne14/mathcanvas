@@ -9,12 +9,14 @@ import { FIELD_LOOK } from "../../../ui/fields";
 import { hasPoints, offers, pointsMax, WHOLE, type Marking } from "../../logic/marking/editor";
 import { hold } from "../../logic/leave";
 import { lookSet, openMarking } from "../../logic/marking/open";
+import { keepFresh } from "../../logic/marking/watch";
 import { shownMark } from "../../logic/marking/grid";
 import { may } from "../../logic/permissions";
 import { useAction, useLoad } from "../hooks";
 import { QuestionContent } from "../questions/QuestionCard";
 import { CHECK, CHECKBOX, Confirm, Go, Problem, Screen, STACK, WRAP } from "../ui";
-import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, when } from "./words";
+import { SaveMark } from "./SaveMark";
+import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, typedSaveMark, when } from "./words";
 
 const DONE: [value: boolean | null, words: string][] = [
   [null, "No mark"],
@@ -64,7 +66,8 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
           maxLength={COMMENT_MAX}
           value={draft.comment}
           onChange={(e) => marking.edit(id, { comment: e.target.value })}
-          className={`w-full px-3 py-2 ${FIELD_LOOK}`}
+          // Grows with what is typed where the browser can, so large text on a narrow screen isn't cut off.
+          className={`min-h-[calc(2lh+1rem)] w-full px-3 py-2 [field-sizing:content] ${FIELD_LOOK}`}
         />
       </label>
     </div>
@@ -141,6 +144,7 @@ function Marked({
   const [said, setSaid] = useState("");
   const action = useAction();
   useEffect(() => () => marking.stop(), [marking]);
+  useEffect(() => keepFresh(() => marking.refresh()), [marking]);
   const close = () => {
     setAsking(null);
     action.clear();
@@ -149,8 +153,13 @@ function Marked({
     setSaid("");
     setAsking(what);
   };
+  const savedLine = saveWords(
+    save,
+    problems,
+    work.questions.map((q) => q.id),
+  );
   const part = (id: string) => (offered.mark ? <Fields marking={marking} id={id} /> : <Written work={work} id={id} />);
-  return (
+  const page = (
     <Screen heading={studentName} page={work.title}>
       <p className={`m-0 font-bold ${WRAP}`}>{work.title}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="About this work">
@@ -178,12 +187,9 @@ function Marked({
       </section>
       {offered.mark ? (
         <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
-          <p role="status" className="m-0 font-bold">
-            {saveWords(
-              save,
-              problems,
-              work.questions.map((q) => q.id),
-            )}
+          {/* Not read out at each save: SaveMark says when something is wrong, and when it is right again. */}
+          <p role="status" aria-live="off" className="m-0 font-bold">
+            {savedLine}
           </p>
           {save.kind === "signed_out" || save.kind === "refused" ? (
             <Button onClick={() => void marking.save()}>Try again</Button>
@@ -250,6 +256,16 @@ function Marked({
         </Confirm>
       ) : null}
     </Screen>
+  );
+  if (!offered.mark) return page;
+  // The quiet mark has a column of its own, so it stays on screen at any scroll and lies over nothing.
+  return (
+    <div className="flex items-start gap-(--mc-size-gap)">
+      <div className="min-w-0 flex-1">{page}</div>
+      <div className="sticky top-2 shrink-0">
+        <SaveMark state={typedSaveMark(save.kind)} trouble={savedLine} />
+      </div>
+    </div>
   );
 }
 

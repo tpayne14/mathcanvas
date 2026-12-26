@@ -6,7 +6,7 @@ import { createWorkspace } from "../../../doc/workspace";
 import { fromYDoc, toYDoc } from "../../../doc/ydoc";
 import { emptyDocument } from "../../../doc/types";
 import { toBase64 } from "../../../persistence/bytes";
-import { createReplay, loadHistory, showOn, STEP_MS, toSteps } from "./replay";
+import { answerSteps, createReplay, loadHistory, showOn, STEP_MS, toSteps } from "./replay";
 
 const base64url = (data: Uint8Array) => toBase64(data).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
@@ -164,5 +164,52 @@ describe("replaying", () => {
     expect(workspace.store.getState().doc.order).toHaveLength(2);
     expect(workspace.store.getState().doc.objects[first!]).toBe(kept);
     expect(workspace.store.getState().lastEvent).toBeNull();
+  });
+});
+
+describe("answers in a replay", () => {
+  const answered = (id: string, questionId: string, text: string, madeAt: number, by: string | null = null) => ({
+    id,
+    questionId,
+    answer: { text },
+    check: false,
+    deviceAt: madeAt,
+    n: 1,
+    madeAt,
+    receivedAt: madeAt,
+    by,
+  });
+  const work = (entries: ReturnType<typeof answered>[]) => ({
+    studentId: "s1",
+    entries,
+    results: { q1: { notCounted: { c: "after_hand_in" } } } as never,
+  });
+
+  it("are steps among the board's changes by when they were made, and each step has the answers of its time", () => {
+    const { entries, boards } = recorded(2);
+    // The board changes are kept at 2000 and 3000.
+    const answers = answerSteps(
+      work([answered("c", "q1", "7", 3500), answered("a", "q1", "5", 1500), answered("b", "q2", "x", 2500, "aide")]),
+    );
+    const replay = createReplay(entries, answers);
+    expect(replay.store.getState().total).toBe(5);
+    expect([1, 2, 3, 4, 5].map((n) => replay.kind(n))).toEqual(["answered", "added", "answered", "added", "answered"]);
+    expect(replay.answersAt(0)).toEqual({});
+    expect(replay.answersAt(2)).toEqual({ q1: { text: "5" } });
+    expect(replay.answersAt(4)).toEqual({ q1: { text: "5" }, q2: { text: "x" } });
+    expect(replay.answersAt(5)).toEqual({ q1: { text: "7" }, q2: { text: "x" } });
+    expect(replay.steps[2]!.by).toBe("aide");
+    expect(replay.steps[4]!.answer?.notCounted).toBe("after_hand_in");
+    // An answer changes nothing on the board, going forwards or back.
+    expect(replay.at(1)).toEqual(boards[0]);
+    expect(replay.at(5)).toEqual(boards[2]);
+    expect(replay.at(3)).toEqual(boards[1]);
+  });
+
+  it("are all there is when nothing was done on the board", () => {
+    const replay = createReplay([], answerSteps(work([answered("a", "q1", "5", 1500)])));
+    expect(replay.store.getState().total).toBe(1);
+    expect(replay.at(1).order).toEqual([]);
+    expect(replay.answersAt(1)).toEqual({ q1: { text: "5" } });
   });
 });

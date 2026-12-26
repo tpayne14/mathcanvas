@@ -35,4 +35,11 @@ describe("the words for a step of a replay", () => {
       "December 26, 2:38 pm, 1 day after they started. Changed something.",
     );
   });
+
+  it("says which question an answer was for, and why it doesn't count", () => {
+    const answered = step({ answer: { questionId: "q2", value: { text: "6" }, notCounted: "no_tries" } });
+    expect(stepWords(answered, { started, kind: "answered", by: null, question: 2 })).toBe(
+      "2:41 pm, 3 minutes after they started. Answered question 2. It doesn't count: it was after their last try.",
+    );
+  });
 });

@@ -29,7 +29,7 @@ import {
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
 import { LiveRegions } from "./a11y/LiveRegions";
-import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud";
+import { textForObjects, textForSeen, useReadAloud } from "./audio/useReadAloud";
 import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName, typeName } from "./doc/naming";
@@ -74,7 +74,7 @@ import type {
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
-import { backdropDoc, liveDoc, marksSpeech, pageAnnouncement, referenceOn, shownPage } from "./doc/pages";
+import { backdropDoc, liveDoc, pageAnnouncement, referenceOn, shownPage } from "./doc/pages";
 import { pagesOf } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
@@ -1364,6 +1364,8 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
       workspace,
       noCalculator: keeper?.hideAdd?.includes("calculator") ?? false,
       noHints: keeper?.hints === false,
+      under,
+      over,
       stickers: keeper?.addItems?.some((i) => i.kind === "sticker") ?? false,
       get canvas() {
         return canvas.current;
@@ -1907,7 +1909,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         reader.read(
                           selectedObjects.length
                             ? textForObjects(selectedObjects, doc)
-                            : [textForBoard(doc, page, backdrop), over ? marksSpeech(over) : ""].join(" ").trim(),
+                            : textForSeen(doc, page, backdrop, { under, over }),
                         )
                       }
                       hint={
