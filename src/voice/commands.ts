@@ -169,6 +169,8 @@ export type BoardCommand =
   /** Solve an equation step by step: the one selected, the only one, or one by name. */
   | { readonly kind: "solve"; readonly target: SelectTarget | null }
   | { readonly kind: "setParameter"; readonly name: string; readonly value: number }
+  /** Class work: "I'm stuck" tells the teacher; "I'm not stuck" takes it back. */
+  | { readonly kind: "stuck"; readonly on: boolean }
   /** A tool chosen by name: "pen tool", "use the highlighter". */
   | { readonly kind: "tool"; readonly tool: AppTool }
   /** A button in the dock or the contextual bar pressed by its accessible name: "press delete". */
@@ -274,6 +276,11 @@ function table<C>(entries: [C, string[]][]): Map<string, C> {
 // ---------------------------------------------------------------- board
 
 const BOARD_PHRASES = table<BoardCommand>([
+  [{ kind: "stuck", on: true }, ["i'm stuck", "im stuck", "i am stuck"]],
+  [
+    { kind: "stuck", on: false },
+    ["i'm not stuck", "im not stuck", "i am not stuck", "i'm not stuck any more", "i'm not stuck anymore"],
+  ],
   [
     { kind: "page", to: "next" },
     ["next page", "go to the next page", "go to next page", "turn the page", "page forward", "forward a page"],
@@ -1616,6 +1623,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
+      ["“I'm stuck”, “I'm not stuck”", "In class work: tell your teacher you need help, or take it back"],
       [
         "“add a note”, “add a yellow note”, “new sticky note”",
         "A sticky note in the middle of the view, open for typing (or with the words you say after it)",

@@ -459,12 +459,14 @@ function calls(world: World): Call[] {
     add("POST /api/classes/:classId/live/stuck", at, { ...own, body: { stuck: true } });
     add("POST /api/classes/:classId/live/answer", at, { ...own, body: { asked: 1, answer: { text: "x" } } });
     // Nothing is shown here, so someone allowed finds nothing too.
-    add("GET /api/classes/:classId/shown/updates", at, {
-      needs: [],
-      needsOf: joining(classId),
-      students: true,
-      absent: true,
-    });
+    for (const what of ["updates", "answers"]) {
+      add(`GET /api/classes/:classId/shown/${what}`, at, {
+        needs: [],
+        needsOf: joining(classId),
+        students: true,
+        absent: true,
+      });
+    }
   }
   for (const { id: studentId } of students) {
     const at = { studentId };
@@ -765,7 +767,7 @@ describe("every endpoint, as everyone", () => {
     // Both sides of every endpoint were tried.
     const endpoints = [...new Set(calls(fullAssigned).map((c) => c.endpoint))].sort();
     // What is shown needs something shown first: live.test.ts reads it.
-    expect([...allowedEndpoints].sort()).toEqual(endpoints.filter((e) => !e.endsWith("/shown/updates")));
+    expect([...allowedEndpoints].sort()).toEqual(endpoints.filter((e) => !e.includes("/shown/")));
     expect([...refusedEndpoints].sort()).toEqual(endpoints);
   }, 300_000);
 });

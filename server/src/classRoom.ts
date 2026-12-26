@@ -186,9 +186,12 @@ export class ClassRoom extends DurableObject<Env> {
     if (shown?.kind === "work" && shown.workId === workId) this.tellAll({ type: "shown", seq });
   }
 
-  /** A student's answers have arrived: the wall is told. */
+  /** A student's answers have arrived: the wall is told, and everyone if it is their work that is shown. */
   async answersIn(workId: string): Promise<void> {
     this.tellStaff({ type: "answers", workId });
+    const { shown } = await this.saved();
+    // The number only has to differ from the last one told, which may have been a change to the board.
+    if (shown?.kind === "work" && shown.workId === workId) this.tellAll({ type: "shown", seq: Date.now() });
   }
 
   async shownBoardChanged(boardId: string, seq: number): Promise<void> {
@@ -279,7 +282,7 @@ export class ClassRoom extends DurableObject<Env> {
     return { type: "state", role: "staff", ...saved, students };
   }
 
-  /** Nothing about anyone else, and not whose work is shown. */
+  /** Nothing about anyone else, and not whose work is shown: only whether it is a board or someone's work. */
   private studentState(saved: Saved, id: string): StudentState {
     return {
       type: "state",
@@ -289,6 +292,7 @@ export class ClassRoom extends DurableObject<Env> {
       tools: saved.tools,
       question: saved.question,
       shown: saved.shown?.since ?? null,
+      shownKind: saved.shown?.kind ?? null,
       stuck: this.students(id).some((s) => s.data.stuck),
     };
   }

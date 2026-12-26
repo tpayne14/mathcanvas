@@ -14,6 +14,7 @@ import {
   Printer,
   Settings,
   ShieldCheck,
+  Volume2,
 } from "lucide-react";
 import {
   Suspense,
@@ -164,8 +165,8 @@ import { NoteFlyout, ToolStyleBar } from "./ui/shell/ToolStyleBar";
 import { FunctionFlyout } from "./ui/shell/FunctionFlyout";
 import { VoiceStrip } from "./ui/VoiceControls";
 import { useFullscreen } from "./ui/useFullscreen";
-import { ClassRulesProvider } from "./ui/classRules";
-import { CALCULATOR_OFF, runBoardCommand, type BoardContext } from "./voice/boardCommands";
+import { CALCULATOR_OFF, ClassRulesProvider } from "./ui/classRules";
+import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
 import {
   capitalize,
   runTypedCommand,
@@ -262,10 +263,22 @@ export interface BoardKeeper {
   marks?: boolean;
   /** A teacher writing on a student's work from the live screens: the key hint says so. */
   help?: boolean;
-  /** Said at the top of the board for as long as it is open. */
-  banner?: ReactNode;
   /** A board that is only watched (replay of a student's work): no tool dock, and the key hint says how to replay. */
   viewOnly?: boolean;
+  /** A viewOnly board that is what the teacher shows the class, and not a replay: the key hint says so. */
+  shown?: boolean;
+  /**
+   * The class is paused: these words go over the board, which is dimmed and out of reach, with no tool dock. The menu,
+   * Settings, Read aloud and the Board panel stay.
+   */
+  paused?: ReactNode;
+  /**
+   * Said at the top of the board for as long as it is open (what the class is doing, or who is being helped): in the
+   * top tray, which scrolls when room runs out.
+   */
+  banner?: ReactNode;
+  /** A student's class work: says they are stuck, or no longer, when asked by voice. Returns what to say. */
+  stuck?(stuck: boolean): string;
   /** Drawn under the board and out of reach: the student's work a teacher is marking. */
   under?: WorkspaceDocument | null;
   /** Drawn over the board and out of reach: a teacher's marks on a student's work. */
@@ -930,11 +943,23 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
     if ((edit.kind === "formula" || edit.kind === "system") && edit.id) startEditing(edit.id);
   };
 
+  // Where the teacher turned it off, a calculator shows and nothing works it.
+  const calculatorOff = keeper?.hideAdd?.includes("calculator") ?? false;
+  // A sum being typed as it goes off is kept: leaving the field saves it.
+  useEffect(() => {
+    if (calculatorOff && calcEdit && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }, [calculatorOff, calcEdit]);
+
   /** Opens the math field over a calculator's input line, to type a sum there. */
   const startCalcEdit = (id: ObjectId) => {
     const view = canvas.current;
     const obj = store.getState().doc.objects[id];
     if (!view || obj?.type !== "calculator") return;
+    if (calculatorOff) {
+      actions.select([id]);
+      announce(CALCULATOR_OFF, "assertive");
+      return;
+    }
     edits.current++;
     setPlacement(null);
     actions.select([id]);
@@ -945,6 +970,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const calculateOnBoard = (id: ObjectId, text: string) => {
     const calc = store.getState().doc.objects[id];
     if (calc?.type !== "calculator") return { ok: false, message: "" };
+    if (calculatorOff) return { ok: false, message: CALCULATOR_OFF };
     const result = calculateLine(calc, text);
     if (result.ok) actions.update(id, result.patch, "Calculated");
     announce(result.message, result.ok ? "polite" : "assertive");
@@ -1372,7 +1398,8 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   useEffect(() => {
     voiceBoard.current = {
       workspace,
-      noCalculator: keeper?.hideAdd?.includes("calculator") ?? false,
+      ...(keeper?.stuck && { stuck: keeper.stuck }),
+      noCalculator: calculatorOff,
       noHints: keeper?.hints === false,
       under,
       over,
@@ -1792,49 +1819,55 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   // What the key hint at the top says (src/ui/hints.ts): the editor, else the tool, else the selection.
   const hintContext: HintContext | null = covered
     ? null
-    : keeper?.viewOnly && !listFocused
-      ? { kind: "mode", mode: "replay" }
-      : listFocused
-        ? { kind: "list" }
-        : solving
-          ? { kind: "mode", mode: "solving" }
-          : calcEdit
-            ? { kind: "editing", editor: "calculator" }
-            : inlineEdit
-              ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
-              : graphEdit
-                ? { kind: "editing", editor: "graph" }
-                : boardEditing
-                  ? { kind: "editing", editor: boardEditing }
-                  : shownTool === "select" &&
-                      selection.length === 1 &&
-                      doc.objects[selection[0]!]?.type === "question" &&
-                      filled
-                    ? { kind: "editing", editor: "question" }
-                    : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "sticker"
-                      ? { kind: "editing", editor: "sticker" }
-                      : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
-                        ? { kind: "editing", editor: "tiles" }
+    : keeper?.paused && !listFocused
+      ? { kind: "mode", mode: "paused" }
+      : keeper?.viewOnly && !listFocused
+        ? { kind: "mode", mode: keeper.shown ? "shown" : "replay" }
+        : listFocused
+          ? { kind: "list" }
+          : solving
+            ? { kind: "mode", mode: "solving" }
+            : calcEdit
+              ? { kind: "editing", editor: "calculator" }
+              : inlineEdit
+                ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
+                : graphEdit
+                  ? { kind: "editing", editor: "graph" }
+                  : boardEditing
+                    ? { kind: "editing", editor: boardEditing }
+                    : shownTool === "select" &&
+                        selection.length === 1 &&
+                        doc.objects[selection[0]!]?.type === "question" &&
+                        filled
+                      ? { kind: "editing", editor: "question" }
+                      : shownTool === "select" &&
+                          selection.length === 1 &&
+                          doc.objects[selection[0]!]?.type === "sticker"
+                        ? { kind: "editing", editor: "sticker" }
                         : shownTool === "select" &&
                             selection.length === 1 &&
-                            doc.objects[selection[0]!]?.type === "glossaryCard"
-                          ? { kind: "editing", editor: "glossaryCard" }
+                            doc.objects[selection[0]!]?.type === "tiles"
+                          ? { kind: "editing", editor: "tiles" }
                           : shownTool === "select" &&
                               selection.length === 1 &&
-                              (doc.objects[selection[0]!]?.type === "xbox" ||
-                                doc.objects[selection[0]!]?.type === "calculator")
-                            ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                            : shownTool === "select" && selection.length
-                              ? { kind: "selection" }
-                              : editBackground && shownTool === "select"
-                                ? { kind: "mode", mode: "background" }
-                                : keeper?.work && shownTool === "select"
-                                  ? { kind: "mode", mode: "work" }
-                                  : keeper?.marks && shownTool === "select"
-                                    ? { kind: "mode", mode: "marks" }
-                                    : keeper?.help && shownTool === "select"
-                                      ? { kind: "mode", mode: "help" }
-                                      : { kind: "tool", tool: shownTool };
+                              doc.objects[selection[0]!]?.type === "glossaryCard"
+                            ? { kind: "editing", editor: "glossaryCard" }
+                            : shownTool === "select" &&
+                                selection.length === 1 &&
+                                (doc.objects[selection[0]!]?.type === "xbox" ||
+                                  (doc.objects[selection[0]!]?.type === "calculator" && !calculatorOff))
+                              ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                              : shownTool === "select" && selection.length
+                                ? { kind: "selection" }
+                                : editBackground && shownTool === "select"
+                                  ? { kind: "mode", mode: "background" }
+                                  : keeper?.work && shownTool === "select"
+                                    ? { kind: "mode", mode: "work" }
+                                    : keeper?.marks && shownTool === "select"
+                                      ? { kind: "mode", mode: "marks" }
+                                      : keeper?.help && shownTool === "select"
+                                        ? { kind: "mode", mode: "help" }
+                                        : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;
@@ -1846,19 +1879,33 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const topTray = useRef<HTMLDivElement>(null);
   const cramped = useCramped(shellArea, topTray, bottomBar, {
     panel: panelOpen ? (phone ? "drawer" : "floating") : null,
-    redo: `${textScale} ${buttonSize} ${tool} ${placement ?? ""} ${covered}`,
+    redo: `${textScale} ${buttonSize} ${tool} ${placement ?? ""} ${covered} ${Boolean(keeper?.paused)}`,
   });
-  const dock = keeper?.viewOnly ? null : (
-    <ToolDock
-      tool={shownTool}
-      onTool={chooseTool}
-      onAdd={addFromMenu}
-      addItems={keeper?.addItems}
-      hideAdd={keeper?.hideAdd}
-      canvasReady={canvasReady}
-      inert={covered}
-    />
-  );
+  const paused = Boolean(keeper?.paused);
+  // A pause takes the keyboard to its words (unless a dialog, say Settings, has it), and gives it back after.
+  const pausedPanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!paused) return;
+    const panel = pausedPanel.current;
+    const board = canvas.current;
+    if (!document.activeElement?.closest('[role="dialog"]')) panel?.focus();
+    return () => {
+      const at = document.activeElement;
+      if (!at || at === document.body || panel?.contains(at)) board?.focus();
+    };
+  }, [paused]);
+  const dock =
+    keeper?.viewOnly || paused ? null : (
+      <ToolDock
+        tool={shownTool}
+        onTool={chooseTool}
+        onAdd={addFromMenu}
+        addItems={keeper?.addItems}
+        hideAdd={keeper?.hideAdd}
+        canvasReady={canvasReady}
+        inert={covered}
+      />
+    );
 
   /** The top bar's Board panel button: opens the panel (on the tab it was on) or closes it. */
   const togglePanel = () => {
@@ -1873,7 +1920,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   };
 
   return (
-    <ClassRulesProvider value={{ hints: keeper?.hints !== false }}>
+    <ClassRulesProvider value={{ hints: keeper?.hints !== false, calculator: !calculatorOff }}>
       {/*
         The app is exactly the window: the page itself never scrolls. `relative` makes this box hold everything
         positioned inside it (screen-reader-only text too), so nothing pokes out below or to the right and gives the
@@ -1955,10 +2002,35 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         {fileError}
                       </p>
                     ) : null}
-                    {keeper?.banner}
                     <FocusBanner doc={doc} select={actions.select} />
                     <ReadingStrip />
                   </div>
+                  {keeper?.banner ? (
+                    <div className="pointer-events-auto relative z-(--mc-z-top) mx-auto max-w-full">
+                      {keeper.banner}
+                    </div>
+                  ) : null}
+                  {keeper?.paused ? (
+                    <section
+                      ref={pausedPanel}
+                      aria-label="Paused"
+                      // It takes the keyboard when the pause starts.
+                      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+                      tabIndex={0}
+                      className="pointer-events-auto relative z-(--mc-z-top) mx-auto flex w-full max-w-md flex-col items-center gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-3 text-center shadow-(--mc-shadow) [overflow-wrap:anywhere]"
+                    >
+                      {keeper.paused}
+                      {reader.supported ? (
+                        <BaseButton
+                          className="max-w-full whitespace-normal"
+                          icon={<Volume2 size={20} />}
+                          onClick={() => reader.read(textForSeen(doc, page, backdrop, { under, over }))}
+                        >
+                          Read board
+                        </BaseButton>
+                      ) : null}
+                    </section>
+                  ) : null}
                 </div>
 
                 <div
@@ -1980,13 +2052,16 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     }`}
                   >
                     <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
-                      <ZoomBar
-                        canvasReady={canvasReady}
-                        onZoomIn={() => canvas.current?.zoomIn()}
-                        onZoomOut={() => canvas.current?.zoomOut()}
-                        onResetZoom={() => canvas.current?.resetZoom()}
-                        onFit={() => canvas.current?.fitToContent()}
-                      />
+                      {/* A pause leaves the words about the work, and gives its words the room. */}
+                      {paused ? null : (
+                        <ZoomBar
+                          canvasReady={canvasReady}
+                          onZoomIn={() => canvas.current?.zoomIn()}
+                          onZoomOut={() => canvas.current?.zoomOut()}
+                          onResetZoom={() => canvas.current?.resetZoom()}
+                          onFit={() => canvas.current?.fitToContent()}
+                        />
+                      )}
                       <RenamePageHost pages={pages} current={page} actions={actions} />
                       {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                       {keeper ? (
@@ -2007,7 +2082,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         </div>
                       ) : null}
                     </div>
-                    <div className="flex items-end gap-2">
+                    <div className={paused ? "hidden" : "flex items-end gap-2"}>
                       <HistoryBar
                         canUndo={Boolean(lastPast)}
                         canRedo={Boolean(lastFuture)}
@@ -2024,7 +2099,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     data-dock-column=""
                     className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing || tilesOpen ? "hidden" : ""}`}
                   >
-                    {toolStyle && !placement && tool !== "select" && canvasReady && !boardInert ? (
+                    {toolStyle && !placement && tool !== "select" && canvasReady && !boardInert && !paused ? (
                       <ToolStyleBar
                         tool={tool}
                         style={tool === "highlighter" ? highlightStyle : drawStyle}
@@ -2262,6 +2337,10 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                 ) : null}
                 {webLinked && canvasReady ? (
                   <OpenLink key={webLinked.id} id={webLinked.id} link={webLinked.link} canvas={canvas} />
+                ) : null}
+                {/* Over the board while the class is paused: dimmed, and nothing on it can be pressed or moved. */}
+                {paused ? (
+                  <div data-paused-cover="" aria-hidden="true" className="absolute inset-0 bg-bg opacity-60" />
                 ) : null}
               </main>
               {geometryOpen ? (

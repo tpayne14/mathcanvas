@@ -78,7 +78,7 @@ import { TOOL_INFO, type AppTool } from "../ui/tools";
 import { focusRegion, regionName } from "../ui/regions";
 import { pressButton } from "./pressCommands";
 import { editChosenColor, resetColors } from "./colorSlotCommands";
-import { HINTS_OFF } from "../ui/classRules";
+import { CALCULATOR_OFF, HINTS_OFF } from "../ui/classRules";
 import { spokenToLatex } from "./spokenMath";
 
 export interface BoardContext {
@@ -116,16 +116,15 @@ export interface BoardContext {
   openGlossaryCardPicker(target: { kind: "new" } | { kind: "change"; id: string }, query: string): void;
   /** Chooses a tool, as pressing it in the dock does. */
   chooseTool(tool: AppTool): void;
-  /** A test that doesn't allow a calculator: none is added (one already on the board can still be used). */
+  /** Class work: says the student is stuck, or no longer. Missing anywhere else. */
+  readonly stuck?: (stuck: boolean) => string;
+  /** The teacher turned the calculator off: none is added, and one on the board isn't worked. */
   readonly noCalculator?: boolean;
   /** A test whose teacher turned hints off: no X-box hint is given. */
   readonly noHints?: boolean;
   /** Whoever opened the board offers stickers (a teacher's marking board). */
   readonly stickers?: boolean;
 }
-
-/** What is said when a calculator is asked for in a test that doesn't allow one. */
-export const CALCULATOR_OFF = "Your teacher turned the calculator off for this test.";
 
 export type BoardOutcome =
   | {
@@ -429,6 +428,10 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (!actions.redo()) return { ok: false, message: "Nothing to redo." };
       return { ok: true, message: lastChange(ctx, "Redone"), announce: false };
 
+    case "stuck":
+      return ctx.stuck
+        ? { ok: true, message: ctx.stuck(command.on), announce: true }
+        : { ok: false, message: "Asking your teacher for help is only in class work." };
     case "read": {
       const objects = command.what === "selection" ? selected(doc, selection) : [];
       if (objects.length) {
@@ -1059,6 +1062,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     case "calculate":
     case "calculatorClear":
     case "calculatorAngle": {
+      if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
       const calcs = doc.order.map((id) => doc.objects[id]).filter((o): o is Calculator => o?.type === "calculator");
       const chosen = selected(doc, selection);
       let calc: DocObject | undefined =
@@ -1066,7 +1070,6 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (calc?.type !== "calculator") {
         if (command.kind !== "calculate")
           return { ok: false, message: "There is no calculator on the board. Say “add a calculator”." };
-        if (ctx.noCalculator) return { ok: false, message: CALCULATOR_OFF };
         const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);
         [calc] = actions.addObjects([createCalculator({ position: centred(ctx, size) })], "Added a calculator");
       }

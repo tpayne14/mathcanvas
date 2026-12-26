@@ -70,3 +70,33 @@ export const markWords = (mark: Mark): string =>
 
 export const NO_WORK = "You don't have any work yet. When your teacher gives you some, it will be here.";
 export const WORK_OFFLINE = "You're offline. This list may be out of date.";
+
+// A live lesson.
+export const PAUSED = "Your teacher has paused the class.";
+export const PAUSE_OVER = "You can carry on.";
+export const PAUSED_WORK_SAFE = "Your work is saved.";
+export const SHOWN_WORDS = {
+  board: "Your teacher is showing this.",
+  work: "Your teacher is showing someone's work.",
+} as const;
+export const SHOW_STOPPED = "Your teacher stopped showing it.";
+export const SHOWN_LOADING = "Getting what your teacher is showing…";
+export const SHOWN_TROUBLE = "It couldn't be fetched just now. It is tried again.";
+export const BACK_TO_MINE = "Back to my work";
+export const SEE_SHOWN = "See what's shown";
+
+export const QUESTION = "Quick question";
+export const QUESTION_CLOSED = "Your teacher closed the question.";
+export const sendWords = (sent: boolean) => (sent ? "Send again" : "Send my answer");
+export const SENDING = {
+  sending: "Sending…",
+  sent: "Sent. You can change it until your teacher closes the question.",
+  waiting: "Not sent yet. It goes when you're connected again.",
+} as const;
+
+/** The button's own words say what pressing it does next; `className` is added when there are several classes. */
+export const stuckWords = (stuck: boolean, className?: string) =>
+  `${stuck ? "I'm not stuck any more" : "I'm stuck"}${className ? ` in ${className}` : ""}`;
+export const STUCK_SAID = "Your teacher can see you asked for help.";
+export const UNSTUCK_SAID = "You're not marked as stuck.";
+export const NOT_IN_CLASS = "This isn't joined to your class yet. Try again in a moment.";

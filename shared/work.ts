@@ -66,6 +66,8 @@ export interface StudentWorkItem {
 /** What a student is sent about their own work. While the key is held, nothing says what is right. */
 export interface StudentWorkBody {
   id: string;
+  /** The class it was given to (its live screens). Missing from a copy kept by an older version. */
+  classId?: string;
   title: string;
   status: WorkStatus;
   settings: Settings;

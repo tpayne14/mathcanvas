@@ -48,8 +48,16 @@ export type StaffState = Common & {
   students: LiveStudent[];
 };
 
-/** `shown` says only since when something has been shown, never what or whose. `stuck` is the student's own. */
-export type StudentState = Common & { role: "student"; shown: number | null; stuck: boolean };
+/**
+ * `shown` says since when something has been shown and `shownKind` whether it is a teacher's board or a student's work,
+ * never which or whose. `stuck` is the student's own.
+ */
+export type StudentState = Common & {
+  role: "student";
+  shown: number | null;
+  shownKind: Shown["kind"] | null;
+  stuck: boolean;
+};
 
 export type ServerMessage =
   | StaffState
@@ -188,7 +196,7 @@ function state(value: unknown): StaffState | StudentState {
   const role = record(value).role;
   const common = ["type", "role", "paused", "words", "tools", "question", "shown"];
   if (role !== "staff" && role !== "student") return bad("role.");
-  const o = exactly(value, ...common, role === "staff" ? "students" : "stuck");
+  const o = exactly(value, ...common, ...(role === "staff" ? ["students"] : ["stuck", "shownKind"]));
   const shared = {
     type: "state" as const,
     paused: flag(o.paused),
@@ -197,7 +205,9 @@ function state(value: unknown): StaffState | StudentState {
     question: asked(o.question),
   };
   if (role === "student") {
-    return { ...shared, role, shown: o.shown === null ? null : count(o.shown), stuck: flag(o.stuck) };
+    const kind = o.shownKind;
+    if (kind !== null && kind !== "board" && kind !== "work") return bad("shownKind.");
+    return { ...shared, role, shown: o.shown === null ? null : count(o.shown), shownKind: kind, stuck: flag(o.stuck) };
   }
   let shown: StaffState["shown"] = null;
   if (o.shown !== null) {

@@ -41,6 +41,8 @@ export const MODES = [
   "work",
   "marks",
   "replay",
+  "paused",
+  "shown",
   "live",
   "help",
 ] as const;
@@ -176,6 +178,9 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   // A teacher over a student's work (Phase 3, Q4b).
   // Replay of a student's work (Q4c): the controls are at the bottom; the slider has its own keys.
   replay: [words("Play or step through"), key("Arrows", "move the slider")],
+  // A live lesson, on a student's page.
+  paused: [words("Paused by your teacher"), words("Read aloud and settings still work")],
+  shown: [words("Your teacher's screen: look, or listen to it"), words("Back to my work leaves it")],
   marks: [words("Draw or add a note to mark"), words("their work underneath can't be changed")],
   // The class's live screens: the wall of boards, and one opened to help.
   live: [key("Tab", "from board to board"), key("Enter", "opens one"), words("Stuck students come first")],

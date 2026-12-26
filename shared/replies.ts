@@ -550,6 +550,7 @@ export function parseStudentWork(value: unknown): StudentWorkBody & { unknown?: 
   const key = item.key === "held" ? ("held" as const) : record(item.key);
   return {
     id: text(item.id),
+    ...(item.classId !== undefined && { classId: text(item.classId) }),
     title: text(item.title),
     status: among(item.status, STATUSES),
     settings: parseSettings(item.settings),
@@ -565,6 +566,15 @@ export function parseStudentWork(value: unknown): StudentWorkBody & { unknown?: 
     mark: maybe(item.mark, parseMark),
     teacher: byName(item.teacher, parseTeacherMark),
     ...(item.unknown !== undefined && { unknown: list(item.unknown, text) }),
+  };
+}
+
+/** The questions and answers that go with a student's work shown to the class. Nothing else is read. */
+export function parseShownAnswers(value: unknown): Pick<StudentWorkBody, "questions" | "answers"> {
+  const item = record(value);
+  return {
+    questions: list(item.questions, parseQuestion),
+    answers: byName(item.answers, (answer): Answer => parseAnswerValue(answer)),
   };
 }
 

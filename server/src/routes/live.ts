@@ -18,7 +18,7 @@ import { ApiError, json, type Route, type RouteContext } from "../app";
 import type { Read } from "../boardLog";
 import { requireAccess, requireStudent, requireUser } from "../http";
 import { classRoomFor, roomFor, WHO_HEADER, type Who } from "../rooms";
-import { findWork } from "../work";
+import { findWork, latestAnswers, loadWorks } from "../work";
 import { withoutErased } from "./assignments";
 import { logOpened } from "./work";
 
@@ -195,6 +195,29 @@ export const liveRoutes: readonly Route[] = [
       if (shown.work) await logOpened(context, actor, shown.work);
       return new Response(encodeUpdates({ latest, more: false, updates }), {
         headers: { ...API_HEADERS, "Content-Type": "application/octet-stream" },
+      });
+    },
+  },
+  {
+    // The answers that go with shown work: its questions, as its student has them, and what was last answered. No
+    // key, verdict, points, comment or anything naming them. A teacher's board has none.
+    method: "GET",
+    path: "/api/classes/:classId/shown/answers",
+    async handler(context) {
+      const { actor } = await context.requireSession();
+      if (actor.kind === "user") await staff(context);
+      else await student(context);
+      const { work } = await shownContent(context, 0);
+      if (!work) throw new ApiError("not_found");
+      const { questions, entries } = (await loadWorks(context.env.DB, [work]))[0]!;
+      await logOpened(context, actor, work);
+      return json({
+        questions: questions.map((question) => {
+          const shown = { ...question, points: null };
+          delete shown.variables;
+          return shown;
+        }),
+        answers: latestAnswers(entries),
       });
     },
   },

@@ -17,7 +17,8 @@
  * - The set of questions is kept in step with the views: answers are only ever changed by the student here, so a new
  *   view brings results, tries, keys (once released) and the mode, and leaves the answers alone.
  * - Read-only: handed-in work that locks, a locked work, and a test whose time ran out make the board read-only
- *   (`actions.setReadOnly`), and the set goes to "look". Changes from the server still arrive.
+ *   (`actions.setReadOnly`), and the set goes to "look". Changes from the server still arrive. So does a pause of the
+ *   class (`setPaused`), which lifts again.
  * - The teacher's marks on the board are another layer (`marks`), read with every look and drawn over the student's
  *   board, never written by the student. The server alone says when they may be seen: until then it has nothing.
  * - Live sockets (L1a) say when the board, or the marks once they may be seen, have something new.
@@ -83,6 +84,8 @@ export interface OpenWork {
   state(): WorkState;
   subscribe(listener: () => void): () => void;
   setOne(on: boolean): void;
+  /** The class is paused: the board and the questions can't be changed until it lifts. Nothing is lost. */
+  setPaused(on: boolean): void;
   go(delta: number): void;
   goTo(id: string): void;
   /** Keeps settled answers, queues the hand-in of the view's round and, where it locks, stops answering. */
@@ -252,6 +255,7 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   let one = held.settings.oneAtATime;
   let at: string | null = null;
   let ranOut = false;
+  let paused = false;
   let handedRound: number | null = null;
   let applying = false;
   let closed = false;
@@ -322,7 +326,8 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   }
 
   // Views.
-  const frozen = () => ranOut || isFrozen(held) || (handedRound === held.round && changesLocked(held.settings));
+  const frozen = () =>
+    paused || ranOut || isFrozen(held) || (handedRound === held.round && changesLocked(held.settings));
 
   function apply() {
     const start = setStart(held, answers.unconfirmed());
@@ -511,6 +516,14 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    setPaused(on) {
+      if (on === paused) return;
+      // What was typed just before is kept as an answer first.
+      if (on) flushSettled();
+      paused = on;
+      apply();
+      emit();
     },
     setOne(on) {
       one = on;

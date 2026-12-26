@@ -26,7 +26,12 @@ import { Go, LINK, Problem, Screen, STACK, WRAP } from "../ui";
 import { ClassCodeForm, PersonalCodeForm } from "./forms";
 import { Scanner } from "./Scanner";
 import { WorkList } from "./WorkList";
-import { joinWords } from "./words";
+import { MonitorPlay } from "lucide-react";
+import { showingIn, studentRooms } from "../../logic/live/rooms";
+import { QuestionSections } from "./QuickQuestion";
+import { StuckButtons } from "./StuckButton";
+import { useEndedNote, useRooms, useSaidOfLesson } from "./useRooms";
+import { joinWords, PAUSED, SEE_SHOWN, SHOWN_WORDS } from "./words";
 
 const SAID: Record<NonNullable<Joining["said"]>, string> = {
   refused: "Your teacher didn't let you in this time. Check with them, then try again.",
@@ -282,6 +287,7 @@ function Home({ me, words }: { me: StudentMe; words: string }) {
   return (
     <Screen heading={`Hello, ${me.student.name}`} notice={words}>
       <Problem failure={failure} />
+      <Lesson me={me} />
       <p className="m-0">
         <Button onClick={signOut}>Sign out</Button>
       </p>
@@ -320,6 +326,38 @@ function Home({ me, words }: { me: StudentMe; words: string }) {
         </a>
       </p>
     </Screen>
+  );
+}
+
+/** What the class is doing now, on a student's home. */
+function Lesson({ me }: { me: StudentMe }) {
+  const rooms = useRooms();
+  const { paused, words } = useSaidOfLesson();
+  const ended = useEndedNote();
+  const showing = showingIn(rooms);
+  const names = Object.fromEntries(me.classes.map((c) => [c.id, c.name]));
+  return (
+    <section aria-label="Your lesson" className={STACK}>
+      {paused ? (
+        <div className={`flex flex-col gap-1 rounded-(--mc-radius) bg-warn-bg p-3 ${WRAP}`}>
+          <p className="m-0 font-bold">{words}</p>
+          {words === PAUSED ? null : <p className="m-0">{PAUSED}</p>}
+        </div>
+      ) : null}
+      {showing?.kind ? (
+        <div className={`flex flex-col items-start gap-(--mc-size-gap) ${WRAP}`}>
+          <p className="m-0">{SHOWN_WORDS[showing.kind]}</p>
+          <Button icon={<MonitorPlay size={20} />} onClick={() => studentRooms.lookAgain()}>
+            {SEE_SHOWN}
+          </Button>
+        </div>
+      ) : null}
+      {ended ? <p className="m-0">{ended}</p> : null}
+      {paused ? null : <QuestionSections />}
+      <p className="m-0 flex flex-wrap gap-(--mc-size-gap)">
+        <StuckButtons names={names} />
+      </p>
+    </section>
   );
 }
 

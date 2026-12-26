@@ -26,6 +26,7 @@ import { drawGridMath } from "./gridMathDraw";
 import { MatArea, MatNotes, TileHatch, TilePieces } from "./tileDrawing";
 import { isBalanced } from "../../doc/tileLink";
 import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
+import { CalculatorOffNote } from "./CalculatorOffNote";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
 import { GlossaryPictureArt } from "../../ui/glossary/GlossaryPicture";
 import { GeometryView } from "../../ui/geometry/GeometryView";
@@ -324,6 +325,7 @@ function drawCalculator(obj: Calculator): ReactNode {
       >
         {obj.angle === "degrees" ? "DEG" : "RAD"}
       </text>
+      <CalculatorOffNote width={width} height={height} unit={u} />
     </>
   );
 }

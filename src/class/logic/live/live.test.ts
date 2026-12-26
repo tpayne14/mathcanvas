@@ -70,6 +70,7 @@ const STUDENT: StudentState = {
   tools: { calculator: true, hints: true },
   question: null,
   shown: null,
+  shownKind: null,
   stuck: false,
 };
 const STAFF: StaffState = {
