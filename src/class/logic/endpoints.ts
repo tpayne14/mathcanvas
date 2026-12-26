@@ -2,6 +2,8 @@
 import type { NewInvitation } from "../../../shared/auth";
 import type { ClassDetails } from "../../../shared/classes";
 import { NOTICE_VERSION, type CardKind } from "../../../shared/join";
+import { decodeUpdates } from "../../../shared/boards";
+import type { Shown, Tools } from "../../../shared/live";
 import {
   parseAsked,
   parseAssignment,
@@ -44,7 +46,7 @@ import {
   parseWaiting,
   parseWaitingAnswer,
 } from "../../../shared/replies";
-import type { Keys, Question, Settings } from "../../../shared/questions";
+import type { Answer, Keys, Question, Settings } from "../../../shared/questions";
 import {
   parseProfile,
   type GivenChange,
@@ -53,7 +55,7 @@ import {
   type NewMark,
   type ProfileBody,
 } from "../../../shared/work";
-import { call, fetchText } from "./api";
+import { call, fetchBytes, fetchText } from "./api";
 
 const id = encodeURIComponent;
 
@@ -214,4 +216,24 @@ export const api = {
     body: { id: string; round: number; deviceAt: number; sentAt: number; answers: NewEntry[] },
   ) => call("POST", `work/${id(workId)}/hand-in?as=${id(as)}`, parseStudentWork, body),
   studentSupports: (as: string) => call("GET", `student/supports?as=${id(as)}`, parseSupports),
+
+  // The class's live screens (logic/live). The teacher's and aides' changes:
+  livePause: (as: string, classId: string, paused: boolean, words: string) =>
+    call("POST", `classes/${id(classId)}/live/pause?as=${id(as)}`, parseStatus, { paused, words }),
+  liveTools: (as: string, classId: string, tools: Tools) =>
+    call("POST", `classes/${id(classId)}/live/tools?as=${id(as)}`, parseStatus, tools),
+  liveShow: (as: string, classId: string, shown: Shown | null) =>
+    call("POST", `classes/${id(classId)}/live/show?as=${id(as)}`, parseStatus, { shown }),
+  liveQuestion: (as: string, classId: string, question: Question | null) =>
+    call("POST", `classes/${id(classId)}/live/question?as=${id(as)}`, parseStatus, { question }),
+  liveClearStuck: (as: string, classId: string, studentId: string) =>
+    call("POST", `classes/${id(classId)}/live/clear-stuck?as=${id(as)}`, parseStatus, { studentId }),
+  // A student's, for themself.
+  liveStuck: (as: string, classId: string, stuck: boolean) =>
+    call("POST", `classes/${id(classId)}/live/stuck?as=${id(as)}`, parseStatus, { stuck }),
+  liveAnswer: (as: string, classId: string, asked: number, answer: Answer) =>
+    call("POST", `classes/${id(classId)}/live/answer?as=${id(as)}`, parseStatus, { asked, answer }),
+  /** What is shown to the class, for anyone in it. */
+  shownUpdates: async (as: string, classId: string, after: number) =>
+    decodeUpdates(await fetchBytes(`classes/${id(classId)}/shown/updates?after=${after}&as=${id(as)}`)),
 };

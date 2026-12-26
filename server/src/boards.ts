@@ -5,7 +5,7 @@
 import { BOARD_BYTES_MAX, TEACHER_BYTES_MAX, type Usage } from "../../shared/boards";
 import type { Env } from "./env";
 import { picturePrefix } from "./pictures";
-import { roomFor } from "./rooms";
+import { classRoomFor, roomFor } from "./rooms";
 
 /** SQL: the bytes of board `board` (a column or parameter), pictures included. */
 const boardBytes = (board: string) =>
@@ -73,8 +73,11 @@ export async function usage(db: D1Database, userId: string, boardId: string | nu
 
 /** Clears what a deleted board has outside the database, then forgets that it was owed. Safe to do again. */
 async function clean(env: Env, boardId: string): Promise<void> {
-  await roomFor(env, boardId).destroy();
-  let more = true;
+  // A deleted class's live room (deletion.ts). No id of a board holds a colon.
+  const classId = boardId.startsWith("class:") ? boardId.slice("class:".length) : null;
+  if (classId) await classRoomFor(env, classId).destroy();
+  else await roomFor(env, boardId).destroy();
+  let more = !classId;
   while (more) {
     const list = await env.PICTURES.list({ prefix: picturePrefix(boardId) });
     if (list.objects.length) await env.PICTURES.delete(list.objects.map((object) => object.key));

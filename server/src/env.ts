@@ -1,10 +1,13 @@
 import type { BoardRoom } from "./boardRoom";
+import type { ClassRoom } from "./classRoom";
 
 /** What the Worker is bound to (server/wrangler.jsonc). */
 export interface Env {
   DB: D1Database;
   /** One room per board (boardRoom.ts). */
   ROOMS: DurableObjectNamespace<BoardRoom>;
+  /** One room per class, for its live screens (classRoom.ts). */
+  CLASS_ROOMS: DurableObjectNamespace<ClassRoom>;
   /** Boards' pictures, private. */
   PICTURES: R2Bucket;
   /** Cloudflare's rate limiter, for sign-in starts and callbacks, per address. */

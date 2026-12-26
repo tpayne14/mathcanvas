@@ -156,11 +156,13 @@ export function requests(world: World): AccessRequest[] {
       { action: "join.manage", classId } as const,
       { action: "assignments.manage", classId } as const,
       { action: "answerkey.get", classId } as const,
+      { action: "live.run", classId } as const,
       ...studentIds.flatMap((studentId) => [
         { action: "roster.see", classId, studentId } as const,
         { action: "work.see", classId, studentId } as const,
         { action: "work.write", classId, studentId } as const,
         { action: "join.student", classId, studentId } as const,
+        { action: "live.join", classId, studentId } as const,
       ]),
     ]),
     ...studentIds.flatMap((studentId) => [
@@ -275,6 +277,8 @@ export const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "class.create": { member: "yes" },
   "join.manage": { teacher: "yes", "co-teacher": "yes" },
   "join.student": { teacher: "yes", "co-teacher": "yes" },
+  "live.run": { teacher: "yes", "co-teacher": "yes", aide: "yes" },
+  "live.join": { themself: "yes" },
   "student.signout": { teacher: "yes", "co-teacher": "yes" },
   "approval.confirm": { admin: "yes" },
   "invitations.manage": { admin: "yes", owner: "yes" },
@@ -291,6 +295,8 @@ const CHANGES = new Set<Action>([
   "goals.add",
   "join.manage",
   "join.student",
+  "live.run",
+  "live.join",
 ]);
 
 export function expected(world: World, actor: Actor | null, request: AccessRequest): Decision {

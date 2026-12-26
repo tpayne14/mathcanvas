@@ -10,6 +10,7 @@ import { ROSTER_MAX } from "../../../shared/roster";
 import { ApiError, json, type Route } from "../app";
 import { requireAccess, requireUser } from "../http";
 import { newId, newToken, randomCode } from "../ids";
+import { disconnectEverywhere } from "../liveRooms";
 import { hashToken, revokeAllSessions } from "../sessions";
 
 const CLASS_CODE_LASTS = 8 * 60 * 60 * 1000;
@@ -113,6 +114,7 @@ export const cardRoutes: readonly Route[] = [
       // A yes not yet collected would sign them straight back in.
       await context.env.DB.prepare("DELETE FROM join_requests WHERE admitted_student_id = ?1").bind(studentId).run();
       await revokeAllSessions(context.env.DB, { kind: "student", studentId });
+      await disconnectEverywhere(context.env, { role: "student", id: studentId });
       return json({ status: "ok" });
     },
   },

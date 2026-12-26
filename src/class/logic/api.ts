@@ -92,6 +92,13 @@ export async function call<T>(
   }
 }
 
+/** For bytes, not JSON (a board's updates). */
+export async function fetchBytes(path: string): Promise<Uint8Array> {
+  const { response, type } = await answer("GET", path);
+  if (!type.includes("application/octet-stream")) throw new ApiFailure("bad_response");
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 /** For a file, not JSON (the class list). */
 export async function fetchText(path: string, expected: string): Promise<string> {
   const { response, type } = await answer("GET", path);

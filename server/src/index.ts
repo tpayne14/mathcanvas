@@ -17,3 +17,4 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 export { BoardRoom } from "./boardRoom";
+export { ClassRoom } from "./classRoom";

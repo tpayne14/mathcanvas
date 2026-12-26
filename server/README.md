@@ -11,6 +11,7 @@ The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/pha
 | `src/sessions.ts`                                      | Sessions                                                                                    |
 | `src/boardRoom.ts`, `src/boardLog.ts`, `src/boards.ts` | A board's Durable Object, its list of updates, and limits and deleting                      |
 | `src/sockets.ts`                                       | What opening a live socket needs                                                            |
+| `src/classRoom.ts`, `src/routes/live.ts`               | A class's Durable Object for the live screens, and its endpoints                            |
 | `src/work.ts`, `src/historyLog.ts`                     | A student's work: loading it, what each side may see, and the history of its board          |
 | `src/deletion.ts`, `src/accessLog.ts`                  | Deleting a student or class, and the record of exports, deletions and (from B5) opened work |
 | `src/access/`                                          | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                      |
@@ -71,6 +72,9 @@ Changing requests send JSON and the site's `Origin`. A request that names a pers
 | `work/:id/updates`, `…/history`, `…/pictures`, `…/pictures/:pictureId` (`?layer=work\|marks`)                     | Its board and the teacher's marks on it                                                      |
 | `boards/:id/live`, `work/:id/live` (`?layer=work\|marks`)                                                         | A socket that says there is something new (see Live)                                         |
 | `work/:id/marks`, `…/return`, `…/accept-late`                                                                     | Marking, sending back, counting what arrived after a test's time                             |
+| `classes/:id/live` (a socket), `…/live/pause`, `…/tools`, `…/show`, `…/question`, `…/clear-stuck`                 | The class's room, for its teacher, co-teacher or aide                                        |
+| `classes/:id/live/stuck`, `…/answer`                                                                              | A student, for themself                                                                      |
+| `classes/:id/shown/updates?after=`                                                                                | What is shown to the class, read-only, naming nobody                                         |
 | `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                               |
 
 ## Live
@@ -137,6 +141,17 @@ A work takes 200 hand-ins at most (`409 limit`); the list of what was handed in 
 **The class grid** (`GET /api/given/:id`) reads answers only for work whose kept result is out of date. Measured on a computer (workerd and a local D1), 36 students with 20 questions and 100 answers each: about 10 ms with results kept, 70 ms working them all out; with 2,000 answers each, 15 ms and 300 ms.
 
 **Opening a student's work** (its view, board or history) by a teacher or aide writes one access log line an hour.
+
+## The class's room
+
+One Durable Object per class (`ClassRoom`, in `us`), for the live screens. **No content travels over its socket**, only the class's state and pokes (`{workId, seq}`); content is read over HTTP by the usual rules. Messages are checked by [`shared/live.ts`](../shared/live.ts) on both ends. Who may: the rules' `live.run` (the class's teacher, co-teacher or aide; not a case manager or an admin) and `live.join` (a student, for themself), both only while the class is open. The socket also needs the site's own `Origin`.
+
+- **A socket** takes only `{"type":"ping"}` and `{"type":"visible","here":…}`; anything else closes it (1008). It is closed after an hour, or when the sign-in runs out if that is sooner, so the sign-in and the rules are checked again on the next one. A person has at most five.
+- **A right that ends closes the socket at once** (1008, [`src/liveRooms.ts`](src/liveRooms.ts)): a staff member taken out of the class or the organization, a student taken out of the class or deleted, any sign-out (their own, everywhere, a teacher's, another person signing in on their browser), and the class ending or being deleted. A new route that ends a right calls it too. Signing out on one device closes that person's sockets on their others, which open again.
+- **In storage:** the pause and its words (plain text, 200 characters), the tools (calculator and hints only; access supports can't be switched off), what is shown (a board id of the teacher's own, or a work id), and the quick question (never a key). Deleting the class empties it.
+- **Never in storage:** who is here or away, who is stuck (both kept on the student's socket, and gone with it) and the answers to the quick question (in memory; the room stays awake while it holds any, and forgets them when nobody is connected). The student's device says stuck and its answer again after reconnecting.
+- **Students are told:** the pause and words, the tools, the question, whether something is shown and since when (never what or whose), and whether they themself are marked stuck. Never anyone else's presence, stuck or answer. **Staff are told** everything, students by id.
+- **What is shown** is read at `…/shown/updates`, only while shown, rebuilt without anything erased or written over. Staff reading a student's work this way is logged as opening it. When it changes, everyone is sent `{"type":"shown","seq":…}`: for a student's work by the wall's poke, for a teacher's board by saving to it (`live_shown` in D1 lists which classes are shown which board).
 
 ## Checking answers
 

@@ -10,7 +10,7 @@ import { NOTICE_VERSION } from "../../shared/join";
 import type { AccessRequest, Actor } from "../src/access/rules";
 import { assigned, KEYS, QUESTION, QUESTIONS, seedAssigned, withAssignmentBoards } from "./assigned";
 import { bundleWorker } from "./build";
-import { Browser, type Reply } from "./client";
+import { Browser, SITE, type Reply } from "./client";
 import { startWorker } from "./d1";
 import {
   actors,
@@ -66,6 +66,11 @@ interface Call {
   students?: boolean | "only";
   /** For someone allowed: there may be nothing to do it with, answered "bad request". */
   empty?: boolean;
+  /** For someone allowed: it needs a page of theirs to be open, without which it is answered "conflict". */
+  needsPage?: boolean;
+  /** Rights that depend on who asks (a student's own), beside `needs`. */
+  needsOf?: (actor: Actor | null) => AccessRequest[];
+  headers?: Record<string, string>;
   /** Sets apart two calls of one endpoint that need different rights. */
   variant?: string;
   /** For grouping: the endpoint. */
@@ -79,8 +84,8 @@ const UPDATE = (() => {
   doc.getMap("m").set("a", 1);
   return Y.encodeStateAsUpdate(doc);
 })();
-const send = (browser: Browser, call: Pick<Call, "method" | "path" | "body" | "bytes">) =>
-  browser.send(call.method, call.path, call.bytes ?? call.body);
+const send = (browser: Browser, call: Pick<Call, "method" | "path" | "body" | "bytes" | "headers">) =>
+  browser.send(call.method, call.path, call.bytes ?? call.body, call.headers);
 const token = (who: string) => createHash("sha256").update(who).digest("base64url");
 const requestId = (classId: string) => id(`ask${classId.replaceAll("_", "")}`);
 const waiterName = (classId: string) => `Waiter ${classId.replaceAll("_", "")}`;
@@ -429,6 +434,38 @@ function calls(world: World): Call[] {
     add("POST /api/work/:workId/return", at, { needs: teach, body: {} });
     add("POST /api/work/:workId/accept-late", at, { needs: teach, body: { accept: true } });
   }
+  // The class's live screens: staff run them; a student takes part only as themself.
+  const joining =
+    (classId: string) =>
+    (actor: Actor | null): AccessRequest[] =>
+      actor?.kind === "student"
+        ? [{ action: "live.join", classId, studentId: actor.studentId }]
+        : [{ action: "live.run", classId }];
+  for (const classId of classIds) {
+    const at = { classId };
+    const run: AccessRequest[] = [{ action: "live.run", classId }];
+    add("GET /api/classes/:classId/live", at, {
+      needs: [],
+      needsOf: joining(classId),
+      students: true,
+      headers: { Upgrade: "websocket", Origin: SITE },
+    });
+    add("POST /api/classes/:classId/live/pause", at, { needs: run, body: { paused: true, words: "" } });
+    add("POST /api/classes/:classId/live/tools", at, { needs: run, body: { calculator: false, hints: false } });
+    add("POST /api/classes/:classId/live/show", at, { needs: run, body: { shown: null } });
+    add("POST /api/classes/:classId/live/question", at, { needs: run, body: { question: null } });
+    add("POST /api/classes/:classId/live/clear-stuck", at, { needs: run, body: { studentId: id("student0") } });
+    const own = { needs: [], needsOf: joining(classId), students: "only" as const, needsPage: true };
+    add("POST /api/classes/:classId/live/stuck", at, { ...own, body: { stuck: true } });
+    add("POST /api/classes/:classId/live/answer", at, { ...own, body: { asked: 1, answer: { text: "x" } } });
+    // Nothing is shown here, so someone allowed finds nothing too.
+    add("GET /api/classes/:classId/shown/updates", at, {
+      needs: [],
+      needsOf: joining(classId),
+      students: true,
+      absent: true,
+    });
+  }
   for (const { id: studentId } of students) {
     const at = { studentId };
     add("GET /api/students/:studentId/profile", at, { needs: [{ action: "profile.see", studentId }] });
@@ -528,6 +565,7 @@ async function snapshot(): Promise<string> {
     "work_marks",
     "work_pictures",
     "student_profiles",
+    "live_shown",
   ];
   const results = await db.batch(tables.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`)));
   return JSON.stringify(results.map((r) => r.results));
@@ -610,7 +648,8 @@ describe("every endpoint, as everyone", () => {
         const refused: (() => Promise<void>)[] = [];
         for (const actor of everyone) {
           for (const call of calls(world)) {
-            const answers = call.needs.map((need) => expected(world, actor, need));
+            const needs = [...call.needs, ...(call.needsOf?.(actor) ?? [])];
+            const answers = needs.map((need) => expected(world, actor, need));
             const may =
               actor?.kind === "user"
                 ? call.students !== "only"
@@ -647,7 +686,12 @@ describe("every endpoint, as everyone", () => {
           if (dirty) await fill(world);
           dirty = call.method !== "GET";
           const reply = await send(browserFor(actor), call);
-          if (call.empty) {
+          if (call.needsPage) {
+            // One opened a few calls ago may still be there.
+            if (reply.status !== 200) check(actor, call, reply, '409 {"error":{"code":"conflict"}}');
+            allowedEndpoints.add(call.endpoint);
+            tried.add(kind);
+          } else if (call.empty) {
             check(actor, call, reply, '400 {"error":{"code":"bad_request"}}');
             tried.add(kind);
           } else if (call.absent) {
@@ -720,7 +764,8 @@ describe("every endpoint, as everyone", () => {
     );
     // Both sides of every endpoint were tried.
     const endpoints = [...new Set(calls(fullAssigned).map((c) => c.endpoint))].sort();
-    expect([...allowedEndpoints].sort()).toEqual(endpoints);
+    // What is shown needs something shown first: live.test.ts reads it.
+    expect([...allowedEndpoints].sort()).toEqual(endpoints.filter((e) => !e.endsWith("/shown/updates")));
     expect([...refusedEndpoints].sort()).toEqual(endpoints);
   }, 300_000);
 });

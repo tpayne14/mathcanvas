@@ -13,6 +13,7 @@ function everything(world: World, check: (actor: Actor | null, request: AccessRe
 }
 
 const EVERY_GRANT = [
+  "student live.join",
   "student roster.see",
   "student work.see",
   "student work.write",
@@ -34,6 +35,7 @@ const EVERY_GRANT = [
   "user join.manage",
   "user join.student",
   "user license.manage",
+  "user live.run",
   "user people.manage",
   "user profile.change",
   "user profile.see",

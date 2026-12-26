@@ -5,6 +5,7 @@
  */
 import { authorize, type AccessRequest, type Actor } from "../src/access";
 import { createApp, json, type Route } from "../src/app";
+import { ClassRoom as Room } from "../src/classRoom";
 import type { Env } from "../src/env";
 import { routes } from "../src/routes";
 
@@ -42,3 +43,16 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 export { BoardRoom } from "../src/boardRoom";
+
+/** The class's room, able to say all that it keeps (live.test.ts). */
+export class ClassRoom extends Room {
+  async kept() {
+    const tables = this.ctx.storage.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table'").toArray();
+    return {
+      entries: [...(await this.ctx.storage.list())],
+      alarm: await this.ctx.storage.getAlarm(),
+      open: this.ctx.getWebSockets().filter((ws) => ws.readyState === 1).length,
+      tables: tables.map((t) => String(t.name)).filter((name) => !name.startsWith("_cf_")),
+    };
+  }
+}
