@@ -1,7 +1,18 @@
 /** The access log as it is read: codes for the screens to word, and names only of people of the organization. */
 
-export const LOG_ACTIONS = ["open_work", "open_goals", "export", "export_goals", "delete"] as const;
-export const LOG_TARGETS = ["class", "student", "board", "goal"] as const;
+/** The license ones are the app's owner's doing; an account's deletion is by "a deleted account". */
+export const LOG_ACTIONS = [
+  "open_work",
+  "open_goals",
+  "export",
+  "export_goals",
+  "delete",
+  "license_on",
+  "license_change",
+  "license_end",
+  "account_delete",
+] as const;
+export const LOG_TARGETS = ["class", "student", "board", "goal", "license", "account"] as const;
 /** "deleted": a deleted account. "system": MathCanvas itself (the yearly deletion). */
 export const LOG_ACTORS = ["staff", "deleted", "system"] as const;
 

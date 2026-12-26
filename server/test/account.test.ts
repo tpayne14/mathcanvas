@@ -75,6 +75,24 @@ describe("deleting one's own account", () => {
     expect(log.lines).toContainEqual(expect.objectContaining({ actor: { kind: "staff", name: "cole" } }));
   });
 
+  it("is written to the log of each organization they belonged to, naming no one", async () => {
+    const s = await keepingSchool(school);
+    const elsewhere = await school.organization();
+    await school.join(elsewhere, s.andy.id);
+    const lines = () => count("access_log WHERE action = 'account_delete'");
+    expect(code(await remove(s.ada.browser))).toEqual([409, "last_admin"]);
+    expect(await lines()).toBe(0);
+    expect((await remove(s.andy.browser)).status).toBe(200);
+    expect(await lines()).toBe(2);
+    expect(await count("access_log WHERE actor_id = ?1 OR target_id = ?1", s.andy.id)).toBe(0);
+    const log = await s.ada.browser.get(`/api/organizations/${s.org}/access-log`);
+    expect((log.json as { lines: unknown[] }).lines[0]).toMatchObject({
+      actor: { kind: "deleted", name: null },
+      action: "account_delete",
+      target: { kind: "account", name: null },
+    });
+  });
+
   it("removes case links, and a member with no class at once", async () => {
     const s = await keepingSchool(school);
     expect((await remove(s.andy.browser)).status).toBe(200);
@@ -82,24 +100,71 @@ describe("deleting one's own account", () => {
     expect(await count("class_staff WHERE user_id = ?1", s.andy.id)).toBe(0);
   });
 
-  it("takes a space of one's own with it, once its classes are deleted", async () => {
+  /** A space of one's own with a second member who has a board there. */
+  async function sharedSpace() {
     await school.reset();
     const own = await school.organization("individual");
     const solo = await school.teacher(own, "solo", { admin: true });
     const aide = await school.teacher(own, "aide");
     await solo.browser.post(`/api/organizations/${own}/approval`, { version: APPROVAL_VERSION });
+    await solo.browser.post("/api/boards", { organizationId: own, name: "Solo's" });
+    const board = (await aide.browser.post("/api/boards", { organizationId: own, name: "Aide's" })).json as {
+      id: string;
+    };
+    return { own, solo, aide, board: board.id };
+  }
+
+  it("never deletes a space somebody else is in, or their board in it", async () => {
+    const { own, solo, aide, board } = await sharedSpace();
     const made = await makeClass(solo.browser, own);
     await addStudents(solo.browser, made.id, "Pupil");
-    await aide.browser.post("/api/boards", { organizationId: own, name: "Aide's" });
     expect(code(await remove(solo.browser))).toEqual([409, "last_teacher"]);
-    // Even one a co-teacher runs: deleting the space would take their class.
+    // Even one a co-teacher runs.
     await solo.browser.post(`/api/classes/${made.id}/staff`, { email: aide.email, role: "co-teacher" });
     expect(code(await remove(solo.browser))).toEqual([409, "last_admin"]);
+    await solo.browser.send("DELETE", `/api/classes/${made.id}`);
+    // No class left, but the other member is still in it.
+    expect(code(await remove(solo.browser))).toEqual([409, "last_admin"]);
+    expect(await count("boards")).toBe(2);
+    expect((await aide.browser.get(`/api/boards/${board}/updates?after=0`)).status).toBe(200);
+
+    // Once they are taken out, the account goes; their board, and so the space, stay.
+    await solo.browser.send("DELETE", `/api/organizations/${own}/members/${aide.id}`);
+    await school.db
+      .prepare("INSERT INTO invitations (id, email, organization_id, created_at, expires_at) VALUES (?1, ?2, ?3, 0, 1)")
+      .bind("i".repeat(22), emailOf("new"), own)
+      .run();
+    expect((await remove(solo.browser)).status).toBe(200);
+    expect(await count("boards WHERE id = ?1", board)).toBe(1);
+    expect(await count("boards")).toBe(1);
+    expect(await count("organizations WHERE id = ?1", own)).toBe(1);
+    // Nobody is let into a space with no one to run it.
+    expect(await count("invitations WHERE accepted_at IS NULL")).toBe(0);
+    expect(await count("users")).toBe(1);
+  });
+
+  it("leaves the space when another admin has it", async () => {
+    const { own, solo, aide, board } = await sharedSpace();
+    await school.db.prepare("UPDATE organization_members SET is_admin = 1 WHERE user_id = ?1").bind(aide.id).run();
+    expect((await remove(solo.browser)).status).toBe(200);
+    expect(await count("organizations WHERE id = ?1", own)).toBe(1);
+    expect(await count("boards WHERE id = ?1", board)).toBe(1);
+    expect(await count("boards")).toBe(1);
+  });
+
+  it("takes a space of one's own with it when nobody else is in it", async () => {
+    await school.reset();
+    const own = await school.organization("individual");
+    const solo = await school.teacher(own, "solo", { admin: true });
+    await solo.browser.post(`/api/organizations/${own}/approval`, { version: APPROVAL_VERSION });
+    await solo.browser.post("/api/boards", { organizationId: own, name: "Mine" });
+    const made = await makeClass(solo.browser, own);
+    await addStudents(solo.browser, made.id, "Pupil");
     await solo.browser.send("DELETE", `/api/classes/${made.id}`);
     expect((await remove(solo.browser)).status).toBe(200);
     for (const table of ["organizations", "licenses", "organization_members", "approvals", "boards", "students"])
       expect(await count(table), table).toBe(0);
-    expect(await count("users")).toBe(1);
+    expect(await count("access_log")).toBe(0);
     expect(await count("board_cleanups")).toBe(0);
   });
 

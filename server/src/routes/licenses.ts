@@ -3,6 +3,7 @@
  * (license.manage). There is no payment here.
  */
 import { parseNewLicense, type LicenseBody, type LicensedOrganization } from "../../../shared/license";
+import { logLicense } from "../accessLog";
 import { authorize, type AccessRequest } from "../access";
 import { ApiError, json, type Route, type RouteContext } from "../app";
 import { ownerEmails } from "../env";
@@ -101,14 +102,13 @@ export const licenseRoutes: readonly Route[] = [
       const { userId, organizationId } = await granting(context);
       const { env, now } = context;
       const id = newId();
-      const made = await env.DB.prepare(
+      const insert = env.DB.prepare(
         `INSERT INTO licenses (id, organization_id, starts_on, ends_on, made_by, made_at, note)
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
          WHERE (SELECT COUNT(*) FROM licenses WHERE organization_id = ?2) < ?8`,
-      )
-        .bind(id, organizationId, wanted.startsOn, wanted.endsOn, userId, now, wanted.note, PER_ORGANIZATION)
-        .run();
-      if (made.meta.changes === 0) throw new ApiError("limit");
+      ).bind(id, organizationId, wanted.startsOn, wanted.endsOn, userId, now, wanted.note, PER_ORGANIZATION);
+      const [made] = await env.DB.batch([insert, logLicense(env.DB, "license_on", id, userId, now)]);
+      if (made!.meta.changes === 0) throw new ApiError("limit");
       return json(body(await find(env.DB, organizationId, id), true), 201);
     },
   },
@@ -119,15 +119,16 @@ export const licenseRoutes: readonly Route[] = [
     async handler(context) {
       await requireUser(context);
       const wanted = parseNewLicense(context.body);
-      const { organizationId } = await granting(context);
-      const { env } = context;
+      const { userId, organizationId } = await granting(context);
+      const { env, now } = context;
       const license = await find(env.DB, organizationId, context.params.licenseId!);
-      const saved = await env.DB.prepare(
-        "UPDATE licenses SET starts_on = ?2, ends_on = ?3, note = ?4 WHERE id = ?1 AND ended_at IS NULL",
-      )
-        .bind(license.id, wanted.startsOn, wanted.endsOn, wanted.note)
-        .run();
-      if (saved.meta.changes === 0) throw new ApiError("conflict");
+      const [, saved] = await env.DB.batch([
+        logLicense(env.DB, "license_change", license.id, userId, now),
+        env.DB.prepare(
+          "UPDATE licenses SET starts_on = ?2, ends_on = ?3, note = ?4 WHERE id = ?1 AND ended_at IS NULL",
+        ).bind(license.id, wanted.startsOn, wanted.endsOn, wanted.note),
+      ]);
+      if (saved!.meta.changes === 0) throw new ApiError("conflict");
       return json(body(await find(env.DB, organizationId, license.id), true));
     },
   },
@@ -136,12 +137,13 @@ export const licenseRoutes: readonly Route[] = [
     method: "POST",
     path: "/api/organizations/:organizationId/licenses/:licenseId/end",
     async handler(context) {
-      const { organizationId } = await granting(context);
+      const { userId, organizationId } = await granting(context);
       const { env, now } = context;
       const license = await find(env.DB, organizationId, context.params.licenseId!);
-      await env.DB.prepare("UPDATE licenses SET ended_at = COALESCE(ended_at, ?2) WHERE id = ?1")
-        .bind(license.id, now)
-        .run();
+      await env.DB.batch([
+        logLicense(env.DB, "license_end", license.id, userId, now),
+        env.DB.prepare("UPDATE licenses SET ended_at = COALESCE(ended_at, ?2) WHERE id = ?1").bind(license.id, now),
+      ]);
       return json(body(await find(env.DB, organizationId, license.id), true));
     },
   },

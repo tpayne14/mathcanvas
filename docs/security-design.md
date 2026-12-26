@@ -28,7 +28,7 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 **What's stored** (the plan for building it is [`phase3-plan.md`](phase3-plan.md), from the owner's answers of 22 December 2026):
 
 - For a teacher: the sign-in provider's subject id, email and name.
-- For a class and its students: organizations, classes, memberships and case manager links; display names; boards, submissions and feedback; assigned supports; marks; goals and their data; reports; sessions (only a hash of each); and a log of who opened a student's work, exported or deleted, and when, which the teacher can read.
+- For a class and its students: organizations, classes, memberships and case manager links; display names; boards, submissions and feedback; assigned supports; marks; goals and their data; reports; sessions (only a hash of each); and a log of who opened a student's work, exported or deleted (and of license changes and account deletions), and when, which the teacher can read.
 - Never a diagnosis or the words "has an IEP". The switch that makes a report an IEP report isn't saved.
 
 **Where it's stored:** all with Cloudflare's `us` jurisdiction. Accounts, classes, people, assignments, marks and goals are in D1; each board's live content and changes are in its own SQLite Durable Object; pictures, finished replays and boards idle for 30 days are in a private R2 bucket, read only through the server. The app reaches the server at its own address, and server logs hold no names, codes, cookies or content.

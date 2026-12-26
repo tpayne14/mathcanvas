@@ -156,7 +156,7 @@ A class that was ended can be **reopened** by its teacher or co-teacher (`POST c
 
 ## The access log
 
-Who opened a student's work or goals, exported, or deleted (ids only in the table). Newest first, `?limit=` 1 to 100 (50), and `?before=` the last page's `next`.
+Who opened a student's work or goals, exported or deleted, when a license was switched on, changed or ended (`license_on`, `license_change`, `license_end`: the app's owner, who has no name there unless they belong to the organization), and when an account was deleted (`account_delete`, one line in each organization it belonged to, naming no one). Ids only in the table; the license and account lines are in the organization's log, not a class's. Newest first, `?limit=` 1 to 100 (50), and `?before=` the last page's `next`.
 
 | Under `/api`                       |                                                                                                      |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -170,9 +170,9 @@ A line is `{id, at, actor: {kind, name}, action, target: {kind, name}, classId}`
 `DELETE /api/me`, from the site's own pages, for the signed-in adult ([`src/account.ts`](src/account.ts)). Refused, changing nothing:
 
 - `409 last_teacher`: they are the only teacher or co-teacher of a class that isn't due for deletion.
-- `409 last_admin`: they are the only admin of a school, or their own space still has such a class (a co-teacher's).
+- `409 last_admin`: they are the only admin of a school, or of a space of their own that still has such a class (a co-teacher's) or another member (remove them first).
 
-Otherwise, in one batch: their boards and assignments (rooms and pictures after), share links, sessions, memberships, case links and invitations. A space of their own goes with them, with what anyone else kept in it and its licenses and access log. Classes, given assignments, students' work, marks and goals stay. Their access log lines keep the action, with the actor as a deleted account. Elsewhere a random id of theirs remains on what they gave or made, naming no one.
+Otherwise, in one batch: their boards and assignments (rooms and pictures after), share links, sessions, memberships, case links and invitations. A space of their own goes with them, with its licenses and access log, only if it holds nothing of anyone else's: where someone else's board or assignment is left (a member since removed), the space stays without them. Nothing of another person's is ever deleted. Classes, given assignments, students' work, marks and goals stay. Their access log lines keep the action, with the actor as a deleted account. Elsewhere a random id of theirs remains on what they gave or made, naming no one.
 
 ## Live
 

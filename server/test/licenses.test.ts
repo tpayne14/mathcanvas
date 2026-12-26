@@ -111,6 +111,40 @@ describe("switching licenses on", () => {
     expect(code(await make())).toEqual(ENDED);
   });
 
+  it("writes each change to the organization's log, for its admin", async () => {
+    const wanted = { startsOn: day(-1), endsOn: day(30) };
+    const { id } = (await owner.browser.post(path(), wanted)).json as { id: string };
+    await owner.browser.send("PATCH", `${path()}/${id}`, { ...wanted, endsOn: day(60) });
+    await owner.browser.post(`${path()}/${id}/end`);
+    // Neither changes anything, so neither is written.
+    await owner.browser.post(`${path()}/${id}/end`);
+    await owner.browser.send("PATCH", `${path()}/${id}`, wanted);
+    await tess.browser.post(path(), wanted);
+
+    const written = await school.db
+      .prepare(
+        "SELECT action, actor_kind, actor_id, target_kind, target_id, organization_id FROM access_log ORDER BY rowid",
+      )
+      .all();
+    expect(written.results).toEqual(
+      ["license_on", "license_change", "license_end"].map((action) => ({
+        action,
+        actor_kind: "staff",
+        actor_id: owner.id,
+        target_kind: "license",
+        target_id: id,
+        organization_id: org,
+      })),
+    );
+    const read = (await ada.browser.get(`/api/organizations/${org}/access-log`)).json as { lines: unknown[] };
+    expect(read.lines).toHaveLength(3);
+    // The owner isn't of this organization: no name.
+    expect(read.lines).toContainEqual(
+      expect.objectContaining({ action: "license_end", actor: { kind: "staff", name: null } }),
+    );
+    expect(code(await tess.browser.get(`/api/organizations/${org}/access-log`))).toEqual(NOT_FOUND);
+  });
+
   it("refuses dates that aren't, and another organization's license under this one's path", async () => {
     for (const wanted of [
       { startsOn: "2027-02-30", endsOn: "2027-06-30" },
