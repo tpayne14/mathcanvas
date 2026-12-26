@@ -37,7 +37,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3: Q4's loose ends and flaky tests, then L1 (live server)**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
+- **Phase 3: the swatches and Settings switch at the largest sizes, and the review board's full layout check (in progress), then L2 (live screens)**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
 
 ---
 
@@ -54,6 +54,10 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **Phase 3, L1: the live server** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): live sockets that only say "something changed" (content still comes over HTTP through the same rules), so boards, a student's work and the teacher's marks show on another screen within a moment; and each class's live room (pause, math tools, showing the teacher's board or a student's work without a name, I'm stuck, who is away, a quick question; who is stuck or away and the answers are never stored). Losing a right closes the socket. No screens yet (L2). Nothing deployed.
+
+- **Q4's loose ends and two flaky tests** (26 December 2026, same session): read board and copy picture with the teacher's marks, replay's answers as they were at each step, the marking page and review board refreshing by themselves, a quiet save mark that stays in view (the owner's ask); a teacher's quick second "Let in" / "Not this class" no longer dropped; tile mode's outline no longer lagging the mat.
 
 - **Phase 3, O1: opens with no internet** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): after one visit the app opens and reloads with no internet (a service worker keeping only the app's own files, never anything from `/api`); a new version waits and is offered with Reload, never forced. DOMPurify moved to 3.5.2 at the same time.
 
