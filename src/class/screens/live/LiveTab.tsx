@@ -162,7 +162,9 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
 
   return (
     <div className="flex flex-col gap-3">
-      <ShellKeyHint context={HINT} />
+      <div className="min-w-0 [&>p]:mx-0 [&>p]:w-full">
+        <ShellKeyHint context={HINT} />
+      </div>
       <p role="status" className="m-0 text-muted">
         {connected && room ? CONNECTED : CONNECTING}
       </p>

@@ -1,0 +1,238 @@
+// The teacher's Live tab (handoff step L2a): the wall of boards, who is stuck or away, what the teacher does to every
+// screen, and helping on one board. Keyboard alone on the teacher's screens. Made-up names only.
+import type { Browser, Page, TestInfo } from "@playwright/test";
+import { chooseAdd, expectAccessible } from "../e2e/helpers";
+import { findLayoutProblems } from "../scripts/check-overlap.mjs";
+import type { BenchSet } from "../server/test/bench/types";
+import {
+  api,
+  button,
+  checkScreen,
+  expect,
+  heading,
+  link,
+  press,
+  schoolClass,
+  signedIn,
+  signedInStudent,
+  test,
+  type,
+} from "./helpers";
+import { giveWithBoxes } from "./workHelpers";
+
+const SUM = [{ prompt: "What is two and three?", answer: "5" }];
+
+interface Roster {
+  students: { id: string; name: string }[];
+}
+
+/** A student with their work open, and (as their screen for the room isn't built yet) a page in the class's room. */
+async function student(
+  browser: Browser,
+  page: Page,
+  people: BenchSet,
+  classId: string,
+  studentId: string,
+  title: string,
+) {
+  const { student: work, context } = await signedInStudent(browser, page, people, classId, studentId);
+  await work.reload();
+  await link(work, new RegExp(`^(Open|Keep working on) ${title}`)).click();
+  await expect(button(work, "Add object")).toBeEnabled({ timeout: 30_000 });
+  const room = await context.newPage();
+  await room.goto(`/e2e-class/page/live.html?class=${classId}&as=${studentId}`);
+  await expect(room.getByRole("status")).toContainText("Connected as a student");
+  return { work, room, context };
+}
+
+const tile = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Student boards" }).getByRole("listitem").filter({ hasText: name });
+const tileNames = (page: Page) =>
+  page
+    .getByRole("list", { name: "Student boards" })
+    .locator("li > div button span:first-child, li > div > span:first-child")
+    .allTextContents();
+
+async function openLiveTab(page: Page, classId: string) {
+  await page.goto(`/class/${classId}`);
+  await press(page, link(page, "Live"));
+  await expect(page).toHaveURL(new RegExp(`/class/${classId}/live$`));
+  await expect(page.getByRole("status").filter({ hasText: "Connected." })).toBeVisible();
+}
+
+async function setUp(page: Page, people: BenchSet, names: string[]) {
+  await signedIn(page, people, "staff");
+  const made = await schoolClass(page, people, "Algebra 1", names);
+  await giveWithBoxes(page, made.id, { title: "Sums", questions: SUM });
+  return made;
+}
+
+const state = (room: Page) =>
+  room.evaluate(() => JSON.parse(document.body.dataset.room ?? "null") as Record<string, never>);
+
+/**
+ * The help board: axe in every theme, and its own banner clear of everything at the plan's sizes. The board's other
+ * loose ends at those sizes are the handoff's ("the largest sizes"), as for the review board.
+ */
+async function helpFits(page: Page, testInfo: TestInfo) {
+  const html = page.locator("html");
+  for (const theme of ["dark", "high-contrast", "light"]) {
+    await html.evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
+    await expectAccessible(page, testInfo, `live-help-${theme}`);
+  }
+  const before = page.viewportSize()!;
+  for (const width of [360, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const scale of ["1", "2"]) {
+      await html.evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
+      const problems = ((await findLayoutProblems(page)) as string[]).filter((p) =>
+        /You are writing|all boards/i.test(p.split(" by <")[0]!),
+      );
+      expect(problems, `the help board at ${width} wide, text ${scale}00%`).toEqual([]);
+    }
+  }
+  await html.evaluate((el) => el.style.removeProperty("--mc-text-scale"));
+  await page.setViewportSize(before);
+}
+
+test("the wall shows who is working, stuck and away, and a student's drawing arrives", async ({
+  page,
+  browser,
+  people,
+}, testInfo) => {
+  const cls = await setUp(page, people, ["Ana R.", "Ben T.", "Cleo M."]);
+  const [ana, ben] = cls.students;
+  await openLiveTab(page, cls.id);
+  await expect(tile(page, "Cleo M.")).toContainText("Away");
+  await expect(page.getByRole("list", { name: "Not on MathCanvas now" }).getByRole("listitem")).toHaveCount(3);
+
+  const first = await student(browser, page, people, cls.id, ana!.id, "Sums");
+  const second = await student(browser, page, people, cls.id, ben!.id, "Sums");
+  await expect(tile(page, "Ana R.")).toHaveAttribute("data-presence", "here");
+  await expect(tile(page, "Ben T.")).toHaveAttribute("data-presence", "here");
+  await expect(tile(page, "Cleo M.")).toHaveAttribute("data-presence", "away");
+
+  // Ana draws; her tile follows.
+  const shapes = tile(page, "Ana R.").locator('[data-object-type="shape"]');
+  await expect(tile(page, "Ana R.").locator('[data-object-type="question"]').first()).toBeAttached();
+  await expect(shapes).toHaveCount(0);
+  await chooseAdd(first.work, "Rectangle");
+  await expect(shapes).toHaveCount(1, { timeout: 8000 });
+
+  // Ben is stuck: he goes first, in words and an icon, and is listed.
+  await api(second.room, "POST", `classes/${cls.id}/live/stuck`, { stuck: true });
+  await expect(tile(page, "Ben T.")).toContainText("I'm stuck", { timeout: 2000 });
+  await expect.poll(() => tileNames(page)).toEqual(["Ben T.", "Ana R.", "Cleo M."]);
+  await checkScreen(page, testInfo, "live-wall-stuck");
+  await press(page, button(page, "Clear stuck for Ben T."));
+  await expect(tile(page, "Ben T.")).toHaveAttribute("data-presence", "here");
+  await expect.poll(() => tileNames(page)).toEqual(["Ana R.", "Ben T.", "Cleo M."]);
+
+  // Ben closes their pages.
+  await second.context.close();
+  await expect(tile(page, "Ben T.")).toHaveAttribute("data-presence", "away", { timeout: 5000 });
+  await first.context.close();
+});
+
+test("pause, tools, show my board, show without a name and a quick question", async ({
+  page,
+  browser,
+  people,
+}, testInfo) => {
+  const cls = await setUp(page, people, ["Ana R.", "Ben T."]);
+  const [ana] = cls.students;
+  const me = await api<{ user: { id: string } }>(page, "GET", "auth/me");
+  await api(page, "POST", `boards?as=${me.user.id}`, { organizationId: people.school.id, name: "Warm-up board" });
+  await openLiveTab(page, cls.id);
+  const s = await student(browser, page, people, cls.id, ana!.id, "Sums");
+  const theirs = s.room.getByRole("status");
+
+  // Pause, with words; and resume.
+  await press(page, button(page, "Pause all screens"));
+  await type(page, page.getByRole("textbox", { name: /Words for the screens/ }), "Eyes up, please.");
+  await press(page, button(page, "Pause"));
+  await expect(theirs).toContainText("Paused: Eyes up, please.", { timeout: 2000 });
+  await expect(page.getByText("All screens are paused.", { exact: false })).toBeVisible();
+  await checkScreen(page, testInfo, "live-paused");
+  await press(page, button(page, "Resume all screens"));
+  await expect(theirs).toContainText("Not paused.", { timeout: 2000 });
+
+  // Tools, kept in the room.
+  await press(page, button(page, "Tools"));
+  const tools = page.getByRole("dialog", { name: "Tools for everyone" });
+  await expect(tools).toContainText("never switched off");
+  await press(page, tools.getByRole("switch", { name: "Calculator" }), "Space");
+  await expect.poll(async () => (await state(s.room)).tools).toEqual({ calculator: false, hints: true });
+  await press(page, tools.getByRole("button", { name: "Done" }));
+  await expect(button(page, "Tools: calculator off")).toBeVisible();
+
+  // The teacher's board, then stop.
+  await press(page, button(page, "Show my board"));
+  await press(page, page.getByRole("dialog").getByRole("button", { name: "Warm-up board" }));
+  await expect(page.getByText('Your board "Warm-up board" is showing on every screen.')).toBeVisible();
+  await expect.poll(async () => (await state(s.room)).shown).not.toBeNull();
+  await press(page, button(page, "Stop showing"));
+  await expect.poll(async () => (await state(s.room)).shown).toBeNull();
+
+  // Ana's board, without a name.
+  await press(page, button(page, "Options for Ana R."));
+  await press(page, page.getByRole("dialog").getByRole("button", { name: "Show to the class without a name" }));
+  await expect(page.getByText("A student's board is showing on every screen, without a name.")).toBeVisible();
+  await expect.poll(async () => (await state(s.room)).shown).not.toBeNull();
+  await press(page, button(page, "Stop showing"));
+  await expect.poll(async () => (await state(s.room)).shown).toBeNull();
+
+  // A quick question and its answer.
+  await press(page, button(page, "Quick question"));
+  const ask = page.getByRole("dialog", { name: "Quick question" });
+  await type(page, ask.getByRole("textbox", { name: "Your question" }), "Is 5 a prime number?");
+  await press(page, ask.getByRole("combobox", { name: "Students answer with" }), "ArrowDown");
+  await ask.getByRole("combobox", { name: "Students answer with" }).selectOption("yes");
+  await press(page, ask.getByRole("button", { name: "Ask the class" }));
+  const answers = page.getByRole("region", { name: "Quick question" });
+  await expect(answers).toContainText("Answers: 0 of 2");
+  await expect.poll(async () => (await state(s.room)).question).not.toBeNull();
+  const { question } = (await state(s.room)) as unknown as {
+    question: { asked: number; question: { choices: { id: string; text: string }[] } };
+  };
+  await api(s.room, "POST", `classes/${cls.id}/live/answer`, {
+    asked: question.asked,
+    answer: { chosen: [question.question.choices[0]!.id] },
+  });
+  const list = answers.getByRole("list", { name: "Answers" });
+  await expect(list).toContainText("Ana R.", { timeout: 2000 });
+  await expect(list).toContainText("Yes");
+  await press(page, answers.getByRole("switch", { name: "Show answers without names" }), "Space");
+  await expect(list).toContainText("Answer 1");
+  await expect(list).not.toContainText("Ana");
+  await checkScreen(page, testInfo, "live-question");
+  await press(page, answers.getByRole("button", { name: "Close question" }));
+  await expect(answers).toBeHidden();
+  await expect.poll(async () => (await state(s.room)).question).toBeNull();
+  await s.context.close();
+});
+
+test("opening a board and writing on it", async ({ page, browser, people }, testInfo: TestInfo) => {
+  const cls = await setUp(page, people, ["Ana R."]);
+  const [ana] = cls.students;
+  const s = await student(browser, page, people, cls.id, ana!.id, "Sums");
+  await openLiveTab(page, cls.id);
+  await press(page, page.getByRole("button", { name: /^Ana R\..*Open their board$/ }));
+  await expect(page).toHaveURL(new RegExp(`/class/${cls.id}/live/`));
+  await expect(page.locator("[data-help-banner]")).toContainText(
+    "You are writing on Ana R.'s board. Ana R. can see it.",
+  );
+  await expect(button(page, "Add object")).toBeEnabled({ timeout: 30_000 });
+  // Before anything is chosen, so no bar floats over the banner.
+  await helpFits(page, testInfo);
+  await chooseAdd(page, "Rectangle");
+  await expect(s.work.locator('.mc-objects > [data-object-type="shape"]')).toHaveCount(1, { timeout: 15_000 });
+
+  // The work holds it as the teacher's writing.
+  const roster = await api<Roster>(page, "GET", `classes/${cls.id}/students`);
+  expect(roster.students).toHaveLength(1);
+  await press(page, button(page, "Back to all boards"));
+  await expect(heading(page, "Algebra 1")).toBeVisible();
+  await expect(tile(page, "Ana R.").locator('[data-object-type="shape"]')).toHaveCount(1, { timeout: 8000 });
+  await s.context.close();
+});

@@ -41,6 +41,8 @@ function Kept({ board, classId, workId }: { board: Opened; classId: string; work
     banner: (
       <div
         data-help-banner=""
+        role="group"
+        aria-label="Helping"
         className="pointer-events-auto flex flex-wrap items-center justify-center gap-(--mc-size-gap) self-center rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-warn-bg p-2"
       >
         <p className={`m-0 font-bold ${WRAP}`}>{locked ? LOCKED : banner}</p>

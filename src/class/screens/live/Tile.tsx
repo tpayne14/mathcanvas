@@ -79,18 +79,24 @@ export function Tile({
   return (
     <li ref={here} className="flex min-w-0 flex-col gap-1" data-student={tile.studentId} data-presence={tile.presence}>
       {tile.workId ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`${tile.name}: ${PRESENCE[tile.presence]}. Open their board`}
-          className={`flex w-full min-w-0 flex-col items-stretch gap-1 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-2 text-start font-sans text-(length:--mc-text-base) text-fg ${TARGET} ${FOCUS_RING}`}
-        >
-          <span className={`font-bold ${WRAP}`}>{tile.name}</span>
-          <span className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line">
+        // The whole card opens the board: the button's words are the name, and its hit area covers the picture.
+        <div className="relative flex min-w-0 flex-col gap-1 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-2">
+          <button
+            type="button"
+            onClick={onOpen}
+            className={`flex w-full min-w-0 flex-col items-start gap-1 border-0 bg-transparent p-0 text-start font-sans text-(length:--mc-text-base) text-fg after:absolute after:inset-0 after:content-[''] ${TARGET} ${FOCUS_RING}`}
+          >
+            <span className={`font-bold ${WRAP}`}>{tile.name}</span>
+            <State presence={tile.presence} />
+            <span className="sr-only">Open their board</span>
+          </button>
+          <span
+            aria-hidden="true"
+            className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line"
+          >
             {wanted ? <Picture thumbs={thumbs} workId={tile.workId} theme={theme} /> : null}
           </span>
-          <State presence={tile.presence} />
-        </button>
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-1 rounded-(--mc-radius) border-(length:--mc-border-width) border-dashed border-line p-2">
           <span className={`font-bold ${WRAP}`}>{tile.name}</span>
