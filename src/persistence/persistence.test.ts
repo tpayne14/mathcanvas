@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createActions } from "../doc/actions";
 import { createWorkspaceStore } from "../doc/store";
+import { emptyDocument } from "../doc/types";
 import { DocumentFormatError } from "../doc/validate";
-import { exportFileName, parseDocumentFile, serializeDocument } from "./file";
+import { exportFileName, FILE_MAX_BYTES, parseDocumentFile, readBoardFile, serializeDocument } from "./file";
 
 function sampleDoc() {
   const store = createWorkspaceStore();
@@ -166,5 +167,23 @@ describe("export and import", () => {
 
   it("names exported files by date", () => {
     expect(exportFileName(new Date(2026, 10, 9, 8, 5))).toBe("mathcanvas-2026-11-09-0805.mathcanvas.json");
+  });
+});
+
+describe("opening a board file from the device", () => {
+  const file = (size: number, text: () => Promise<string>) => ({ size, text });
+
+  it("refuses one over 50 MB, in words, without reading it", async () => {
+    const read = vi.fn(async () => "{}");
+    await expect(readBoardFile(file(FILE_MAX_BYTES + 1, read))).rejects.toThrow(
+      "It is too big: a board file can be up to 50 MB.",
+    );
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("reads one at the limit", async () => {
+    const read = vi.fn(async () => serializeDocument(emptyDocument()));
+    await expect(readBoardFile(file(FILE_MAX_BYTES, read))).resolves.toBeTruthy();
+    expect(read).toHaveBeenCalled();
   });
 });

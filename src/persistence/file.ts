@@ -3,6 +3,12 @@ import { DocumentFormatError, validateDocument } from "../doc/validate";
 
 export const FILE_FORMAT = "mathcanvas";
 export const FILE_EXTENSION = ".mathcanvas.json";
+/**
+ * The largest board file that is opened: a much bigger one can freeze the tab. A board saved online holds up to 20 MB
+ * (shared/boards.ts, BOARD_BYTES_MAX); written out as a file, indented, it takes more, so this leaves room for that.
+ */
+export const FILE_MAX_MB = 50;
+export const FILE_MAX_BYTES = FILE_MAX_MB * 1024 * 1024;
 
 export interface MathCanvasFile {
   readonly format: typeof FILE_FORMAT;
@@ -28,6 +34,14 @@ export function parseDocumentFile(text: string): WorkspaceDocument {
     throw new DocumentFormatError("This file isn't a MathCanvas file.");
   }
   return validateDocument((data as { document?: unknown }).document);
+}
+
+/** A board file picked on this device. One that is too big is refused before any of it is read. */
+export async function readBoardFile(file: Pick<File, "size" | "text">): Promise<WorkspaceDocument> {
+  if (file.size > FILE_MAX_BYTES) {
+    throw new DocumentFormatError(`It is too big: a board file can be up to ${FILE_MAX_MB} MB.`);
+  }
+  return parseDocumentFile(await file.text());
 }
 
 export function exportFileName(now = new Date()): string {

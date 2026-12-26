@@ -80,7 +80,7 @@ import { backdropDoc, HELP_TITLE, liveDoc, mergeDocs, pageAnnouncement, referenc
 import { pagesOf } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
-import { downloadDocument, parseDocumentFile } from "./persistence/file";
+import { downloadDocument, readBoardFile } from "./persistence/file";
 import {
   rememberedTextSize,
   rememberTextSize,
@@ -1623,7 +1623,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
     event.target.value = "";
     if (!file) return;
     try {
-      const next = parseDocumentFile(await file.text());
+      const next = await readBoardFile(file);
       setFileError("");
       // A file the same as the board changes nothing, so there's no undo step to speak of.
       if (!actions.replaceDocument(next, `Opened ${file.name}`))

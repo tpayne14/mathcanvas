@@ -12,7 +12,7 @@ It is Claude's own reading of the code and its tests, not an independent audit, 
 | V2 Validation and Business Logic        | 6       | 0     | 5      | 0      |
 | V3 Web Frontend Security                | 18      | 0     | 0      | 1      |
 | V4 API and Web Service                  | 4       | 0     | 2      | 4      |
-| V5 File Handling                        | 6       | 1     | 1      | 1      |
+| V5 File Handling                        | 7       | 1     | 0      | 1      |
 | V6 Authentication                       | 11      | 2     | 4      | 18     |
 | V7 Session Management                   | 9       | 2     | 6      | 1      |
 | V8 Authorization                        | 6       | 0     | 1      | 0      |
@@ -25,7 +25,7 @@ It is Claude's own reading of the code and its tests, not an independent audit, 
 | V15 Secure Coding and Architecture      | 9       | 1     | 3      | 0      |
 | V16 Security Logging and Error Handling | 13      | 1     | 2      | 0      |
 | V17 WebRTC                              | 0       | 0     | 0      | 7      |
-| **All 253**                             | **133** | **8** | **40** | **72** |
+| **All 253**                             | **134** | **8** | **39** | **72** |
 
 ## Fixed in this check
 
@@ -43,6 +43,7 @@ Their numbers are left out of the list below.
 
 - (16) **CodeQL and Gitleaks** run on every push (`.github/workflows/security.yml`; the history was scanned with that version of Gitleaks: no secrets found). Still for the owner: GitHub's own secret scanning and push protection are off in the repository's settings.
 - (9) **The storage limit can't be stepped around:** where a class has no teacher, its students' work (and the class, for the 100-class limit) counts toward its co-teacher (2.3.2).
+- (19) **A board file opened from the device** may be at most 50 MB, refused in words before it is read (5.2.1). The LaTeX command allowlist part of 1.2.8 is unchanged (its output is filtered).
 
 ## Open, for the owner
 
@@ -66,7 +67,6 @@ Sizes: **S** under a day, **M** a few days, **L** more.
 | 15  | **Nobody is alerted, and logs sit in one place.** An attack would be seen only if someone looks. (16.4.2, 16.4.3)                                                                                                                                                                                                                              | A Cloudflare alert on error and `429` spikes, or send Workers Logs to a second service (which the privacy notice must then name).                         | M               |
 | 17  | **Some limits can be passed by a little** when two requests arrive at once (roster, staff, goal links, classes taught). No one gains access by it. (2.3.4)                                                                                                                                                                                     | Put the count inside the inserting statement, as the storage limits do.                                                                                   | S               |
 | 18  | **The rules aren't written in one place** (input rules, related fields, business limits, which fields each role sees), so a change can miss one. (2.1, 8.1.2)                                                                                                                                                                                  | One page listing them, pointing at `shared/`.                                                                                                             | S               |
-| 19  | **A board file opened from the device has no size limit**, so a huge one can freeze the tab (only the person opening it is affected). The LaTeX typed in has no command allowlist; its output is filtered. (5.2.1, 1.2.8)                                                                                                                      | A size limit on opening a file.                                                                                                                           | S               |
 
 ## Every requirement
 
@@ -159,17 +159,17 @@ Sizes: **S** under a day, **M** a few days, **L** more.
 
 ### V5 File Handling
 
-| Id    | L   | Requirement, in short                       | Result   | Why, and where                                                                                                                                               |
-| ----- | --- | ------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 5.1.1 | 2   | Upload types, sizes and handling documented | Pass     | `server/README.md`, "Boards saved online" (types, 20 MB, refusal, served to be saved).                                                                       |
-| 5.2.1 | 1   | Only sizes that can be processed            | Partly   | Server: 20 MB body cap, read no further (`app.ts` `readBody`), 1 GB a teacher. A board file opened on the device has no size limit. `server/src/app.ts:119`. |
-| 5.2.2 | 1   | Content matches the type                    | Pass     | First bytes checked (`pictures.ts` `pictureType`; `boards.test.ts`); Yjs updates must decode. `server/src/pictures.ts:10`.                                   |
-| 5.2.3 | 2   | Compressed files limited before unpacking   | N/A      | The app unpacks no archives from input.                                                                                                                      |
-| 5.3.1 | 1   | Uploads never run as code                   | Pass     | Kept in a private R2 bucket or a room's SQLite, served only as images or bytes.                                                                              |
-| 5.3.2 | 1   | Paths from the server's own ids             | Pass     | R2 keys are a server id and a checked client id (`shared/boards.ts` `isClientId`: letters, digits, `_`, `-`). `shared/boards.ts:40`.                         |
-| 5.4.1 | 2   | File names ignored or fixed                 | Pass     | Fixed names only: `class-list.csv`, `picture.png` and so on (`routes/classes.ts`, `pictures.ts`; `boards.test.ts`). `server/src/pictures.ts:95`.             |
-| 5.4.2 | 2   | Served names encoded                        | Pass     | As 5.4.1: no name from input.                                                                                                                                |
-| 5.4.3 | 2   | Uploads scanned for malware                 | **Fail** | No scanning. Only images that pass the first-bytes check are kept (open item 7).                                                                             |
+| Id    | L   | Requirement, in short                       | Result   | Why, and where                                                                                                                                                                                                                  |
+| ----- | --- | ------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 5.1.1 | 2   | Upload types, sizes and handling documented | Pass     | `server/README.md`, "Boards saved online" (types, 20 MB, refusal, served to be saved).                                                                                                                                          |
+| 5.2.1 | 1   | Only sizes that can be processed            | Pass     | Server: 20 MB body cap, read no further (`app.ts` `readBody`), 1 GB a teacher. A board file opened on the device: 50 MB, refused before it is read (`src/persistence/file.ts`; `persistence.test.ts`). `server/src/app.ts:119`. |
+| 5.2.2 | 1   | Content matches the type                    | Pass     | First bytes checked (`pictures.ts` `pictureType`; `boards.test.ts`); Yjs updates must decode. `server/src/pictures.ts:10`.                                                                                                      |
+| 5.2.3 | 2   | Compressed files limited before unpacking   | N/A      | The app unpacks no archives from input.                                                                                                                                                                                         |
+| 5.3.1 | 1   | Uploads never run as code                   | Pass     | Kept in a private R2 bucket or a room's SQLite, served only as images or bytes.                                                                                                                                                 |
+| 5.3.2 | 1   | Paths from the server's own ids             | Pass     | R2 keys are a server id and a checked client id (`shared/boards.ts` `isClientId`: letters, digits, `_`, `-`). `shared/boards.ts:40`.                                                                                            |
+| 5.4.1 | 2   | File names ignored or fixed                 | Pass     | Fixed names only: `class-list.csv`, `picture.png` and so on (`routes/classes.ts`, `pictures.ts`; `boards.test.ts`). `server/src/pictures.ts:95`.                                                                                |
+| 5.4.2 | 2   | Served names encoded                        | Pass     | As 5.4.1: no name from input.                                                                                                                                                                                                   |
+| 5.4.3 | 2   | Uploads scanned for malware                 | **Fail** | No scanning. Only images that pass the first-bytes check are kept (open item 7).                                                                                                                                                |
 
 ### V6 Authentication
 
