@@ -251,6 +251,12 @@ The warnings of 1 and 24 August, deletion on 31 August, downloads, the access lo
 
 The administrator's document, the drafts for a lawyer, and the check against OWASP ASVS level 2. Before the pilot.
 
+**The plan (26 December 2026).** Three builders side by side:
+
+- **S1a. The administrator's review document (G1):** `docs/admin-review.md` and a printable page in the app (`/class/about-for-schools`, reachable from the page without a license and the school page): what MathCanvas does, what is stored and for how long, who can read it (plainly: the server can, under section 0's design), where it is hosted, the vendors, security, accessibility, contact. Every claim checked against the code, with the place it is true.
+- **S1b. Drafts for a lawyer (G2):** `docs/legal/` privacy policy, terms, data-privacy agreement (for a school), retention policy and incident plan, each marked "Draft, not reviewed by a lawyer" at the top, written from what the code does, US-only but to the strictest rules (COPPA, FERPA, state student-privacy laws), with a list of questions for the lawyer.
+- **S1c. Security check (G3):** `docs/asvs-check.md`, every OWASP ASVS 5.0 level 2 requirement that applies, with pass, fail or not applicable and where in the code; fixes for failures that are small, the rest listed for the owner. Nothing about end-to-end keys.
+
 ### Loose end: the largest sizes
 
 Done: where the floating rows run out of room they become two trays that wrap and scroll up and down, with the Board panel between them (`src/ui/shell/useCramped.ts`); `e2e/largest-sizes.spec.ts` runs the layout check on the board at the plan's sizes. The check also covers the pen in hand (color swatches are now as big as any target) and Settings at 360x640, and the review board, the student's work board and the replay run the whole `checkScreen` (a Board panel open over a tool's style bar now stops above it, and a board that is only watched has no bar over a selection).

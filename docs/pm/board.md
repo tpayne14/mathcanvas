@@ -37,7 +37,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-Nothing.
+- **Phase 3, S1: papers and safety**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Planned in the handoff as S1a (the administrator's document), S1b (drafts for a lawyer), S1c (the ASVS level 2 check).
 
 ---
 
