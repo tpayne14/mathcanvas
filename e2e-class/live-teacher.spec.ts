@@ -1,9 +1,8 @@
 // The teacher's Live tab (handoff step L2a): the wall of boards, who is stuck or away, what the teacher does to every
 // screen, and helping on one board. Keyboard alone on the teacher's screens. Made-up names only.
-import { request, type APIRequestContext, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { request, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { NOTICE_VERSION } from "../shared/join";
-import { chooseAdd, expectAccessible } from "../e2e/helpers";
-import { findLayoutProblems } from "../scripts/check-overlap.mjs";
+import { chooseAdd } from "../e2e/helpers";
 import type { BenchSet } from "../server/test/bench/types";
 import {
   api,
@@ -71,31 +70,6 @@ async function setUp(page: Page, people: BenchSet, names: string[]) {
 
 const state = (room: Page) =>
   room.evaluate(() => JSON.parse(document.body.dataset.room ?? "null") as Record<string, never>);
-
-/**
- * The help board: axe in every theme, and its own banner clear of everything at the plan's sizes. The board's other
- * loose ends at those sizes are the handoff's ("the largest sizes"), as for the review board.
- */
-async function helpFits(page: Page, testInfo: TestInfo) {
-  const html = page.locator("html");
-  for (const theme of ["dark", "high-contrast", "light"]) {
-    await html.evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
-    await expectAccessible(page, testInfo, `live-help-${theme}`);
-  }
-  const before = page.viewportSize()!;
-  for (const width of [360, 768, 1366]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const scale of ["1", "2"]) {
-      await html.evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
-      const problems = ((await findLayoutProblems(page)) as string[]).filter((p) =>
-        /You are writing|all boards/i.test(p.split(" by <")[0]!),
-      );
-      expect(problems, `the help board at ${width} wide, text ${scale}00%`).toEqual([]);
-    }
-  }
-  await html.evaluate((el) => el.style.removeProperty("--mc-text-scale"));
-  await page.setViewportSize(before);
-}
 
 test("the wall shows who is working, stuck and away, and a student's drawing arrives", async ({
   page,
@@ -214,7 +188,7 @@ test("pause, tools, show my board, show without a name and a quick question", as
   await s.context.close();
 });
 
-test("opening a board and writing on it", async ({ page, browser, people }, testInfo: TestInfo) => {
+test("opening a board and writing on it", async ({ page, browser, people }, testInfo) => {
   const cls = await setUp(page, people, ["Ana R."]);
   const [ana] = cls.students;
   const s = await student(browser, page, people, cls.id, ana!.id, "Sums");
@@ -225,10 +199,11 @@ test("opening a board and writing on it", async ({ page, browser, people }, test
     "You are writing on Ana R.'s board. Ana R. can see it.",
   );
   await expect(button(page, "Add object")).toBeEnabled({ timeout: 30_000 });
-  // Before anything is chosen, so no bar floats over the banner.
-  await helpFits(page, testInfo);
+  await checkScreen(page, testInfo, "live-help");
   await chooseAdd(page, "Rectangle");
   await expect(s.work.locator('.mc-objects > [data-object-type="shape"]')).toHaveCount(1, { timeout: 15_000 });
+  // With something chosen, its style bar and handles are up too.
+  await checkScreen(page, testInfo, "live-help-selected");
 
   // The work holds it as the teacher's writing.
   const roster = await api<Roster>(page, "GET", `classes/${cls.id}/students`);
@@ -236,6 +211,44 @@ test("opening a board and writing on it", async ({ page, browser, people }, test
   await press(page, button(page, "Back to all boards"));
   await expect(heading(page, "Algebra 1")).toBeVisible();
   await expect(tile(page, "Ana R.").locator('[data-object-type="shape"]')).toHaveCount(1, { timeout: 8000 });
+  await s.context.close();
+});
+
+test("answers show on the wall, and handed in work opens locked", async ({ page, browser, people }, testInfo) => {
+  await signedIn(page, people, "staff");
+  const cls = await schoolClass(page, people, "Algebra 1", ["Ana R."]);
+  await giveWithBoxes(page, cls.id, { title: "Sums", questions: SUM, settings: { changeAfterHandIn: false } });
+  const s = await student(browser, page, people, cls.id, cls.students[0]!.id, "Sums");
+  await openLiveTab(page, cls.id);
+  const answers = tile(page, "Ana R.").getByRole("list", { name: "Ana R.'s answers" });
+  await expect(tile(page, "Ana R.").locator('[data-object-type="question"]').first()).toBeAttached();
+  await expect(answers).toHaveCount(0);
+
+  const card = s.work.getByRole("region", { name: "Question 1", exact: true });
+  const box = card.getByRole("textbox", { name: "Your answer" });
+  await box.focus();
+  await expect(box).toBeFocused();
+  await s.work.keyboard.type("5");
+  await expect(card.locator("math-field")).toHaveJSProperty("value", "5");
+  await expect(answers).toContainText("Question 1: 5", { timeout: 8000 });
+  // In the box on the small board too.
+  await expect(tile(page, "Ana R.").locator('[data-math="question"]')).toContainText("5");
+  await checkScreen(page, testInfo, "live-wall-answers");
+
+  await press(s.work, button(s.work, "Hand in"));
+  await press(
+    s.work,
+    s.work.getByRole("dialog", { name: "Hand in now?" }).getByRole("button", { name: "Yes, hand in" }),
+  );
+  await expect(button(s.work, "Hand in")).toHaveCount(0);
+  await press(page, page.getByRole("button", { name: /^Ana R\..*Open their board$/ }));
+  await expect(page.locator("[data-help-banner]")).toHaveText("This work is handed in, so it can't be changed.");
+  await expect(button(page, "Back to all boards")).toBeVisible();
+  // The board is read-only: what is asked for isn't put on it.
+  await expect(page.locator('.mc-objects [data-object-type="question"]')).toHaveCount(1);
+  await chooseAdd(page, "Rectangle");
+  await expect(page.locator('.mc-objects [data-object-type="shape"]')).toHaveCount(0);
+  await checkScreen(page, testInfo, "live-help-locked");
   await s.context.close();
 });
 

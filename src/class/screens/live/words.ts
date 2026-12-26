@@ -13,8 +13,10 @@ export const CONNECTING = "Connecting to the class…";
 export const CONNECTED = "Connected.";
 
 export const HELPING = (name: string) => `You are writing on ${name}'s board. ${name} can see it.`;
-export const LOCKED =
-  "This work is handed in and locked, so nothing more can be written on it. Send it back to unlock it.";
+export const SHUT = {
+  handed_in: "This work is handed in, so it can't be changed.",
+  time: "Time is up on this work, so it can't be changed.",
+};
 
 export const ASK_KINDS = [
   { value: "short", label: "Short answer" },

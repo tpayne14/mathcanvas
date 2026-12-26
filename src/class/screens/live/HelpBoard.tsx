@@ -3,6 +3,7 @@
  * they see it as it is written; the server records who wrote it. Nothing tells the student the teacher is only looking.
  */
 import { useEffect, useState } from "react";
+import { useStore } from "zustand";
 import { LayoutGrid, ClipboardCheck } from "lucide-react";
 import { App, type BoardKeeper } from "../../../App";
 import { announce } from "../../../a11y/announcer";
@@ -19,11 +20,12 @@ import { SaveMark } from "../marking/SaveMark";
 import { boardSaveMark, teacherMarkWords } from "../marking/words";
 import { createQuestionSlot } from "../questions/slot";
 import { Go, Problem, Screen, WRAP } from "../ui";
-import { HELPING, LOCKED } from "./words";
+import { HELPING, SHUT } from "./words";
 
 function Kept({ board, classId, workId }: { board: Opened; classId: string; workId: string }) {
   const status = useStatus(board.sync);
-  const locked = status.server === "locked";
+  // Said when it opens; a refusal means it locked since.
+  const why = useStore(board.shut, (s) => s.why) ?? (status.server === "locked" ? "handed_in" : null);
   useEffect(() => {
     setQuestionSlot(
       createQuestionSlot(board.set, { theirs: true, note: (id) => teacherMarkWords(board.work.marks[id]) }),
@@ -31,24 +33,20 @@ function Kept({ board, classId, workId }: { board: Opened; classId: string; work
     return () => setQuestionSlot(null);
   }, [board]);
   const banner = HELPING(board.studentName);
-  useEffect(() => announce(banner), [banner]);
-  useEffect(() => {
-    if (locked) announce(LOCKED);
-  }, [locked]);
+  const said = why ? SHUT[why] : banner;
+  useEffect(() => announce(said), [said]);
   const back = () => navigate({ name: "live", classId });
   const keeper: BoardKeeper = {
-    help: true,
+    help: !why,
     banner: (
-      <div
+      <p
         data-help-banner=""
-        role="group"
-        aria-label="Helping"
-        className="pointer-events-auto flex flex-wrap items-center justify-center gap-(--mc-size-gap) self-center rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-warn-bg p-2"
+        className={`pointer-events-auto m-0 self-center rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-warn-bg p-2 text-center font-bold ${WRAP}`}
       >
-        <p className={`m-0 font-bold ${WRAP}`}>{locked ? LOCKED : banner}</p>
-        <Button onClick={back}>Back to all boards</Button>
-      </div>
+        {said}
+      </p>
     ),
+    controls: <Button onClick={back}>Back to all boards</Button>,
     note: <SaveNote board={board.sync} />,
     warning: <SaveMark state={boardSaveMark(status)} trouble={null} />,
     menuItems: [
