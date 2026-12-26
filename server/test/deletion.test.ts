@@ -98,6 +98,7 @@ async function setUp() {
   await kid.send("POST", `/api/work/${workId}/pictures?id=picture-0000001`, png);
   await tess.browser.send("PUT", `/api/work/${workId}/marks`, { marks: [{ questionId: null, comment: "Zebedee" }] });
   await tess.browser.get(`/api/work/${workId}`);
+  await tess.browser.post(`/api/classes/${made.id}/live/pause`, { paused: true, words: "" });
   return { org, tess, made, sam: sam!, lee: lee!, workId, given: given.id, assignment: assignment.id };
 }
 
@@ -149,6 +150,7 @@ describe("deleting", () => {
     expect(await mentions(made.id, "Unmistakable", sam.id, "Zebedee")).toEqual([]);
     expect(await mentions(lee.id)).toEqual(["enrollments.student_id", "students.id"]);
     for (const table of [
+      "class_pauses",
       "givens",
       "given_keys",
       "works",

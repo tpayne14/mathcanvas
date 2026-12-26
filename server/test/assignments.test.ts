@@ -612,6 +612,61 @@ describe("a test", () => {
     expect((await review(samWork)).results[qid("number")]!.verdict).toBe("right");
   });
 
+  it("stops its clock while the class is paused, and adds the time back", async () => {
+    const { samWork } = await setUp({ settings: timed });
+    await open(sam.browser, samWork);
+    const pause = async (paused: boolean) =>
+      ok(await tess.browser.post(`/api/classes/${klass}/live/pause`, { paused, words: "" }));
+    const pauses = async () =>
+      (await school.db.prepare("SELECT started_at, ended_at FROM class_pauses WHERE class_id = ?1").bind(klass).all())
+        .results as { started_at: number; ended_at: number | null }[];
+    // Twice: one pause.
+    await pause(true);
+    await pause(true);
+    expect(await pauses()).toEqual([{ started_at: expect.any(Number), ended_at: null }]);
+    // As if opened 20 minutes ago and paused one minute in.
+    await openedAgo(samWork, 20 * minute);
+    await school.db.prepare("UPDATE class_pauses SET started_at = ?1").bind(Date.now() - 19 * minute).run();
+    const stopped = await see(sam.browser, samWork);
+    expect(stopped.locked).toBe(false);
+    expect(Math.abs(stopped.timeLeft! - 9 * minute)).toBeLessThan(5_000);
+    await send(sam.browser, samWork, right());
+    let seen = await review(samWork);
+    expect([seen.results[qid("number")]!.verdict, seen.afterTime]).toEqual(["right", false]);
+    expect((await push(sam.browser, samWork, "while paused")).status).toBe(200);
+    await pause(false);
+    await pause(false);
+    expect(await pauses()).toEqual([{ started_at: expect.any(Number), ended_at: expect.any(Number) }]);
+    expect(Math.abs((await see(sam.browser, samWork)).timeLeft! - 9 * minute)).toBeLessThan(5_000);
+    // A second pause adds to the first. The 9 minutes, and the half minute, then run out.
+    await openedAgo(samWork, 40 * minute);
+    await school.db
+      .prepare("UPDATE class_pauses SET started_at = ?1, ended_at = ?2")
+      .bind(Date.now() - 39 * minute, Date.now() - 20 * minute)
+      .run();
+    await school.db
+      .prepare("INSERT INTO class_pauses VALUES (?1, ?2, ?3)")
+      .bind(klass, Date.now() - 15 * minute, Date.now() - 5 * minute)
+      .run();
+    // 40 minutes since the start, 29 of them paused: 10 minutes and the half minute are over.
+    const over = await see(sam.browser, samWork);
+    expect([over.locked, over.timeLeft]).toEqual([true, 0]);
+    // A pause after the end gives nothing back.
+    await pause(true);
+    expect((await see(sam.browser, samWork)).locked).toBe(true);
+    seen = await review(samWork);
+    expect(seen.results[qid("number")]!.verdict).toBe("right");
+  });
+
+  it("ends a pause with the class", async () => {
+    await setUp({ settings: timed });
+    ok(await tess.browser.post(`/api/classes/${klass}/live/pause`, { paused: true, words: "" }));
+    const { version } = ok<{ version: number }>(await tess.browser.get(`/api/classes/${klass}`));
+    ok(await tess.browser.post(`/api/classes/${klass}/end`, { version }));
+    const open = await school.db.prepare("SELECT COUNT(*) AS n FROM class_pauses WHERE ended_at IS NULL").first("n");
+    expect(open).toBe(0);
+  });
+
   it("is locked once handed in: later answers, hand-ins and drawing change nothing", async () => {
     const { samWork } = await setUp({ settings: { test: { minutes: null } } });
     await open(sam.browser, samWork);

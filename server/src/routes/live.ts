@@ -114,7 +114,9 @@ export const liveRoutes: readonly Route[] = [
       });
     },
   },
-  staffChange("pause", parsePause, (context, { paused, words }) => room(context).pause(paused, words)),
+  staffChange("pause", parsePause, (context, { paused, words }) =>
+    room(context).pause(context.params.classId!, paused, words),
+  ),
   staffChange("tools", parseTools, (context, tools) => room(context).setTools(tools)),
   staffChange("question", parseAsk, (context, { question }) => room(context).ask(question)),
   staffChange("clear-stuck", parseClearStuck, (context, { studentId }) => room(context).setStuck(studentId, false)),

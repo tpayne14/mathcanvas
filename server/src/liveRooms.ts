@@ -6,6 +6,7 @@
  * closed within the hour.
  */
 import type { Env } from "./env";
+import { recordPause } from "./pauses";
 import { hashToken } from "./sessions";
 import { classRoomFor, type Who } from "./rooms";
 
@@ -37,8 +38,14 @@ export async function disconnectEverywhere(env: Env, who: Who): Promise<void> {
   await disconnect(env, who, await classesOf(env.DB, who));
 }
 
-/** Everyone's sockets: the class has ended. */
+/** Everyone's sockets: the class has ended, and a pause with it. */
 export async function disconnectClass(env: Env, classId: string): Promise<void> {
+  if (await recordPause(env.DB, classId, false, Date.now())) {
+    // Its room says so too.
+    await classRoomFor(env, classId)
+      .pause(classId, false, "")
+      .catch(() => {});
+  }
   await classRoomFor(env, classId)
     .disconnectAll()
     .catch(() => {});
