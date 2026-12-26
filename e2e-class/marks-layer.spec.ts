@@ -2,8 +2,20 @@
 // sees them over theirs once they may, can't touch them, and hears them named. Found by role and name.
 import type { Page, TestInfo } from "@playwright/test";
 import { boardElement, chooseAdd, dragOnCanvas, expectAccessible, openList, outlineItems } from "../e2e/helpers";
-import { findLayoutProblems } from "../scripts/check-overlap.mjs";
-import { api, button, expect, heading, link, press, schoolClass, signedIn, signedInStudent, test } from "./helpers";
+import {
+  api,
+  button,
+  checkMenu,
+  checkScreen,
+  expect,
+  heading,
+  link,
+  press,
+  schoolClass,
+  signedIn,
+  signedInStudent,
+  test,
+} from "./helpers";
 import { giveWithBoxes } from "./workHelpers";
 
 const SUM = [{ prompt: "What is two and three?", answer: "5" }];
@@ -71,36 +83,13 @@ async function openTheirBoard(page: Page, marking: string) {
   ).toBeAttached();
 }
 
-/**
- * The review page: axe in every theme with the list open, and what is its own (the words and the way back, in the
- * menu) with nothing overlapping or cut off at the narrowest width and the largest text. The board's other loose ends
- * at those sizes are the handoff's ("the largest sizes").
- */
+/** The review page whole (axe in every theme, the layout check), then what its menu says of the marks. */
 async function reviewFits(page: Page, testInfo: TestInfo) {
-  const html = page.locator("html");
-  for (const theme of ["dark", "high-contrast", "light"]) {
-    await html.evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
-    await expectAccessible(page, testInfo, `marks-review-${theme}`);
-  }
-  const size = page.viewportSize()!;
+  await checkScreen(page, testInfo, "marks-review");
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByTestId("main-menu").getByRole("button", { name: "Marking", exact: true })).toBeVisible();
-  for (const width of [360, 768, 1366]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const scale of ["1", "2"]) {
-      await html.evaluate((el, scale) => el.style.setProperty("--mc-text-scale", scale), scale);
-      const problems = ((await findLayoutProblems(page)) as string[]).filter(
-        // The open menu lies over the board's own controls and drawing, as any menu does: those aren't its overlaps.
-        (p) =>
-          /kept apart|Marking|Saved online/.test(p.split(" by <")[0]!) &&
-          !/and picture <svg|"(Zoom|Undo|Redo|Reset zoom)|text "100"/.test(p),
-      );
-      expect(problems, `the review page at ${width} wide, text ${scale}00%`).toEqual([]);
-    }
-  }
-  await html.evaluate((el) => el.style.removeProperty("--mc-text-scale"));
-  await page.setViewportSize(size);
   await page.keyboard.press("Escape");
+  await checkMenu(page, "the review page's menu");
 }
 
 const saved = async (page: Page) => {
@@ -212,6 +201,8 @@ test("a teacher's sticker, added from the + menu by keyboard, is named to the st
   await openList(page);
   await expect(outlineItems(page)).toHaveText([/Sticker: Good effort/]);
   await saved(page);
+  // Colors fade on a change of theme; checked half way they aren't any theme's.
+  await page.locator("html").evaluate((el) => el.setAttribute("data-motion", "reduce"));
   for (const theme of ["dark", "high-contrast", "light"]) {
     await page.locator("html").evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
     await expectAccessible(page, testInfo, `sticker-teacher-${theme}`);
@@ -234,6 +225,7 @@ test("a teacher's sticker, added from the + menu by keyboard, is named to the st
   await expect(student.locator('#outline [role="option"]').filter({ hasText: "Sticker" })).toHaveCount(0);
   await expect(reference(student)).toHaveCount(1);
   expect(await types(student, own(student))).toEqual(before);
+  await student.locator("html").evaluate((el) => el.setAttribute("data-motion", "reduce"));
   for (const theme of ["dark", "high-contrast", "light"]) {
     await student.locator("html").evaluate((el, theme) => ((el as HTMLElement).dataset.theme = theme), theme);
     await expectAccessible(student, testInfo, `sticker-student-${theme}`);

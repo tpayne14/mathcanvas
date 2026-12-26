@@ -37,7 +37,7 @@ Nothing at the moment. The prototype is approved (A2, 24 December 2026). The Pha
 
 ## In progress
 
-- **Phase 3: the swatches and Settings switch at the largest sizes, and the review board's full layout check (in progress), then L2 (live screens)**, claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
+- **Phase 3, L2: the live screens** (the teacher's Live tab, the student's side), claimed 26 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr). Loose ends: the swatches and a Settings switch at the largest sizes, the review board's full layout check, voice "read board" and printing with the teacher's marks, replay's answers at each step; flaky: `e2e-class/join.spec.ts` (class code, "Nobody is waiting.") and `e2e/tile-mode.spec.ts` (the bank screenshot's outline).
 
 ---
 
@@ -54,6 +54,8 @@ From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet su
 ---
 
 ## Done
+
+- **The last of the largest sizes** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): color swatches the same target size as other buttons at every size (compact swatches grow from 28 to 40 px, accessible ones from 44 to 56 px); the Settings panel and dialog fit at 360 wide with 200% text; the review board, the student's work board and replay pass the full layout check. Still shaky now and then: `e2e-class/student-work.spec.ts` "practice checked right away" ("That's right"), and an axe contrast finding in `e2e-class/questions.spec.ts:444` caught mid-fade.
 
 - **Phase 3, L1: the live server** (26 December 2026, session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): live sockets that only say "something changed" (content still comes over HTTP through the same rules), so boards, a student's work and the teacher's marks show on another screen within a moment; and each class's live room (pause, math tools, showing the teacher's board or a student's work without a name, I'm stuck, who is away, a quick question; who is stuck or away and the answers are never stored). Losing a right closes the socket. No screens yet (L2). Nothing deployed.
 
