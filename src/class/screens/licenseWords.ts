@@ -10,6 +10,7 @@ export const LICENSE = {
   demo: "Try the demo class",
   demoNote: "Free, with made-up students.",
   signIn: "Already have classes? Sign in",
+  forSchools: "For school administrators: what MathCanvas stores and who can see it",
 } as const;
 
 export const DEMO = {

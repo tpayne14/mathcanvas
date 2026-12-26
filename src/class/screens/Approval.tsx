@@ -80,52 +80,21 @@ export function Approval({ me, organizationId }: { me: MeBody; organizationId: s
   );
 }
 
-const SECTIONS: [string, string][] = [
-  [
-    "What it does",
-    "MathCanvas is a math whiteboard. With classes, teachers give assignments, see class work, keep goals and make progress reports.",
-  ],
-  [
-    "What is stored",
-    "For a student: a display name, their class work, supports, goals and data. No email, birthday or address. For a teacher: name, email and the sign-in provider's account number.",
-  ],
-  [
-    "How long",
-    "A class is deleted on August 31, with warnings on August 1 and August 24. A student's goals and reports are deleted with their last class. A teacher who needs to keep something downloads it first. Deleted data can stay recoverable for up to 30 days.",
-  ],
-  [
-    "Who can read it",
-    "The student's teachers and aides, and a case manager for linked students. The server can read what it stores.",
-  ],
-  ["Where", "Stored in the United States."],
-  [
-    "Vendors",
-    "Cloudflare (hosting and storage), Google (teacher sign-in), and a payment company for purchases, which gets no student data.",
-  ],
-  [
-    "Security",
-    "Encrypted in transit and at rest, with access rules enforced by the server. We check it ourselves; an outside security test is done when a school or district asks for one.",
-  ],
-  ["Accessibility", "Keyboard, screen reader, switch, eye gaze and voice support, text to 200% and large buttons."],
-  ["Contact", "To be filled in."],
-];
-
+/** A short summary; the document itself is one, at /class/about-for-schools (docs/admin-review.md). */
 export function ApprovalDocument() {
   return (
-    <Screen heading="MathCanvas: information for school review">
+    <Screen heading="A document for your administrator">
       <p className="text-muted">Draft: not yet checked by a lawyer.</p>
-      <p data-print="hide" className="flex flex-wrap gap-(--mc-size-gap)">
-        <Button variant="primary" onClick={() => window.print()}>
-          Print or save as PDF
-        </Button>
+      <p>
+        It says what MathCanvas stores about students and staff, how long it is kept, who can see it and which other
+        companies are involved, including the browser's speech services for voice input and read aloud.
+      </p>
+      <p>
+        <Go to={{ name: "about-for-schools" }}>Read or print the document</Go>
+      </p>
+      <p className="flex flex-wrap gap-(--mc-size-gap)">
         <Button onClick={() => window.history.back()}>Back</Button>
       </p>
-      {SECTIONS.map(([heading, words]) => (
-        <section key={heading}>
-          <h2 className="text-(length:--mc-text-lg)">{heading}</h2>
-          <p>{words}</p>
-        </section>
-      ))}
     </Screen>
   );
 }

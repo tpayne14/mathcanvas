@@ -76,6 +76,11 @@ test("a school's admin invites and removes people", async ({ page, people, brows
   const list = page.getByRole("list", { name: "People" });
   await expect(list.getByRole("listitem")).toHaveCount(4);
   await checkScreen(page, testInfo, "school");
+  // What to read, or print, before approving it.
+  await press(page, link(page, /^What MathCanvas stores/));
+  await expect(heading(page, "MathCanvas: information for school review")).toBeFocused();
+  await page.goBack();
+  await expect(list.getByRole("listitem")).toHaveCount(4);
 
   const email = people.people.stranger.person.email!;
   await type(page, page.getByLabel("Email address"), "not an address");

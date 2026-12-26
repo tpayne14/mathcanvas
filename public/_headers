@@ -8,7 +8,7 @@
   # data: fonts are small math fonts built into the stylesheet (no request is made for them).
   # data: and blob: images are pictures on the board, kept inside the board itself and read in this page (never fetched).
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  # The microphone is for voice input, on this site only, and only while the student holds the mic.
+  # The microphone is for voice input, on this site only, and only while voice input or a mic test is on.
   Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
