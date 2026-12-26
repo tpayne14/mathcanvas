@@ -121,7 +121,7 @@ import {
   type Box as GroupBox,
 } from "./groupResize";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
-import { withReference } from "./reference";
+import { pictured, withReference } from "./reference";
 import {
   flipChanges,
   geometryGridChange,
@@ -442,10 +442,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const el = board.current;
     const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
     if (!el || !svg) return;
-    const { document: doc, selection } = latest.current;
-    const objects = copiedObjects(doc, selection);
+    const { document: doc, selection, backdrop, overlay } = latest.current;
+    const chosen = selection.some((id) => doc.objects[id]);
+    // The whole board is copied as it is seen, with what is drawn under and over it.
+    const objects = chosen ? copiedObjects(doc, selection) : pictured(doc, backdrop, overlay);
     if (!objects.length) return;
-    const what = selection.some((id) => doc.objects[id]) ? "selection" : "canvas";
+    const what = chosen ? "selection" : "canvas";
     const picture = boardPicture(objects, svg, el).then((p) => {
       if (!p) throw new Error("Nothing to copy.");
       return p;
@@ -3021,13 +3023,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
         if (!el || !svg) return null;
         const { document: doc, backdrop, overlay } = latest.current;
-        const all = [backdrop, doc, overlay].flatMap((part) => (part ? part.order.map((id) => part.objects[id]) : []));
-        return boardPicture(
-          all.filter((o): o is DocObject => Boolean(o) && !(options?.withoutStudents && o!.byStudent)),
-          svg,
-          el,
-          { printQuestions: true },
-        );
+        return boardPicture(pictured(doc, backdrop, overlay, options), svg, el, { printQuestions: true });
       },
       edit: (id) => startTextEdit.current(id) !== false,
       newText: (at) => startTextEdit.current(null, at) !== false,

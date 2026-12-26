@@ -6,7 +6,7 @@ import { marksSpeech, referenceOn } from "../../doc/pages";
 import { DEFAULT_PAGE_ID, emptyDocument, type DocObject, type WorkspaceDocument } from "../../doc/types";
 import { axeViolations } from "../../test/axe";
 import type { CanvasViewProps } from "../types";
-import { withReference } from "./reference";
+import { pictured, withReference } from "./reference";
 import SvgCanvas from "./SvgCanvas";
 
 vi.mock("../../math/mathlive-setup", () => ({ plainLetters: () => {} }));
@@ -46,6 +46,26 @@ describe("withReference", () => {
     const { drawn, inertIds } = withReference(docOf(mine), null, docOf(mine, note));
     expect(drawn.order).toEqual(["mine", "note"]);
     expect(inertIds!.has("mine")).toBe(false);
+  });
+});
+
+describe("what a picture of the whole board holds", () => {
+  const ids = (objects: DocObject[]) => objects.map((o) => o.id);
+  const theirs = { ...below, byStudent: true } as DocObject;
+  const own = { ...mine, byStudent: true } as DocObject;
+
+  it("is everything drawn, as seen: the student's work under, or the teacher's marks over", () => {
+    expect(ids(pictured(docOf(own), null, docOf(note, pen)))).toEqual(["mine", "note", "pen"]);
+    expect(ids(pictured(docOf(note), docOf(theirs), null))).toEqual(["below", "note"]);
+    expect(ids(pictured(docOf(mine), null, null))).toEqual(["mine"]);
+    expect(ids(pictured(docOf(mine), null, docOf(mine, note)))).toEqual(["mine", "note"]);
+  });
+
+  it("has no student's work and no marks on a blank worksheet", () => {
+    expect(ids(pictured(docOf(own, pen), docOf(below), docOf(note), { withoutStudents: true }))).toEqual([
+      "below",
+      "pen",
+    ]);
   });
 });
 
