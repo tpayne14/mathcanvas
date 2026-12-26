@@ -75,7 +75,7 @@ Keep this section true: it is changed in the same push as the work it describes.
 - The published pages (teacher roadmap, prototypes) belong to the first account, and the other can't update them. It changes the files in `docs/` as usual and adds a line under "To republish" below.
 - A conversation's memory, scratch files and running subagents don't carry over. Nothing that matters may live only there.
 
-**To republish** (by the account that owns the pages): the teacher page, `docs/roadmap-teachers.html`, to https://claude.ai/artifact/UJRHxAXYuovsUPzeN93r8L (changed 25 December 2026 for Q3 and Q4: "Built and tested so far" in Phase 3, the number line's "Building", both dates). The prototypes haven't changed.
+**To republish** (by the account that owns the pages): the teacher page, `docs/roadmap-teachers.html`, to https://claude.ai/artifact/UJRHxAXYuovsUPzeN93r8L (changed 25 and 26 December 2026 for Q3, Q4, O1, L1, L2 and R1: "Built and tested so far" in Phase 3, the number line's "Building", both dates). The prototypes haven't changed.
 
 ## 4. The steps, in order
 
