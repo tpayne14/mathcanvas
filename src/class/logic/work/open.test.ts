@@ -231,6 +231,27 @@ describe("answers", () => {
     expect(work.set.getState().used[Q2]).toBe(1);
   });
 
+  it("keep a check's result when a look that began before it arrives after it", async () => {
+    const server = new StudentServer();
+    const { work } = await start(server);
+    work.set.getState().answer(Q1, text("4"));
+    work.set.getState().checkNow(Q1);
+    await vi.waitFor(() => expect(work.state().sending.pending.entries).toBe(0));
+    // The look's answer is made now, and delivered only after the next check's reply.
+    const old = server.view();
+    let deliver = () => {};
+    const look = server.api.work;
+    server.api.work = () => new Promise((resolve) => (deliver = () => resolve(old)));
+    const looking = work.refresh();
+    work.set.getState().answer(Q1, text("5"));
+    work.set.getState().checkNow(Q1);
+    await vi.waitFor(() => expect(work.state().sending.pending.entries).toBe(0));
+    deliver();
+    await looking;
+    server.api.work = look;
+    expect(work.set.getState().results[Q1]?.verdict).toBe("right");
+  });
+
   it("show no keys or results while the key is held", async () => {
     const server = new StudentServer();
     server.keyReleased = false;

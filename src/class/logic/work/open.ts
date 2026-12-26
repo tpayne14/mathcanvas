@@ -256,6 +256,8 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   let applying = false;
   let closed = false;
   let seenAnswersView: StudentWorkBody | null = null;
+  /** How many replies to what was sent have come in: a look that began before one of them is older than it. */
+  let replies = 0;
   const listeners = new Set<() => void>();
   let cached: WorkState | null = null;
   const emit = () => {
@@ -372,11 +374,14 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     if (closed) return;
     void readMarks();
     const at = now();
+    const seen = replies;
     try {
       let next = await api.work(studentId, workId);
       // A test that couldn't be started while offline.
       if (next.status === "not_started") next = await api.openWork(studentId, workId);
       offline = false;
+      // A reply that came in meanwhile may hold answers checked that this look doesn't know: the next look will.
+      if (seen !== replies) return emit();
       take(next, { at });
     } catch (caught) {
       if (["offline", "unavailable", "bad_response"].includes(failureOf(caught))) offline = true;
@@ -393,6 +398,7 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   const unsubscribeAnswers = answers.subscribe((snapshot) => {
     if (snapshot.view && snapshot.view !== seenAnswersView) {
       seenAnswersView = snapshot.view;
+      replies++;
       // A reply to what was sent: it brings results, but its clock is not the time of a request of ours.
       take(snapshot.view, null);
       keep(copyKey, held);

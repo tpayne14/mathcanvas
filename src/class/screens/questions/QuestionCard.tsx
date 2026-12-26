@@ -33,11 +33,14 @@ export function QuestionContent({
   if (!question) return <p className="m-0">{NOT_HERE}</p>;
   const result = state.results[id];
   const answering = state.mode === "answer";
-  const check = () => {
-    store.getState().checkNow(id);
-    const made = store.getState().results[id];
-    if (made) announce(`${name}: ${VERDICTS[made.verdict].words}`);
-  };
+  // A math field says what was typed from a timer of its own (MathLive's "input"), so a press that follows the keys
+  // closely can come first and would check the answer before, using up a try. After a timer of ours, set later, it has.
+  const check = () =>
+    void setTimeout(() => {
+      store.getState().checkNow(id);
+      const made = store.getState().results[id];
+      if (made) announce(`${name}: ${VERDICTS[made.verdict].words}`);
+    });
   return (
     <div className="flex flex-col items-start gap-(--mc-size-gap)">
       <p className="m-0 font-bold">

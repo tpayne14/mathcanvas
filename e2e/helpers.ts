@@ -517,10 +517,28 @@ export async function addSystem(page: Page, first: string, second: string, at?: 
 }
 
 /**
+ * Waits for the transitions and animations that end (a dialog fading in) to have ended: axe measures the contrast of
+ * what is painted, and words half faded in fail it. Ones that repeat for ever are left running.
+ */
+async function settled(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity).length,
+      ),
+    )
+    .toBe(0);
+}
+
+/**
  * Fails on any serious or critical axe violation (SPEC section 7). Lesser findings
  * are attached to the report so they stay visible without failing the build.
  */
 export async function expectAccessible(page: Page, testInfo: TestInfo, label: string) {
+  await settled(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
