@@ -11,7 +11,8 @@ import { sanitizeEditorMarkupCounting, sanitizeMathMarkup } from "../ui/math/equ
  *   allowlist (`sanitizeEditorMarkup`, the owner's decision D3). What reaches it, and anything that
  *   allowlist removes, is counted (`trustedTypesReport`).
  *
- * Neither makes scripts or script URLs, so nothing can run code through a sink. The page's policy turns it
+ * Neither makes scripts. The only script URL either makes is the app's own service worker's (`serviceWorkerUrl`),
+ * by exact match, so nothing can run other code through a sink. The page's policy turns it
  * on with a `<meta>` Content-Security-Policy (`enforceTrustedTypes`), which can only add restrictions.
  */
 
@@ -19,16 +20,23 @@ type TrustedHTMLLike = string & { readonly __trusted?: true };
 
 interface Policy {
   createHTML(input: string): TrustedHTMLLike;
+  createScriptURL(input: string): string;
 }
 
 interface TrustedTypesFactory {
-  createPolicy(name: string, rules: { createHTML?(input: string): string }): Policy;
+  createPolicy(
+    name: string,
+    rules: { createHTML?(input: string): string; createScriptURL?(input: string): string },
+  ): Policy;
 }
 
 const factory = (): TrustedTypesFactory | undefined =>
   typeof window === "undefined"
     ? undefined
     : (window as unknown as { trustedTypes?: TrustedTypesFactory }).trustedTypes;
+
+/** The app's service worker (src/pwa/sw.ts), as it is built. */
+const SERVICE_WORKER = "/sw.js";
 
 let policy: Policy | null = null;
 
@@ -39,7 +47,13 @@ export const trustedTypesReport = { defaultWrites: 0, stripped: 0, samples: [] a
 export function installTrustedTypes(): void {
   const tt = factory();
   if (!tt || policy) return;
-  policy = tt.createPolicy("mathcanvas", { createHTML: (input) => sanitizeMathMarkup(input) });
+  policy = tt.createPolicy("mathcanvas", {
+    createHTML: (input) => sanitizeMathMarkup(input),
+    createScriptURL: (input) => {
+      if (input !== SERVICE_WORKER) throw new TypeError(`Not the app's service worker: ${input}`);
+      return input;
+    },
+  });
   tt.createPolicy("default", {
     createHTML: (input) => {
       const { html, removed } = sanitizeEditorMarkupCounting(input);
@@ -59,6 +73,11 @@ export function installTrustedTypes(): void {
  */
 export function trustedMath(markup: string): string {
   return policy ? (policy.createHTML(markup) as string) : sanitizeMathMarkup(markup);
+}
+
+/** The service worker's address, as `navigator.serviceWorker.register` takes it under Trusted Types. */
+export function serviceWorkerUrl(): string {
+  return policy ? policy.createScriptURL(SERVICE_WORKER) : SERVICE_WORKER;
 }
 
 /**

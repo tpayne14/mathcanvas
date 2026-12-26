@@ -97,6 +97,11 @@ describe("public/_headers", () => {
     expect(page.get("content-security-policy") ?? "").not.toMatch(/unsafe-eval/);
   });
 
+  it("has the service worker asked about every time, and the worker allowed by the policy", () => {
+    expect(headersFor(rules, "/sw.js").get("cache-control")).toBe("no-cache");
+    expect(page.get("content-security-policy")).toContain("worker-src 'self'");
+  });
+
   it("keeps test links out of search results", () => {
     expect(page.get("x-robots-tag")).toBe("noindex");
   });

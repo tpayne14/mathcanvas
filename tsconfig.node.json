@@ -19,6 +19,7 @@
     "e2e",
     "e2e-class",
     "playwright.class.config.ts",
+    "playwright.offline.config.ts",
     "scripts/**/*.ts"
   ],
   "exclude": ["e2e-class/page"]

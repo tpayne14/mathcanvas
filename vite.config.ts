@@ -3,6 +3,7 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 import { headersFor, parseHeaders } from "./scripts/pages-headers";
 
 /** Serves the hosted app's headers (public/_headers) from `vite preview`, so e2e tests run under the real policy. */
@@ -44,20 +45,59 @@ function sreOwnMathmaps(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), pagesHeaders(), sreOwnMathmaps()],
-  // Excalidraw reads this at runtime; Vite has no `process` global.
-  define: { "process.env.IS_PREACT": JSON.stringify("false") },
-  build: {
-    chunkSizeWarningLimit: 3000,
-    rollupOptions: {
-      output: {
-        // Chunks holding any of src/class are named so, and an e2e test holds that the board downloads none of them.
-        chunkFileNames: (chunk) =>
-          chunk.moduleIds.some((id) => id.includes("/src/class/"))
-            ? "assets/class-[name]-[hash].js"
-            : "assets/[name]-[hash].js",
+/**
+ * The service worker (src/pwa/sw.ts): every file of the build is kept on the device, so MathCanvas opens with no
+ * internet. Nothing else is ever cached (docs/hosting.md, "Opening with no internet").
+ */
+function serviceWorker() {
+  return VitePWA({
+    strategies: "injectManifest",
+    srcDir: "src/pwa",
+    filename: "sw.ts",
+    // Registered by src/pwa/start.tsx, under Trusted Types. No web app manifest: this is not an installable app yet.
+    injectRegister: false,
+    manifest: false,
+    injectManifest: {
+      // `.woff` is left out: every browser with service workers takes the `.woff2` beside it.
+      globPatterns: ["**/*.{html,js,css,woff2,svg,json}"],
+      // The math engine is in the main file (about 10 MB before compression).
+      maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
+      dontCacheBustURLsMatching: /^assets\//,
+      rollupFormat: "iife",
+      // The same page fetched from /join, so it comes with that path's headers (the camera, for scanning a card).
+      manifestTransforms: [
+        (entries) => {
+          const page = entries.find((entry) => entry.url === "index.html");
+          if (!page) throw new Error("index.html is missing from the service worker's files");
+          return { manifest: [...entries, { ...page, url: "join" }], warnings: [] };
+        },
+      ],
+    },
+  });
+}
+
+export default defineConfig(({ command, mode }) => {
+  // On in a production build (and so in `vite preview`); off in the dev server, and in the e2e and class-bench builds
+  // (`--mode e2e`) unless a test asks with VITE_SW=on.
+  const offline = command === "build" && (mode !== "e2e" || process.env.VITE_SW === "on");
+  return {
+    plugins: [react(), tailwindcss(), pagesHeaders(), sreOwnMathmaps(), offline && serviceWorker()],
+    define: {
+      // Excalidraw reads this at runtime; Vite has no `process` global.
+      "process.env.IS_PREACT": JSON.stringify("false"),
+      "import.meta.env.VITE_SW_ON": JSON.stringify(offline),
+    },
+    build: {
+      chunkSizeWarningLimit: 3000,
+      rollupOptions: {
+        output: {
+          // Chunks holding any of src/class are named so, and an e2e test holds that the board downloads none of them.
+          chunkFileNames: (chunk) =>
+            chunk.moduleIds.some((id) => id.includes("/src/class/"))
+              ? "assets/class-[name]-[hash].js"
+              : "assets/[name]-[hash].js",
+        },
       },
     },
-  },
+  };
 });

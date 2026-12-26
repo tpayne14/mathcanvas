@@ -11,6 +11,7 @@ export default tseslint.config(
       "dist",
       "dist-e2e",
       "dist-class",
+      "dist-offline",
       "public/excalidraw-assets",
       "playwright-report",
       "test-results",

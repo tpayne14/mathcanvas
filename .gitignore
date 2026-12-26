@@ -1,7 +1,8 @@
 node_modules/
 dist/
 dist-e2e/
-dist-class/
+dist-class
+dist-offline/
 playwright-report/
 test-results/
 blob-report/
