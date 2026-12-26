@@ -105,7 +105,12 @@ export const accessLogRoutes: readonly Route[] = [
       await requireUser(context);
       const organizationId = context.params.organizationId!;
       await requireAccess(context, { action: "log.organization", organizationId });
-      return read(context, "l.organization_id = ?1 AND l.organization_id = ?2", [organizationId, organizationId], false);
+      return read(
+        context,
+        "l.organization_id = ?1 AND l.organization_id = ?2",
+        [organizationId, organizationId],
+        false,
+      );
     },
   },
 ];

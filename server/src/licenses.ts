@@ -44,7 +44,8 @@ export function licenseState(licenses: readonly LicenseDays[], now: number): Lic
   const today = todayFor(now);
   const standing = licenses.filter((l) => l.ended_at === null).sort((a, b) => (a.starts_on < b.starts_on ? -1 : 1));
   let until: string | null = null;
-  for (const l of standing) if (l.starts_on <= today && l.ends_on >= today && l.ends_on > (until ?? "")) until = l.ends_on;
+  for (const l of standing)
+    if (l.starts_on <= today && l.ends_on >= today && l.ends_on > (until ?? "")) until = l.ends_on;
   if (until !== null) {
     for (const l of standing) if (l.starts_on <= dayAfter(until) && l.ends_on > until) until = l.ends_on;
     return { live: true, until };

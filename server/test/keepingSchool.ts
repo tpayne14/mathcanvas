@@ -50,7 +50,9 @@ export async function keepingSchool(school: School) {
   const given = await ok<{ id: string }>(
     tess.browser.post(`/api/assignments/${assignment.id}/give`, { classId: made.id }),
   );
-  const grid = await ok<{ students: { workId: string; studentId: string }[] }>(tess.browser.get(`/api/given/${given.id}`));
+  const grid = await ok<{ students: { workId: string; studentId: string }[] }>(
+    tess.browser.get(`/api/given/${given.id}`),
+  );
   const workOf = (student: string) => grid.students.find((s) => s.studentId === student)!.workId;
 
   const kid = await sessionFor(school.mf, school.db, { studentId: sam!.id });
@@ -60,7 +62,9 @@ export async function keepingSchool(school: School) {
   await ok(other.post("/api/student/notice", { version: NOTICE_VERSION }));
 
   const { code } = await ok<{ code: string }>(tess.browser.post(`${inClass}/code`));
-  const card = await ok<{ secret: string }>(tess.browser.post(`${inClass}/students/${sam!.id}/card`, { kind: "shared" }));
+  const card = await ok<{ secret: string }>(
+    tess.browser.post(`${inClass}/students/${sam!.id}/card`, { kind: "shared" }),
+  );
   const newcomer = new Browser(school.mf, "198.51.100.7");
   await ok(newcomer.post("/api/join/class", { code, name: "New person", shared: false }));
   const waiting = await ok<{ waiting: { id: string }[] }>(tess.browser.get(`${inClass}/waiting`));

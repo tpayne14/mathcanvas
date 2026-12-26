@@ -96,7 +96,8 @@ describe("access rules", () => {
           if (!actor) return fail("nobody was let in");
           // Inviting and licensing are what the app's owner can do anywhere.
           if (request.action === "license.grant") {
-            if (!(actor.kind === "user" && world.owners.includes(actor.userId))) fail("licensed without being the owner");
+            if (!(actor.kind === "user" && world.owners.includes(actor.userId)))
+              fail("licensed without being the owner");
             return;
           }
           if (request.action === "invitations.manage") {

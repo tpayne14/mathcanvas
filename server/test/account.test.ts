@@ -45,7 +45,9 @@ describe("deleting one's own account", () => {
     await s.cole.browser.get(`/api/work/${s.work}`);
     await s.tess.browser.get(`/api/work/${s.work}`);
     await school.db
-      .prepare("INSERT INTO invitations (id, email, created_at, expires_at) VALUES ('i'||hex(zeroblob(10))||'x', ?1, 0, 1)")
+      .prepare(
+        "INSERT INTO invitations (id, email, created_at, expires_at) VALUES ('i'||hex(zeroblob(10))||'x', ?1, 0, 1)",
+      )
       .bind(emailOf("tess"))
       .run();
     const reply = await remove(s.tess.browser);

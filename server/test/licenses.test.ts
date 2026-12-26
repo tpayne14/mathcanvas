@@ -124,10 +124,14 @@ describe("switching licenses on", () => {
       .bind(org)
       .first<string>("id");
     expect(code(await owner.browser.post(`${path()}/${elsewhere}/end`))).toEqual(NOT_FOUND);
-    expect(code(await owner.browser.post(`/api/organizations/${"x".repeat(22)}/licenses`, {
-      startsOn: day(0),
-      endsOn: day(1),
-    }))).toEqual(NOT_FOUND);
+    expect(
+      code(
+        await owner.browser.post(`/api/organizations/${"x".repeat(22)}/licenses`, {
+          startsOn: day(0),
+          endsOn: day(1),
+        }),
+      ),
+    ).toEqual(NOT_FOUND);
   });
 
   it("says so in /api/auth/me, for none, a future one and a live one", async () => {
@@ -177,11 +181,7 @@ function refused(s: KeepingSchool): Record<string, Call> {
     ],
     "POST /api/classes/:classId/staff": ["tess", `${c}/staff`, { email: s.ada.email, role: "aide" }],
     "POST /api/students/:studentId/case-managers": ["tess", `${st}/case-managers`, { email: s.cole.email }],
-    "POST /api/classes/:classId/students/:studentId/card": [
-      "tess",
-      `${c}/students/${s.sam.id}/card`,
-      { kind: "own" },
-    ],
+    "POST /api/classes/:classId/students/:studentId/card": ["tess", `${c}/students/${s.sam.id}/card`, { kind: "own" }],
     "POST /api/classes/:classId/cards": ["tess", `${c}/cards`, { kind: "own" }],
     "POST /api/classes/:classId/students/:studentId/code": ["tess", `${c}/students/${s.sam.id}/code`],
     "POST /api/classes/:classId/code": ["tess", `${c}/code`],
@@ -294,7 +294,9 @@ describe("classes without a live license", () => {
     (who === "tess" ? s.tess.browser : s[who]).send(method, path, body);
 
   it("has every changing route in one list or the other", () => {
-    const changing = routes.filter((r) => r.method !== "GET" && r.method !== "DELETE").map((r) => `${r.method} ${r.path}`);
+    const changing = routes
+      .filter((r) => r.method !== "GET" && r.method !== "DELETE")
+      .map((r) => `${r.method} ${r.path}`);
     expect([...Object.keys(refused(s)), ...OPEN].sort()).toEqual(changing.sort());
   });
 
@@ -381,12 +383,14 @@ describe("reopening an ended class", () => {
     const c = `/api/classes/${s.made.id}`;
     expect((await s.tess.browser.post(`${c}/end`, { version: 1 })).status).toBe(200);
     // Its last day has passed too.
-    await school.db.prepare("UPDATE classes SET ends_on = ?2, version = 3 WHERE id = ?1").bind(s.made.id, day(-3)).run();
+    await school.db
+      .prepare("UPDATE classes SET ends_on = ?2, version = 3 WHERE id = ?1")
+      .bind(s.made.id, day(-3))
+      .run();
     const elsewhere = await school.organization();
     const sol = await school.teacher(elsewhere, "sol", { admin: true });
     const reopen = (who: Browser, version = 3) => who.post(`${c}/reopen`, { version });
-    for (const who of [s.andy.browser, s.ada.browser, sol.browser])
-      expect(code(await reopen(who))).toEqual(NOT_FOUND);
+    for (const who of [s.andy.browser, s.ada.browser, sol.browser]) expect(code(await reopen(who))).toEqual(NOT_FOUND);
     // The class's student is no longer signed in at all.
     expect(code(await reopen(s.kid))).toEqual([401, "signed_out"]);
     expect(code(await reopen(s.cole.browser, 1))).toEqual([409, "conflict"]);
