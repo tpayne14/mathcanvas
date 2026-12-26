@@ -9,10 +9,11 @@ import type { ClassBody } from "../../../../shared/classes";
 import type { StaffWork } from "../../../../shared/replies";
 import { ApiFailure } from "../api";
 import { api } from "../endpoints";
-import { marksBoard, workTransport } from "../boards/device";
+import { marksBoard, workAddress, workTransport } from "../boards/device";
 import { LOOK_EVERY, openBoard, type OpenBoard } from "../boards/open";
 import { may } from "../permissions";
 import type { QuestionSetStore } from "../questions/set";
+import { onNews, watchLive, type Watch } from "../sync/live";
 import { createReader } from "../sync/reader";
 import type { Transport } from "../sync/transport";
 import { lookSet } from "./open";
@@ -47,6 +48,8 @@ export interface BoardParts {
   work?: Transport;
   marks?: Transport;
   open?: typeof openBoard;
+  /** The live sockets. Missing with a transport given: none for it. */
+  live?: Watch | null;
   lookEvery?: number;
 }
 
@@ -68,7 +71,10 @@ export async function openMarkingBoard(
   const marksTransport = parts.marks ?? workTransport(userId, workId, "marks");
   const theirs = createReader(parts.work ?? workTransport(userId, workId));
   const viewed = canMark ? null : createReader(marksTransport);
-  const sync = canMark ? (parts.open ?? openBoard)(userId, marksBoard(workId), workspace, marksTransport) : null;
+  const watching = (given: Transport | undefined) => (parts.live !== undefined ? parts.live : given ? null : watchLive);
+  const sync = canMark
+    ? (parts.open ?? openBoard)(userId, marksBoard(workId), workspace, marksTransport, watching(parts.marks))
+    : null;
 
   let now: BoardState = { under: null, unread: false };
   const listeners = new Set<() => void>();
@@ -123,6 +129,14 @@ export async function openMarkingBoard(
   page?.addEventListener("online", again);
   page?.document.addEventListener("visibilitychange", again);
   const look = setInterval(again, parts.lookEvery ?? LOOK_EVERY);
+  // Their board, and for someone who only looks, the marks: read again when there is something new.
+  const layers = [
+    { watch: watching(parts.work), layer: undefined },
+    { watch: canMark ? null : watching(parts.marks), layer: "marks" as const },
+  ];
+  const stops = layers.flatMap(({ watch, layer }) =>
+    watch ? [onNews(watch, workAddress(userId, workId, layer), refresh)] : [],
+  );
 
   return {
     c,
@@ -142,6 +156,7 @@ export async function openMarkingBoard(
       if (closed) return;
       closed = true;
       clearInterval(look);
+      stops.forEach((stop) => stop());
       page?.removeEventListener("focus", again);
       page?.removeEventListener("online", again);
       page?.document.removeEventListener("visibilitychange", again);

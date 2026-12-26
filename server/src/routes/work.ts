@@ -26,6 +26,7 @@ import { newId, toBase64Url } from "../ids";
 import { keepPicture, picturePrefix, pictureResponse, pictureType } from "../pictures";
 import type { Read } from "../boardLog";
 import { roomFor } from "../rooms";
+import { openSocket, requireUpgrade } from "../sockets";
 import {
   factsOf,
   findWork,
@@ -375,6 +376,21 @@ export const workRoutes: readonly Route[] = [
       return new Response(encodeUpdates(read), {
         headers: { ...API_HEADERS, "Content-Type": "application/octet-stream" },
       });
+    },
+  },
+  {
+    // Says when there is something new to read above: the same layer, under the same rule.
+    method: "GET",
+    path: "/api/work/:workId/live",
+    async handler(context) {
+      await context.requireSession();
+      requireUpgrade(context);
+      const { actor, row } = await theirs(context, "work.see");
+      opened(actor, row);
+      const layer = layerOf(context);
+      if (layer === "marks" && actor.kind === "student" && !maySeeMarks(await load(context.env.DB, row), context.now))
+        throw new ApiError("not_found");
+      return openSocket(layerRoom(context, row, layer), layer, whoIs(actor));
     },
   },
   {

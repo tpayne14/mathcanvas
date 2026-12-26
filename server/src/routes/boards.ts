@@ -16,6 +16,7 @@ import { requireAccess, requireUser } from "../http";
 import { newId } from "../ids";
 import { keepPicture, picturePrefix, pictureResponse, pictureType } from "../pictures";
 import { roomFor } from "../rooms";
+import { openSocket, requireUpgrade } from "../sockets";
 
 /** About how much one read gives. */
 const PAGE_BYTES = 4 * 1024 * 1024;
@@ -119,6 +120,17 @@ export const boardRoutes: readonly Route[] = [
       return new Response(encodeUpdates(read), {
         headers: { ...API_HEADERS, "Content-Type": "application/octet-stream" },
       });
+    },
+  },
+  {
+    // Says when there is something new to read above, to whoever may read it.
+    method: "GET",
+    path: "/api/boards/:boardId/live",
+    async handler(context) {
+      await context.requireSession();
+      requireUpgrade(context);
+      const { userId, boardId } = await ownBoard(context, "board.see");
+      return openSocket(roomFor(context.env, boardId), "work", userId);
     },
   },
   {

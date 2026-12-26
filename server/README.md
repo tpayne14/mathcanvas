@@ -10,6 +10,7 @@ The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/pha
 | `src/auth/`                                            | Sign-in: the providers (as data), OpenID Connect through `oauth4webapi`, accounts           |
 | `src/sessions.ts`                                      | Sessions                                                                                    |
 | `src/boardRoom.ts`, `src/boardLog.ts`, `src/boards.ts` | A board's Durable Object, its list of updates, and limits and deleting                      |
+| `src/sockets.ts`                                       | What opening a live socket needs                                                            |
 | `src/work.ts`, `src/historyLog.ts`                     | A student's work: loading it, what each side may see, and the history of its board          |
 | `src/deletion.ts`, `src/accessLog.ts`                  | Deleting a student or class, and the record of exports, deletions and (from B5) opened work |
 | `src/access/`                                          | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                      |
@@ -68,8 +69,15 @@ Changing requests send JSON and the site's `Origin`. A request that names a pers
 | `student/work`, `student/supports`                                                                                | A student's list of work, and the supports that apply to it                                  |
 | `work/:id`, `…/open`, `…/answers`, `…/hand-in`                                                                    | One student's work: seeing it, starting it, answering, handing in                            |
 | `work/:id/updates`, `…/history`, `…/pictures`, `…/pictures/:pictureId` (`?layer=work\|marks`)                     | Its board and the teacher's marks on it                                                      |
+| `boards/:id/live`, `work/:id/live` (`?layer=work\|marks`)                                                         | A socket that says there is something new (see Live)                                         |
 | `work/:id/marks`, `…/return`, `…/accept-late`                                                                     | Marking, sending back, counting what arrived after a test's time                             |
 | `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                               |
+
+## Live
+
+Two addresses open a WebSocket: `boards/:id/live`, and `work/:id/live?layer=work|marks`. **No content travels over one.** It says only `{"seq": n}` after an update is kept in that board's (or layer's) room, and the device fetches it over `…/updates`, under the same rules as always. The one thing it may send is `{"type":"ping"}`, answered `{"type":"pong"}`; anything else closes it (1008).
+
+To open one: an `Upgrade: websocket` GET, a signed-in session, an `Origin` that is the site's own (a socket isn't covered by `SameSite`), and the right to read that board or layer; a student's `marks` only once they may see them. Anything else is `404 not_found` (no session: `401`). Every socket is closed after an hour, so the checks run again, and when its board is deleted; a socket that outlives someone's right to read gives away only that something changed. The room hibernates with them, keeping ids and the time each opened, and nothing about a socket is logged beyond the request's own line.
 
 ## Joining, and what guessing it takes
 
