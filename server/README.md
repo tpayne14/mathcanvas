@@ -77,6 +77,27 @@ Changing requests send JSON and the site's `Origin`. A request that names a pers
 | `classes/:id/shown/updates?after=`                                                                                | What is shown to the class, read-only, naming nobody                                         |
 | `classes/:id/shown/answers`                                                                                       | The shown work’s questions and latest answers, naming nobody                                 |
 | `students/:id/profile` (GET, PUT)                                                                                 | Extra time, hints, calculator, fewer questions                                               |
+| `students/:id/goals`, `…/:goalId`, `…/end`, `…/points`, `…/links`, `students/:id/goal-exports`                    | A student’s goals and their data (see Goals)                                                 |
+
+## Goals
+
+A student's goals and their data points ([`shared/goals.ts`](../shared/goals.ts)), for the class's teacher, co-teacher and aide and a linked case manager. **A student never gets any of it**, and neither does a school admin; refusals are `404 not_found`. Seeing is `goals.see`; adding, changing and removing a point `goals.add` (aides too); making, changing, ending and deleting a goal and linking questions `goals.change` (not an aide). What is readable about a goal or point is in one `body` field, so end-to-end encryption can replace it.
+
+| Under `/api/students/:studentId`                        |                                                                                                                   |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET goals?from=&to=`                                   | Goals, each with its links and its points in that time (milliseconds, ends included)                              |
+| `POST goals {body}`                                     | Make one (at most 50 a student)                                                                                   |
+| `PATCH goals/:id {body, version}`                       | Change it; the kind of measure can't change once it has points or links (`409`)                                   |
+| `POST goals/:id/end {version}`                          | End it: it stays, and questions give it no new points                                                             |
+| `DELETE goals/:id`                                      | Delete it and its points                                                                                          |
+| `POST goals/:id/points {at, body}`                      | A typed point                                                                                                     |
+| `PATCH`, `DELETE goals/:id/points/:pointId`             | Change or remove one; a question's point takes only a note and the help given (`409`)                             |
+| `POST`, `DELETE goals/:id/links {givenId, questionIds}` | Link or unlink questions given to this student, in a class whose work you may see; unlinking removes their points |
+| `POST goal-exports`                                     | Called as a report or file is made, for the access log                                                            |
+
+**Points from linked questions** (`server/src/goals.ts`) are brought up to date whenever the goals are read. A question counts once a teacher or aide has marked it (points, or done or not), or once the work is handed in or a test's time is up and the computer could check it. There is one point a goal, work and question; it follows the mark, and one someone removed isn't made again. Its value is points out of the question's points, or 1 or 0 out of 1. The time taken is known only for work of one question (first open to hand-in, less the class's pauses), so only such work gives a goal about time a point. A goal about help takes no links. When what was given is taken back, the points stay, without the work's ids.
+
+Opening a student's goals is written to the access log (once an hour a person), as are each export and each deleted goal. Goals, links and points go with their student.
 
 ## Live
 

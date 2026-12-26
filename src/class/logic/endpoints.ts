@@ -56,6 +56,14 @@ import {
   type NewMark,
   type ProfileBody,
 } from "../../../shared/work";
+import {
+  parseGoal,
+  parseGoals,
+  parsePoint,
+  type GoalBody,
+  type LinksWrite,
+  type PointWrite,
+} from "../../../shared/goals";
 import { call, fetchBytes, fetchText } from "./api";
 
 const id = encodeURIComponent;
@@ -217,6 +225,42 @@ export const api = {
     body: { id: string; round: number; deviceAt: number; sentAt: number; answers: NewEntry[] },
   ) => call("POST", `work/${id(workId)}/hand-in?as=${id(as)}`, parseStudentWork, body),
   studentSupports: (as: string) => call("GET", `student/supports?as=${id(as)}`, parseSupports),
+
+  // A student's goals (logic/goals), for staff and a linked case manager only.
+  goals: (as: string, studentId: string, from?: number, to?: number) =>
+    call(
+      "GET",
+      `students/${id(studentId)}/goals?as=${id(as)}` +
+        (from === undefined ? "" : `&from=${from}`) +
+        (to === undefined ? "" : `&to=${to}`),
+      parseGoals,
+    ),
+  makeGoal: (as: string, studentId: string, body: GoalBody) =>
+    call("POST", `students/${id(studentId)}/goals?as=${id(as)}`, parseGoal, { body }),
+  changeGoal: (as: string, studentId: string, goalId: string, body: GoalBody, version: number) =>
+    call("PATCH", `students/${id(studentId)}/goals/${id(goalId)}?as=${id(as)}`, parseGoal, { body, version }),
+  endGoal: (as: string, studentId: string, goalId: string, version: number) =>
+    call("POST", `students/${id(studentId)}/goals/${id(goalId)}/end?as=${id(as)}`, parseGoal, { version }),
+  deleteGoal: (as: string, studentId: string, goalId: string) =>
+    call("DELETE", `students/${id(studentId)}/goals/${id(goalId)}?as=${id(as)}`, parseStatus),
+  addPoint: (as: string, studentId: string, goalId: string, point: PointWrite) =>
+    call("POST", `students/${id(studentId)}/goals/${id(goalId)}/points?as=${id(as)}`, parsePoint, point),
+  changePoint: (as: string, studentId: string, goalId: string, pointId: string, point: PointWrite) =>
+    call(
+      "PATCH",
+      `students/${id(studentId)}/goals/${id(goalId)}/points/${id(pointId)}?as=${id(as)}`,
+      parsePoint,
+      point,
+    ),
+  removePoint: (as: string, studentId: string, goalId: string, pointId: string) =>
+    call("DELETE", `students/${id(studentId)}/goals/${id(goalId)}/points/${id(pointId)}?as=${id(as)}`, parseStatus),
+  linkQuestions: (as: string, studentId: string, goalId: string, links: LinksWrite) =>
+    call("POST", `students/${id(studentId)}/goals/${id(goalId)}/links?as=${id(as)}`, parseStatus, links),
+  unlinkQuestions: (as: string, studentId: string, goalId: string, links: LinksWrite) =>
+    call("DELETE", `students/${id(studentId)}/goals/${id(goalId)}/links?as=${id(as)}`, parseStatus, links),
+  /** Said when a report or a file of goals is made, for the access log. */
+  goalsExported: (as: string, studentId: string) =>
+    call("POST", `students/${id(studentId)}/goal-exports?as=${id(as)}`, parseStatus),
 
   // The class's live screens (logic/live). The teacher's and aides' changes:
   livePause: (as: string, classId: string, paused: boolean, words: string) =>
