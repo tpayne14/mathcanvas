@@ -1,7 +1,7 @@
 /** /join/work/:id: a student's piece of work, the app's own board with the work's questions in its boxes. */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
-import { ArrowLeft, ArrowRight, ClipboardList, Clock, MonitorPlay, Pause, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, ClipboardList, Clock, Eye, EyeOff, MonitorPlay, Pause, Send } from "lucide-react";
 import { App, type BoardKeeper } from "../../../App";
 import { announce } from "../../../a11y/announcer";
 import { LiveRegions } from "../../../a11y/LiveRegions";
@@ -23,7 +23,20 @@ import { ShownBoard } from "./ShownBoard";
 import { StuckButtons } from "./StuckButton";
 import { sayStuck, useEndedNote, useRooms, useSaidOfLesson } from "./useRooms";
 import { PAUSED, PAUSED_WORK_SAFE, SEE_SHOWN } from "./words";
-import { MARKS_SHOWN, TIMES_UP, timeSaid, timeWords, workWords } from "./workWords";
+import {
+  HELP_SHOWN,
+  HIDE_TEACHER,
+  MARKS_SHOWN,
+  NOTHING_OF_TEACHERS,
+  SHOW_IT,
+  SHOW_TEACHER,
+  TEACHER_ADDED,
+  TEACHER_HIDDEN,
+  TIMES_UP,
+  timeSaid,
+  timeWords,
+  workWords,
+} from "./workWords";
 
 function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
   const state = useWorkState(open);
@@ -70,11 +83,26 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
   const test = view.settings.test !== null;
   const said = workWords(state, board, back);
   const words = ranOut ? TIMES_UP : said.words;
-  const marked = state.marks ? MARKS_SHOWN : null;
+  // The teacher's help and marks, unless the student put them out of view.
+  const hidden = state.teacherHidden;
+  const theirs = Boolean(state.marks || state.help);
+  const marked = state.marks && !hidden ? MARKS_SHOWN : null;
   // Said once, when they first appear.
   useEffect(() => {
     if (marked) announce(marked);
   }, [marked]);
+  const helped = state.help && !hidden ? HELP_SHOWN : null;
+  useEffect(() => {
+    if (helped) announce(helped);
+  }, [helped]);
+  const added = hidden && state.teacherNew;
+  useEffect(() => {
+    if (added) announce(TEACHER_ADDED);
+  }, [added]);
+  const hide = (on: boolean) => {
+    open.setTeacherHidden(on);
+    announce(on ? TEACHER_HIDDEN : "Your teacher's marks are shown.");
+  };
 
   // What the screen reader hears: each change of the words, politely, but not the first.
   const first = useRef(true);
@@ -131,7 +159,14 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
 
   const keeper: BoardKeeper = {
     work: true,
-    over: state.marks,
+    over: hidden ? null : state.marks,
+    helpLayer: hidden ? null : state.help,
+    ...(hidden && theirs && { teacherHidden: TEACHER_HIDDEN }),
+    teacherMarks: (show: boolean) => {
+      if (!theirs) return NOTHING_OF_TEACHERS;
+      open.setTeacherHidden(!show);
+      return show ? "Your teacher's marks are shown." : TEACHER_HIDDEN;
+    },
     show,
     hideAdd: tools.calculator ? [] : ["calculator"],
     hints: tools.hints,
@@ -151,6 +186,7 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         <span className="font-bold">{view.title}</span>
         <span>{words}</span>
         {ended ? <span>{ended}</span> : null}
+        {helped ? <span>{helped}</span> : null}
         {marked ? <span>{marked}</span> : null}
         {time && !ranOut && timeShown ? <span>{timeWords(time, extra, isPaused)}</span> : null}
       </div>
@@ -166,6 +202,21 @@ function Kept({ open, studentId }: { open: OpenWork; studentId: string }) {
         <span className={`min-w-0 ${WRAP}`}>{words}</span>
         {ended ? <span className={`min-w-0 ${WRAP}`}>{ended}</span> : null}
         {marked ? <span className={`min-w-0 ${WRAP}`}>{marked}</span> : null}
+        {theirs ? (
+          <ToggleButton
+            iconOnly
+            aria-label={hidden ? SHOW_TEACHER : HIDE_TEACHER}
+            icon={hidden ? <EyeOff size={20} /> : <Eye size={20} />}
+            pressed={hidden}
+            onPressedChange={hide}
+          />
+        ) : null}
+        {added ? (
+          <>
+            <span className={`min-w-0 ${WRAP}`}>{TEACHER_ADDED}</span>
+            <Button onClick={() => hide(false)}>{SHOW_IT}</Button>
+          </>
+        ) : null}
         {time && !ranOut ? (
           <>
             {timeShown ? <span>{timeWords(time, extra, isPaused)}</span> : <span>Time hidden</span>}

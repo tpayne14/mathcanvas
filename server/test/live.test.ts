@@ -76,10 +76,10 @@ async function givenWork(settings: object = {}) {
   return work;
 }
 
-const write = (who: { browser: Browser }, work: string, layer?: "marks") =>
+const write = (who: { browser: Browser }, work: string, layer?: "marks" | "help") =>
   who.browser.send(
     "POST",
-    `/api/work/${work}/updates?id=${nextId()}&deviceAt=${Date.now()}&sentAt=${Date.now()}${layer ? "&layer=marks" : ""}`,
+    `/api/work/${work}/updates?id=${nextId()}&deviceAt=${Date.now()}&sentAt=${Date.now()}${layer ? `&layer=${layer}` : ""}`,
     update(`c${count}`),
   );
 
@@ -214,6 +214,19 @@ describe("what a socket carries", () => {
     await quiet();
     expect(work.messages.length).toBe(before);
     for (const s of [work, marks, teacher]) s.socket.close();
+  });
+
+  it("pokes a student of new help at once, on the help layer's sockets only, with the marks still held", async () => {
+    const { samWork } = await givenWork({ check: "later" });
+    const work = await connect(sam.browser, `/api/work/${samWork}/live`);
+    const help = await connect(sam.browser, `/api/work/${samWork}/live?layer=help`);
+    const staffMarks = await connect(tess.browser, `/api/work/${samWork}/live?layer=marks`);
+    ok(await write(tess, samWork, "help"));
+    await until(() => help.pokes().length > 0);
+    await quiet();
+    expect([work.messages, staffMarks.messages]).toEqual([[], []]);
+    expect(await refused(await ask(lee.browser, `/api/work/${samWork}/live?layer=help`))).toBe(404);
+    for (const s of [work, help, staffMarks]) s.socket.close();
   });
 
   it("closes on anything but a ping", async () => {

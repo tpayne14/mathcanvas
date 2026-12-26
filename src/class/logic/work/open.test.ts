@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, type Answer, type Settings } from "../../../../shared
 import type { NewEntry, StudentWorkBody } from "../../../../shared/work";
 import { createNote, createShape } from "../../../doc/factories";
 import { createWorkspace } from "../../../doc/workspace";
-import { noteStudent, studentRecord, wipeStudent } from "../../../persistence/studentDevice";
+import { noteStudent, studentRecord, studentStorageName, wipeStudent } from "../../../persistence/studentDevice";
 import { ApiFailure } from "../api";
 import { studentNames } from "../boards/device";
 import { waitingBoards } from "../boards/outbox";
@@ -499,5 +499,72 @@ describe("the teacher's marks", () => {
     layer.latest = 2;
     await work.refresh();
     await vi.waitFor(() => expect(work.state().marks).toBeNull());
+  });
+});
+
+describe("the teacher's layers, shown or hidden", () => {
+  /** A help layer as a student reads it, with what the teacher has written so far. */
+  function helpLayer() {
+    const teacher = createWorkspace(() => false);
+    let latest = 0;
+    return {
+      write(words: string) {
+        teacher.actions.addObjects([createNote({ text: words, position: { x: 0, y: latest * 100 } })]);
+        latest++;
+      },
+      transport: {
+        send: () => Promise.reject(new Error("a student never writes help")),
+        pull: async (after: number) => ({
+          kind: "updates" as const,
+          updates: {
+            latest,
+            more: false,
+            updates:
+              after >= latest ? [] : [{ seq: latest, data: Y.encodeStateAsUpdate(teacher.store.getState().ydoc) }],
+          },
+        }),
+      },
+    };
+  }
+  const tab = () => {
+    const kept = new Map<string, string>();
+    return {
+      kept,
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    };
+  };
+
+  it("are shown at first, are remembered for this work when hidden, and say when more arrives", async () => {
+    const layer = helpLayer();
+    layer.write("Start with the 3");
+    const storage = tab();
+    const parts = { helpTransport: layer.transport, tabStorage: storage };
+    const { work } = await start(new StudentServer(), new FakeServer(STUDENT), parts);
+    await vi.waitFor(() => expect(work.state().help?.order).toHaveLength(1));
+    expect(work.state()).toMatchObject({ teacherHidden: false, teacherNew: false });
+
+    work.setTeacherHidden(true);
+    expect(work.state().teacherHidden).toBe(true);
+    // Under the student's name, so signing out clears it.
+    expect([...storage.kept.keys()]).toEqual([studentStorageName(STUDENT, `teacher-hidden:${WORK}`)]);
+    await work.refresh();
+    expect(work.state().teacherNew).toBe(false);
+
+    layer.write("Then add 2");
+    await work.refresh();
+    await vi.waitFor(() => expect(work.state().teacherNew).toBe(true));
+    // It is not put back in view by itself.
+    expect(work.state().teacherHidden).toBe(true);
+    work.setTeacherHidden(false);
+    expect(work.state()).toMatchObject({ teacherHidden: false, teacherNew: false });
+    expect(storage.kept.size).toBe(0);
+
+    // Opened again in the same tab: as it was left, and what was already there isn't news.
+    work.setTeacherHidden(true);
+    const again = await start(new StudentServer(), new FakeServer(STUDENT), parts);
+    await vi.waitFor(() => expect(again.work.state().help?.order).toHaveLength(2));
+    expect(again.work.state()).toMatchObject({ teacherHidden: true, teacherNew: false });
   });
 });

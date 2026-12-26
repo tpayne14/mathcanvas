@@ -88,5 +88,7 @@ export function placeBar(object: Box, bar: { width: number; height: number }, ar
       ? { left: centred, top: object.top + object.height + BAR_MARGIN, maxHeight: Math.floor(stripBelow) }
       : { left: centred, top: minTop, maxHeight: Math.floor(stripAbove) };
   }
-  return { left: centred, top: Math.max(minTop, maxTop) };
+  // Taller than the whole board area (very large text): shrunk to it, so it never runs on over the dock.
+  if (maxTop < minTop) return { left: centred, top: minTop, maxHeight: Math.max(0, area.height - 2 * BAR_MARGIN) };
+  return { left: centred, top: maxTop };
 }

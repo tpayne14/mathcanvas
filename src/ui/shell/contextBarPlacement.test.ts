@@ -27,6 +27,11 @@ describe("placeBar", () => {
     const at = placeBar({ left: 0, top: 0, width: 800, height: 600 }, bar, area, false);
     expect(at).toEqual({ left: 300, top: 600 - 8 - 52 });
   });
+  it("is shrunk to a board area smaller than itself, so it doesn't run on over the dock", () => {
+    const small = { left: 0, top: 300, width: 300, height: 100 };
+    const at = placeBar({ left: 100, top: 320, width: 100, height: 100 }, { width: 250, height: 280 }, small, false);
+    expect(at).toMatchObject({ top: 308, maxHeight: 84 });
+  });
   it("goes beside a tall object with no room above or below, centred on it and on screen", () => {
     const tall = { left: 100, top: 20, width: 100, height: 570 };
     const at = placeBar(tall, bar, area, false);

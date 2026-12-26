@@ -90,8 +90,8 @@ export interface Address {
   as: string;
   /** Students' work is told the device's clock too. */
   clocks?: boolean;
-  /** A work's second layer: the teacher's marks, kept apart from the student's board. */
-  layer?: "marks";
+  /** A teacher's layer over a work, kept apart from the student's board: their marks, or their help. */
+  layer?: "marks" | "help";
 }
 
 export function transportTo(

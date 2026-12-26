@@ -1,8 +1,8 @@
 // The teacher's Live tab (handoff step L2a): the wall of boards, who is stuck or away, what the teacher does to every
 // screen, and helping on one board. Keyboard alone on the teacher's screens. Made-up names only.
-import { request, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { request, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 import { NOTICE_VERSION } from "../shared/join";
-import { chooseAdd } from "../e2e/helpers";
+import { boardElement, boardPanelButton, chooseAdd, openList, outlineItems } from "../e2e/helpers";
 import type { BenchSet } from "../server/test/bench/types";
 import {
   api,
@@ -196,7 +196,7 @@ test("opening a board and writing on it", async ({ page, browser, people }, test
   await press(page, page.getByRole("button", { name: /^Ana R\..*Open their board$/ }));
   await expect(page).toHaveURL(new RegExp(`/class/${cls.id}/live/`));
   await expect(page.locator("[data-help-banner]")).toContainText(
-    "You are writing on Ana R.'s board. Ana R. can see it.",
+    "You are writing on Ana R.'s board, on a layer of your own. Ana R. sees it at once.",
   );
   await expect(button(page, "Add object")).toBeEnabled({ timeout: 30_000 });
   await checkScreen(page, testInfo, "live-help");
@@ -205,7 +205,7 @@ test("opening a board and writing on it", async ({ page, browser, people }, test
   // With something chosen, its style bar and handles are up too.
   await checkScreen(page, testInfo, "live-help-selected");
 
-  // The work holds it as the teacher's writing.
+  // The wall shows it over their work.
   const roster = await api<Roster>(page, "GET", `classes/${cls.id}/students`);
   expect(roster.students).toHaveLength(1);
   await press(page, button(page, "Back to all boards"));
@@ -319,4 +319,106 @@ test("a class of 35: every tile is there, and stuck goes first within two second
   await expect(page.locator('li[data-presence="stuck"]')).toHaveCount(0, { timeout: 2000 });
   for (const s of students) s.close();
   await expect(page.locator('li[data-presence="away"]')).toHaveCount(35, { timeout: 10_000 });
+});
+
+/** The List put away again, so the screen checked is the board's. */
+async function closeList(page: Page) {
+  await boardPanelButton(page).focus();
+  await page.keyboard.press("Enter");
+}
+
+/**
+ * Enter on a control given the focus directly. Tabbing from the top of a student's work board stops at question 1's
+ * answer field (a fault of the card, there before this), so `press` can't always get to the bottom strip.
+ */
+async function keyOn(page: Page, control: Locator) {
+  await control.focus();
+  await expect(control).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+/** A note with these words on the board the teacher is helping on, by keyboard alone. */
+async function writeNote(page: Page, words: string) {
+  await chooseAdd(page, "Sticky note");
+  await expect(page.locator("#canvas-region [contenteditable=true], #canvas-region textarea").first()).toBeFocused();
+  await page.keyboard.type(words);
+  await page.keyboard.press("Escape");
+}
+
+test("help goes on the teacher's own layer, is seen at once, and the student can hide it", async ({
+  page,
+  browser,
+  people,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const cls = await setUp(page, people, ["Ana R."]);
+  const s = await student(browser, page, people, cls.id, cls.students[0]!.id, "Sums");
+  const hide = s.work.getByRole("button", { name: "Hide your teacher's marks" });
+  const show = s.work.getByRole("button", { name: "Show your teacher's marks" });
+  // Nothing of the teacher's yet: nothing to hide.
+  await expect(hide).toHaveCount(0);
+  await openLiveTab(page, cls.id);
+  await press(page, page.getByRole("button", { name: /^Ana R\..*Open their board$/ }));
+  await expect(button(page, "Add object")).toBeEnabled({ timeout: 30_000 });
+  // Their work is under it, out of reach.
+  await expect(page.locator('.mc-objects > [data-object-type="question"][data-inert]')).toHaveCount(1);
+
+  const note = s.work.locator('.mc-objects > [data-object-type="note"]');
+  await writeNote(page, "Start with 2");
+  await expect(note).toContainText("Start with 2", { timeout: 2000 });
+  await expect(note).toHaveAttribute("data-inert", /.*/);
+  await openList(s.work);
+  const help = s.work.getByRole("region", { name: "Your teacher's help" });
+  await expect(help).toContainText("A note: 'Start with 2'");
+  // It isn't among their own things, and choosing everything doesn't choose it.
+  await expect(outlineItems(s.work).filter({ hasText: "Start with 2" })).toHaveCount(0);
+  await boardElement(s.work).focus();
+  await s.work.keyboard.press("Control+a");
+  await expect(s.work.locator('#outline [role="option"]').filter({ hasText: "Start with 2" })).toHaveCount(0);
+  await s.work.keyboard.press("Escape");
+  // Nor in their own work, as the server holds it.
+  const workId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const mine = await s.work.request.get(`/api/work/${workId}/updates?layer=work&as=${cls.students[0]!.id}`);
+  expect(mine.ok()).toBe(true);
+  expect((await mine.body()).includes("Start with 2")).toBe(false);
+  await closeList(s.work);
+  await expect(help).toBeHidden();
+
+  // By keyboard alone, there and back and there again.
+  await press(s.work, hide, "Enter");
+  await expect(note).toHaveCount(0);
+  await press(s.work, show, "Enter");
+  await expect(note).toHaveCount(1);
+  await checkScreen(s.work, testInfo, "live-help-student");
+
+  await keyOn(s.work, hide);
+  await expect(show).toHaveAttribute("aria-pressed", "true");
+  await expect(note).toHaveCount(0);
+  await openList(s.work);
+  await expect(help).toHaveCount(0);
+  await expect(s.work.locator("#board-panel").getByText("Your teacher's marks are hidden.")).toBeVisible();
+  await closeList(s.work);
+  await checkScreen(s.work, testInfo, "live-help-hidden");
+
+  // As it was left after a reload of the tab.
+  await s.work.reload();
+  await expect(show).toBeVisible({ timeout: 30_000 });
+  await expect(note).toHaveCount(0);
+
+  // More arrives: said, with a way to it, and not put back by itself.
+  await writeNote(page, "Then add 3");
+  await expect(s.work.getByText("Your teacher added something. Show it?").first()).toBeVisible({ timeout: 10_000 });
+  await expect(note).toHaveCount(0);
+  await keyOn(s.work, button(s.work, "Show it"));
+  await expect(note).toHaveCount(2);
+  await expect(hide).toHaveAttribute("aria-pressed", "false");
+  await keyOn(s.work, hide);
+  await expect(note).toHaveCount(0);
+
+  const kept = () => s.work.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes("teacher-hidden")));
+  expect(await kept()).toHaveLength(1);
+  await s.work.goto("/join");
+  await press(s.work, button(s.work, "Sign out"));
+  await expect.poll(kept).toEqual([]);
+  await s.context.close();
 });

@@ -75,6 +75,12 @@ export interface WorkState {
   supports: Supports | null;
   /** The teacher's marks on the board, once the student may see them and there are some; else null. */
   marks: WorkspaceDocument | null;
+  /** What a teacher or aide wrote on the board to help, shown at once; else null. */
+  help: WorkspaceDocument | null;
+  /** The student put the teacher's help and marks out of view (for this work, in this tab). */
+  teacherHidden: boolean;
+  /** Something arrived in them while they were out of view. */
+  teacherNew: boolean;
 }
 
 export interface OpenWork {
@@ -84,6 +90,8 @@ export interface OpenWork {
   state(): WorkState;
   subscribe(listener: () => void): () => void;
   setOne(on: boolean): void;
+  /** Shows or hides the teacher's help and marks on this work. Nothing is sent. */
+  setTeacherHidden(hidden: boolean): void;
   /**
    * The class is paused: the board and the questions can't be changed until it lifts, and a test's clock stops. Nothing
    * is lost.
@@ -108,6 +116,10 @@ export interface WorkParts {
   transport?: Transport;
   /** Where the teacher's marks are read. Missing with `transport` given: there are none. */
   marksTransport?: Transport;
+  /** Where the teacher's help is read. Missing with `transport` given: there is none. */
+  helpTransport?: Transport;
+  /** Where this tab remembers that the teacher's layers are hidden. Defaults to sessionStorage. */
+  tabStorage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** The live sockets. Missing with `transport` given: none. */
   live?: Watch | null;
   workspace?: Workspace;
@@ -144,6 +156,8 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     });
   const copyKey = studentStorageName(studentId, `work:${workId}`);
   const supportsKey = studentStorageName(studentId, "supports");
+  // Under the student's name, so signing out clears it with the rest.
+  const hiddenKey = studentStorageName(studentId, `teacher-hidden:${workId}`);
 
   // The device's copies. Reading one that isn't ours or is broken is the same as none.
   const keep = (key: string, value: unknown) => {
@@ -242,6 +256,10 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   const marksFrom = parts.marksTransport ?? (parts.transport ? null : workTransport(studentId, workId, "marks"));
   const marks = marksFrom && createReader(marksFrom, { whole: true });
   let shownMarks: WorkspaceDocument | null = null;
+  // The teacher's help, rebuilt by the server like the marks.
+  const helpFrom = parts.helpTransport ?? (parts.transport ? null : workTransport(studentId, workId, "help"));
+  const help = helpFrom && createReader(helpFrom, { whole: true });
+  let shownHelp: WorkspaceDocument | null = null;
   const watch = parts.live !== undefined ? parts.live : parts.transport ? null : watchLive;
   let stopMarksNews: (() => void) | null = null;
 
@@ -253,6 +271,28 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     if (held.status === "not_started" && minutes !== null)
       timer.setFromServer(Math.round(minutes * 60_000 * (supports?.extraTime ?? 1)));
   };
+
+  // The teacher's layers out of view, remembered for this work in this tab.
+  const tab = () => parts.tabStorage ?? sessionStorage;
+  let teacherHidden = false;
+  try {
+    teacherHidden = tab().getItem(hiddenKey) !== null;
+  } catch {
+    // Blocked: shown, as at first.
+  }
+  let teacherNew = false;
+  /** The layers that have been read once: only what comes after that is new. */
+  const seenLayers = new Set<"marks" | "help">();
+  function noteTeacher(
+    layer: "marks" | "help",
+    read: boolean,
+    before: WorkspaceDocument | null,
+    next: WorkspaceDocument | null,
+  ) {
+    const added = next?.order.some((id) => !same(before?.objects[id], next.objects[id]));
+    if (teacherHidden && added && seenLayers.has(layer)) teacherNew = true;
+    if (read) seenLayers.add(layer);
+  }
 
   // State kept here.
   let one = held.settings.oneAtATime;
@@ -372,15 +412,30 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
 
   async function readMarks() {
     if (!marks) return;
-    await marks.pull();
-    if (closed || marks.doc() === shownMarks) return;
-    shownMarks = marks.doc();
+    const read = await marks.pull();
+    if (closed) return;
+    const next = marks.doc();
+    noteTeacher("marks", read, shownMarks, next);
+    if (next === shownMarks) return;
+    shownMarks = next;
+    emit();
+  }
+
+  async function readHelp() {
+    if (!help) return;
+    const read = await help.pull();
+    if (closed) return;
+    const next = help.doc();
+    noteTeacher("help", read, shownHelp, next);
+    if (next === shownHelp) return;
+    shownHelp = next;
     emit();
   }
 
   async function refresh() {
     if (closed) return;
     void readMarks();
+    void readHelp();
     const at = now();
     const seen = replies;
     try {
@@ -424,6 +479,9 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
   workspace.actions.lockTeachersWork(true);
   apply();
   void readMarks();
+  void readHelp();
+  // Help is never held back: its socket is open with the board's.
+  const stopHelpNews = watch && help && onNews(watch, workAddress(studentId, workId, "help"), readHelp);
   const stopWorkNews =
     watch && onNews(watch, workAddress(studentId, workId), () => sync.pull().then(() => sync.send()));
   watchMarks();
@@ -508,6 +566,9 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
       handingIn: snapshot.pending.handIn,
       supports,
       marks: shownMarks?.order.length ? shownMarks : null,
+      help: shownHelp?.order.length ? shownHelp : null,
+      teacherHidden,
+      teacherNew,
     };
   };
 
@@ -519,6 +580,17 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    setTeacherHidden(hidden) {
+      teacherHidden = hidden;
+      teacherNew = false;
+      try {
+        if (hidden) tab().setItem(hiddenKey, "1");
+        else tab().removeItem(hiddenKey);
+      } catch {
+        // Not remembered past this page.
+      }
+      emit();
     },
     setPaused(on) {
       if (on === paused) return;
@@ -558,6 +630,7 @@ export async function openWork(studentId: string, workId: string, parts: WorkPar
       closed = true;
       clearInterval(look);
       stopWorkNews?.();
+      if (stopHelpNews) stopHelpNews();
       stopMarksNews?.();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);

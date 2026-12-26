@@ -6,12 +6,16 @@
  * A step is one kept entry (changes made within seconds of each other are one entry) or one answer (the server keeps
  * every answer sent, with when it was made). What the board began with (the entries by "start", the copy of the
  * assignment's board) is not a step: it is `at(0)`.
+ *
+ * The teacher's help has a layer of its own (a second document): its changes are steps among the others, by time, and
+ * the board is shown with it over the work.
  */
 import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Answer } from "../../../../shared/questions";
 import type { HistoryChange, HistoryPage, StaffWork } from "../../../../shared/replies";
 import { deepEqual } from "../../../doc/equality";
+import { mergeDocs } from "../../../doc/pages";
 import { emptyDocument, type WorkspaceDocument } from "../../../doc/types";
 import type { Workspace } from "../../../doc/workspace";
 import { fromYDoc, metaOf } from "../../../doc/ydoc";
@@ -36,6 +40,8 @@ export interface Step {
   offline: boolean;
   /** The change to the board; empty for an answer. */
   data: Uint8Array;
+  /** A change to the teacher's help, not to the student's board. */
+  help?: boolean;
   /** An answer given at this step, and why it doesn't count, when it doesn't. */
   answer?: { questionId: string; value: Answer; notCounted?: NonNullable<NotCounted> };
 }
@@ -157,15 +163,22 @@ export interface Replay {
   stop(): void;
 }
 
-export function createReplay(entries: readonly HistoryChange[], answers: readonly Step[] = []): Replay {
+export function createReplay(
+  entries: readonly HistoryChange[],
+  answers: readonly Step[] = [],
+  help: readonly HistoryChange[] = [],
+): Replay {
   const { start, steps: board } = toSteps(entries);
-  const steps = inTurn(board, answers);
+  const added = toSteps(help).steps.map((step) => ({ ...step, help: true }));
+  const steps = inTurn(inTurn(added, board), answers);
   const total = steps.length;
 
   let ydoc = new Y.Doc();
+  let helpDoc = new Y.Doc();
   let position = 0;
   for (const update of start) Y.applyUpdate(ydoc, update);
-  const snapshots = new Map<number, Uint8Array>([[0, Y.encodeStateAsUpdate(ydoc)]]);
+  const kept = () => [Y.encodeStateAsUpdate(ydoc), Y.encodeStateAsUpdate(helpDoc)] as const;
+  const snapshots = new Map([[0, kept()]]);
 
   const at = (wanted: number): WorkspaceDocument => {
     const n = Math.min(Math.max(Math.trunc(wanted), 0), total);
@@ -174,18 +187,23 @@ export function createReplay(entries: readonly HistoryChange[], answers: readonl
     // Back, or far enough ahead that a kept copy is closer than where we are.
     if (n < position || from > position) {
       ydoc.destroy();
+      helpDoc.destroy();
       ydoc = new Y.Doc();
-      Y.applyUpdate(ydoc, snapshots.get(from)!);
+      helpDoc = new Y.Doc();
+      const [work, helped] = snapshots.get(from)!;
+      Y.applyUpdate(ydoc, work);
+      Y.applyUpdate(helpDoc, helped);
       position = from;
     }
     while (position < n) {
-      const { data, answer } = steps[position]!;
-      if (!answer) Y.applyUpdate(ydoc, data);
+      const { data, answer, help } = steps[position]!;
+      if (!answer) Y.applyUpdate(help ? helpDoc : ydoc, data);
       position++;
-      if (position % SNAPSHOT_EVERY === 0 && !snapshots.has(position))
-        snapshots.set(position, Y.encodeStateAsUpdate(ydoc));
+      if (position % SNAPSHOT_EVERY === 0 && !snapshots.has(position)) snapshots.set(position, kept());
     }
-    return n === 0 && start.length === 0 ? emptyDocument() : read(ydoc);
+    const work = n === 0 && start.length === 0 ? emptyDocument() : read(ydoc);
+    const helped = steps.slice(0, n).some((step) => step.help) ? read(helpDoc) : null;
+    return mergeDocs(work, helped)!;
   };
 
   const store = createStore<ReplayState>(() => ({ n: 0, total, playing: false, speed: 1 }));

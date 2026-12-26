@@ -93,6 +93,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
   const room = useStore(live.store, (s) => (s.room?.role === "staff" ? (s.room as StaffState) : null));
   const pokes = useStore(live.store, (s) => s.pokes);
   const answered = useStore(live.store, (s) => s.answered);
+  const helped = useStore(live.store, (s) => s.helped);
   const { canvasTheme } = useResolvedSettings();
   const { list, given, id, detail, roster, reload, pick } = useGiven(c);
 
@@ -102,6 +103,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
       (workId) => workTransport(userId, workId),
       undefined,
       (workId) => api.staffWork(userId, workId, true),
+      (workId) => workTransport(userId, workId, "help"),
     );
     queueMicrotask(() => setThumbs(made));
     return () => made.close();
@@ -112,6 +114,9 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
   useEffect(() => {
     for (const [workId, n] of Object.entries(answered)) thumbs?.answersIn(workId, n);
   }, [thumbs, answered]);
+  useEffect(() => {
+    for (const [workId, n] of Object.entries(helped)) thumbs?.helped(workId, n);
+  }, [thumbs, helped]);
   // Reached again: what changed while away wasn't poked.
   useEffect(() => {
     if (joined > 1) {

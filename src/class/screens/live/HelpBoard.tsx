@@ -1,6 +1,7 @@
 /**
- * /class/:classId/live/:workId: one student's board, opened to help. What is drawn or typed is the student's work, and
- * they see it as it is written; the server records who wrote it. Nothing tells the student the teacher is only looking.
+ * /class/:classId/live/:workId: one student's board, opened to help. What is drawn or typed goes on the teacher's own
+ * layer over the student's work, and they see it as it is written; the server records who wrote it. The student's work
+ * is under it, out of reach. Nothing tells the student the teacher is only looking.
  */
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
@@ -24,6 +25,7 @@ import { HELPING, SHUT } from "./words";
 
 function Kept({ board, classId, workId }: { board: Opened; classId: string; workId: string }) {
   const status = useStatus(board.sync);
+  const under = useStore(board.under);
   // Said when it opens; a refusal means it locked since.
   const why = useStore(board.shut, (s) => s.why) ?? (status.server === "locked" ? "handed_in" : null);
   useEffect(() => {
@@ -38,6 +40,7 @@ function Kept({ board, classId, workId }: { board: Opened; classId: string; work
   const back = () => navigate({ name: "live", classId });
   const keeper: BoardKeeper = {
     help: !why,
+    under: under.doc,
     banner: (
       <p
         data-help-banner=""
@@ -47,7 +50,12 @@ function Kept({ board, classId, workId }: { board: Opened; classId: string; work
       </p>
     ),
     controls: <Button onClick={back}>Back to all boards</Button>,
-    note: <SaveNote board={board.sync} />,
+    note: (
+      <div className="flex min-w-0 flex-col gap-1">
+        {under.unread ? <span>Their board couldn't be read just now. It is tried again.</span> : null}
+        <SaveNote board={board.sync} />
+      </div>
+    ),
     warning: <SaveMark state={boardSaveMark(status)} trouble={null} />,
     menuItems: [
       { label: "All boards", icon: <LayoutGrid size={20} />, onSelect: back },

@@ -17,7 +17,7 @@ export function requireUpgrade({ request, url }: RouteContext): void {
     throw new ApiError("not_found");
 }
 
-export function openSocket(room: DurableObjectStub<BoardRoom>, layer: "work" | "marks", who: string) {
+export function openSocket(room: DurableObjectStub<BoardRoom>, layer: "work" | "marks" | "help", who: string) {
   return room.fetch(`https://room/live?${new URLSearchParams({ layer, who })}`, {
     headers: { Upgrade: "websocket" },
   });

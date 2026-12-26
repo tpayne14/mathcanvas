@@ -1,7 +1,8 @@
-import { Highlighter, Layers, Volume2 } from "lucide-react";
+import { useId, type ReactNode } from "react";
+import { Highlighter, Layers, PenLine, Volume2 } from "lucide-react";
 import { Button } from "./base";
 import { displayName, markWords, typeName } from "../doc/naming";
-import { backgroundSpeech, backgroundTopLevel, marksSpeech } from "../doc/pages";
+import { backgroundSpeech, backgroundTopLevel, helpSpeech, marksSpeech } from "../doc/pages";
 import type { WorkspaceDocument } from "../doc/types";
 
 /**
@@ -63,17 +64,68 @@ export function BackgroundList({
  */
 export function MarksList({ marks, onRead }: { marks: WorkspaceDocument; onRead(text: string): void }) {
   return (
+    <TeacherList
+      doc={marks}
+      heading="Your teacher's marks"
+      icon={<Highlighter size={18} aria-hidden="true" />}
+      readLabel="Read the marks"
+      speech={marksSpeech(marks)}
+      onRead={onRead}
+    />
+  );
+}
+
+/** What a teacher wrote to help, on its own layer: named apart from the marks. */
+export function HelpList({
+  help,
+  heading,
+  onRead,
+}: {
+  help: WorkspaceDocument;
+  heading: string;
+  onRead(text: string): void;
+}) {
+  return (
+    <TeacherList
+      doc={help}
+      heading={heading}
+      icon={<PenLine size={18} aria-hidden="true" />}
+      readLabel="Read the help"
+      speech={helpSpeech(help, heading)}
+      onRead={onRead}
+    />
+  );
+}
+
+/** A teacher's layer as a list of its things in words, with a button that reads them. */
+function TeacherList({
+  doc,
+  heading,
+  icon,
+  readLabel,
+  speech,
+  onRead,
+}: {
+  doc: WorkspaceDocument;
+  heading: string;
+  icon: ReactNode;
+  readLabel: string;
+  speech: string;
+  onRead(text: string): void;
+}) {
+  const headingId = useId();
+  return (
     <section
-      aria-labelledby="marks-heading"
+      aria-labelledby={headingId}
       className="flex shrink-0 flex-col gap-2 border-0 border-b border-solid border-line px-4 py-3"
     >
-      <h3 id="marks-heading" className="m-0 flex items-center gap-2 text-base font-bold">
-        <Highlighter size={18} aria-hidden="true" />
-        Your teacher's marks
+      <h3 id={headingId} className="m-0 flex items-center gap-2 text-base font-bold">
+        {icon}
+        {heading}
       </h3>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[0.9375rem]">
-        {marks.order.map((id) => {
-          const words = markWords(marks.objects[id]!);
+        {doc.order.map((id) => {
+          const words = markWords(doc.objects[id]!);
           return (
             <li key={id} className="min-w-0 [overflow-wrap:anywhere]">
               {words[0]!.toUpperCase() + words.slice(1)}
@@ -81,8 +133,8 @@ export function MarksList({ marks, onRead }: { marks: WorkspaceDocument; onRead(
           );
         })}
       </ul>
-      <Button icon={<Volume2 size={18} />} onClick={() => onRead(marksSpeech(marks))}>
-        Read the marks
+      <Button icon={<Volume2 size={18} />} onClick={() => onRead(speech)}>
+        {readLabel}
       </Button>
     </section>
   );

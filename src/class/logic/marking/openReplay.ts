@@ -12,7 +12,7 @@ export interface OpenedReplay {
 }
 
 export async function openReplay(userId: string, classId: string, workId: string): Promise<OpenedReplay> {
-  const [{ students }, work, staff, history] = await Promise.all([
+  const [{ students }, work, staff, history, help] = await Promise.all([
     api.students(classId),
     api.staffWork(userId, workId),
     // Only for names: not everyone may list the staff.
@@ -21,11 +21,12 @@ export async function openReplay(userId: string, classId: string, workId: string
       () => [],
     ),
     loadHistory((after) => api.workHistory(userId, workId, "work", after)),
+    loadHistory((after) => api.workHistory(userId, workId, "help", after)),
   ]);
   return {
     studentName: students.find((s) => s.id === work.studentId)?.name ?? "A student",
     work,
-    replay: createReplay(history, answerSteps(work)),
+    replay: createReplay(history, answerSteps(work), help),
     names: Object.fromEntries(staff.map((s) => [s.userId, s.name])),
   };
 }

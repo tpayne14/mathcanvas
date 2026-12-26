@@ -206,6 +206,11 @@ export class ClassRoom extends DurableObject<Env> {
     if (shown?.kind === "work" && shown.workId === workId) this.tellAll({ type: "shown", seq: Date.now() });
   }
 
+  /** A teacher or aide wrote on a student's work, on the help layer: the wall is told. */
+  helped(workId: string): void {
+    this.tellStaff({ type: "helped", workId });
+  }
+
   async shownBoardChanged(boardId: string, seq: number): Promise<void> {
     const { shown } = await this.saved();
     if (shown?.kind === "board" && shown.boardId === boardId) this.tellAll({ type: "shown", seq });

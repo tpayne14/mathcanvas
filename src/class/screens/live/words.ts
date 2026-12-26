@@ -13,7 +13,8 @@ export const SUPPORTS_NOTE = "These are math tools. Access supports, like read a
 export const CONNECTING = "Connecting to the class…";
 export const CONNECTED = "Connected.";
 
-export const HELPING = (name: string) => `You are writing on ${name}'s board. ${name} can see it.`;
+export const HELPING = (name: string) =>
+  `You are writing on ${name}'s board, on a layer of your own. ${name} sees it at once.`;
 export const SHUT = {
   handed_in: "This work is handed in, so it can't be changed.",
   time: "Time is up on this work, so it can't be changed.",

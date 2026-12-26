@@ -62,6 +62,7 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
   );
   const keeper: BoardKeeper = {
     under: state.under,
+    helpLayer: state.help,
     marks: board.canMark,
     // Stickers are a marker's to add, and only here (Q4c).
     ...(board.canMark ? { addItems: STICKER_ITEMS } : {}),

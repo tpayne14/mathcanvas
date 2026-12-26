@@ -68,6 +68,8 @@ export type ServerMessage =
   | { type: "poke"; workId: string; seq: number }
   /** To staff: a student's work has new answers. They are fetched over HTTP. */
   | { type: "answers"; workId: string }
+  /** To staff: a student's work has new help written on it. It is fetched over HTTP. */
+  | { type: "helped"; workId: string }
   /** To everyone: what is shown has a change. It is read at `shown/updates`. */
   | { type: "shown"; seq: number }
   | { type: "pong" };
@@ -233,6 +235,7 @@ export function parseServerMessage(text: unknown): ServerMessage {
       return { type, workId: liveId(o.workId), seq: count(o.seq) };
     }
     case "answers":
+    case "helped":
       return { type, workId: liveId(exactly(value, "type", "workId").workId) };
     case "shown": {
       const o = exactly(value, "type", "seq");

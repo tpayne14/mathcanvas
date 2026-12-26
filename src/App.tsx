@@ -75,7 +75,7 @@ import type {
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
-import { backdropDoc, liveDoc, pageAnnouncement, referenceOn, shownPage } from "./doc/pages";
+import { backdropDoc, HELP_TITLE, liveDoc, mergeDocs, pageAnnouncement, referenceOn, shownPage } from "./doc/pages";
 import { pagesOf } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
@@ -97,7 +97,7 @@ import { ConnectDialog } from "./ui/ConnectDialog";
 import { DetailsName, Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
 import { templateInfo } from "./doc/templates";
-import { BackgroundList, MarksList } from "./ui/BackgroundList";
+import { BackgroundList, HelpList, MarksList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, RenamePageHost } from "./ui/PageControls";
 import { cycleRegion } from "./ui/regions";
@@ -283,6 +283,15 @@ export interface BoardKeeper {
   under?: WorkspaceDocument | null;
   /** Drawn over the board and out of reach: a teacher's marks on a student's work. */
   over?: WorkspaceDocument | null;
+  /**
+   * Out of reach too: what a teacher or aide wrote on a student's work to help, on its own layer. Over the student's
+   * work, under the marks.
+   */
+  helpLayer?: WorkspaceDocument | null;
+  /** A student put the teacher's help and marks out of view: the List says so instead of naming them. */
+  teacherHidden?: string;
+  /** A student's class work: shows or hides them when asked by voice. Returns what to say. */
+  teacherMarks?(show: boolean): string;
   /** Go to this object: select it, bring it into view and put the keyboard in it. A new `seq` goes again. */
   show?: { id: ObjectId; seq: number } | null;
 }
@@ -313,8 +322,18 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
   const whole = useWorkspace((s) => s.doc, workspace);
   const theirs = keeper?.under;
   const marking = keeper?.over;
+  const helping = keeper?.helpLayer;
   const under = useMemo(() => (theirs ? referenceOn(theirs, theirs, page) : null), [theirs, page]);
   const over = useMemo(() => (marking ? referenceOn(marking, whole, page) : null), [marking, whole, page]);
+  const helped = useMemo(
+    () => (helping ? referenceOn(helping, theirs ?? whole, page) : null),
+    [helping, theirs, whole, page],
+  );
+  // The help lies on the student's work: under the marks where the work is under them, else over the board itself.
+  const lies = Boolean(theirs);
+  const shownUnder = useMemo(() => (lies ? mergeDocs(under, helped) : null), [lies, under, helped]);
+  const shownOver = useMemo(() => (lies ? over : mergeDocs(helped, over)), [lies, helped, over]);
+  const helpTitle = lies ? "Help written on their board" : HELP_TITLE;
   const [printOpen, setPrintOpen] = useState<false | "board" | "worksheet">(false);
   // Print or save as PDF: each page is drawn in turn, then the browser's print dialog opens (Track E, step E2).
   const doPrint = useCallback(
@@ -1399,10 +1418,13 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
     voiceBoard.current = {
       workspace,
       ...(keeper?.stuck && { stuck: keeper.stuck }),
+      ...(keeper?.teacherMarks && { teacherMarks: keeper.teacherMarks }),
       noCalculator: calculatorOff,
       noHints: keeper?.hints === false,
       under,
       over,
+      helped,
+      helpTitle,
       stickers: keeper?.addItems?.some((i) => i.kind === "sticker") ?? false,
       get canvas() {
         return canvas.current;
@@ -1968,7 +1990,7 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         reader.read(
                           selectedObjects.length
                             ? textForObjects(selectedObjects, doc)
-                            : textForSeen(doc, page, backdrop, { under, over }),
+                            : textForSeen(doc, page, backdrop, { under, over, helped, helpTitle }),
                         )
                       }
                       hint={
@@ -2024,7 +2046,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                         <BaseButton
                           className="max-w-full whitespace-normal"
                           icon={<Volume2 size={20} />}
-                          onClick={() => reader.read(textForSeen(doc, page, backdrop, { under, over }))}
+                          onClick={() =>
+                            reader.read(textForSeen(doc, page, backdrop, { under, over, helped, helpTitle }))
+                          }
                         >
                           Read board
                         </BaseButton>
@@ -2162,9 +2186,9 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                     <Canvas
                       ref={canvas}
                       document={doc}
-                      backdrop={under ?? backdrop}
-                      overlay={over}
-                      fitBackdrop={Boolean(under)}
+                      backdrop={shownUnder ?? backdrop}
+                      overlay={shownOver}
+                      fitBackdrop={Boolean(shownUnder)}
                       selection={selection}
                       theme={resolved.canvasTheme}
                       reducedMotion={resolved.reducedMotion}
@@ -2449,6 +2473,21 @@ export function App({ workspace = defaultWorkspace, db = null, keeper }: AppProp
                   }}
                   list={
                     <>
+                      {keeper?.teacherHidden ? (
+                        <p className="m-0 shrink-0 border-0 border-b border-solid border-line px-4 py-3 text-base">
+                          {keeper.teacherHidden}
+                        </p>
+                      ) : null}
+                      {helped ? (
+                        <HelpList
+                          help={helped}
+                          heading={helpTitle}
+                          onRead={(text) => {
+                            reader.read(text);
+                            announce(text);
+                          }}
+                        />
+                      ) : null}
                       {over ? (
                         <MarksList
                           marks={over}
