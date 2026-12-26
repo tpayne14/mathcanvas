@@ -49,7 +49,7 @@
 
 **Live screens**
 
-- See every board live, pause all, show the teacher's board, open and help on one board, choose tools, "I'm stuck", show work without a name, quick question.
+- See every board live, pause all, show the teacher's board, open and help on one board (on a layer of the teacher's own, never in the student's work), choose tools, "I'm stuck", show work without a name, quick question.
 - Tools a teacher can switch off are math tools (calculator, hints). Access supports always stay.
 - Everything the teacher placed is locked unless they unlock it. A paused screen is the student's own board, dimmed, with a message; read aloud and access settings still work.
 - Students aren't shown a sign when a teacher is looking at their board. A teacher's marks are kept apart from the student's work. An aide can write for a student, with a record of who wrote what.
