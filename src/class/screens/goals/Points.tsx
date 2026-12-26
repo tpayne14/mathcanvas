@@ -11,6 +11,7 @@ import { HELP_WORDS } from "../../logic/reports/types";
 import { DateField } from "../assignments/DateField";
 import { Confirm, Select, STACK, WRAP } from "../ui";
 import { TextBox } from "./fields";
+import { useReadOnly } from "../keeping/useReadOnly";
 import type { OpenGoal } from "./useGoal";
 import { HELP_OPTIONS, POINT_PROBLEMS } from "./words";
 
@@ -27,6 +28,7 @@ function PointFields({
   submit: string;
   onDone(): void;
 }) {
+  const { off } = useReadOnly();
   const { goal, goals } = open;
   const { kind } = goal.body.measure;
   const fresh = () => (before ? pointForm(before) : emptyPoint(localDay(Date.now()), goal.body));
@@ -113,7 +115,7 @@ function PointFields({
           {POINT_PROBLEMS[problem]}
         </p>
       ) : null}
-      <Button type="submit" variant="primary" aria-disabled={busy}>
+      <Button type="submit" variant="primary" aria-disabled={busy} {...off}>
         {submitWords}
       </Button>
     </form>
@@ -131,6 +133,7 @@ function resultWords(point: GoalPoint, open: OpenGoal): string {
 }
 
 export function Points({ open, canAdd }: { open: OpenGoal; canAdd: boolean }) {
+  const { off } = useReadOnly();
   const [editing, setEditing] = useState<GoalPoint | null>(null);
   const [removing, setRemoving] = useState<GoalPoint | null>(null);
   const [busy, setBusy] = useState(false);
@@ -180,6 +183,7 @@ export function Points({ open, canAdd }: { open: OpenGoal; canAdd: boolean }) {
                           aria-haspopup="dialog"
                           aria-label={`Change the point of ${what(p)}`}
                           onClick={() => setEditing(p)}
+                          {...off}
                         >
                           Change
                         </Button>

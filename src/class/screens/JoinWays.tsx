@@ -5,6 +5,7 @@ import { Button, Dialog } from "../../ui/base";
 import { api } from "../logic/endpoints";
 import { inHalves, makeCard, type PrintedCard } from "../logic/joining";
 import { useAction } from "./hooks";
+import { useReadOnly } from "./keeping/useReadOnly";
 import { Problem, STACK, WRAP } from "./ui";
 
 const CARD_KINDS: readonly { kind: CardKind; words: string; about: string }[] = [
@@ -28,6 +29,7 @@ export function JoinWays({
   const [code, setCode] = useState("");
   const [said, setSaid] = useState("");
   const action = useAction();
+  const { off } = useReadOnly();
   const act = (words: string, what: () => Promise<unknown>) => {
     setSaid("");
     void action.run(async () => {
@@ -50,6 +52,7 @@ export function JoinWays({
                 aria-label={`Make and show a ${kind === "own" ? "card for their own device" : "shared card"}`}
                 aria-disabled={action.busy}
                 onClick={() => void action.run(async () => onCard(await makeCard(classId, student, kind)))}
+                {...off}
               >
                 Make and show
               </Button>
@@ -80,6 +83,7 @@ export function JoinWays({
               aria-label="Make and show a personal code"
               aria-disabled={action.busy}
               onClick={() => void action.run(async () => setCode((await api.makeCode(classId, student.id)).code))}
+              {...off}
             >
               Make and show
             </Button>

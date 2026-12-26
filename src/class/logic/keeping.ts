@@ -33,3 +33,15 @@ export function deletionWarning(me: MeBody, now = new Date()): DeletionWarning |
     classes: deletions.filter((d) => d.deleteOn === deleteOn),
   };
 }
+
+const hiddenKey = (userId: string, now: Date) =>
+  `mathcanvas-warning-hidden:${userId}:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+
+/** Put away for the rest of today, in this tab: never for good, and the next day it is back. */
+export function hideWarning(userId: string, now = new Date()): void {
+  sessionStorage.setItem(hiddenKey(userId, now), "1");
+}
+
+export function warningHidden(userId: string, now = new Date()): boolean {
+  return sessionStorage.getItem(hiddenKey(userId, now)) !== null;
+}

@@ -9,6 +9,7 @@ import type { Person } from "../../logic/live/wall";
 import { LIST, NameField, Problem, ROW, Select, WRAP } from "../ui";
 import type { Failure } from "../../logic/api";
 import { ASK_KINDS, type AskKind } from "./words";
+import { useReadOnly } from "../keeping/useReadOnly";
 
 const choice = (prompt: string, names: string[]): Question => ({
   id: newId(),
@@ -101,6 +102,7 @@ export function Answers({
   onClose(): void;
   busy: boolean;
 }) {
+  const { off } = useReadOnly();
   const [noNames, setNoNames] = useState(false);
   return (
     <section
@@ -129,7 +131,7 @@ export function Answers({
           );
         })}
       </ul>
-      <Button className="self-start" aria-disabled={busy} onClick={onClose}>
+      <Button className="self-start" aria-disabled={busy} onClick={onClose} {...off}>
         Close question
       </Button>
     </section>

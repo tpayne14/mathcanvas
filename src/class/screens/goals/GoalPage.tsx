@@ -12,6 +12,8 @@ import { navigate } from "../../logic/router";
 import { setNotice } from "../notice";
 import { Confirm, Go, PRIMARY_LINK, Problem, Screen, WRAP } from "../ui";
 import { Hint } from "./fields";
+import { useReadOnly } from "../keeping/useReadOnly";
+import { ReadOnlyNotice } from "../keeping/readOnly";
 import { GoalFields } from "./GoalForm";
 import { StatusWords } from "./GoalsTab";
 import { Graph, GraphWords } from "./Graph";
@@ -23,6 +25,7 @@ import { MEASURES } from "./words";
 const HINT = { kind: "mode", mode: "goal" } as const;
 
 export function GoalPage({ open }: { open: OpenGoal }) {
+  const { off } = useReadOnly();
   const { c, student, goal, goals } = open;
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState<"end" | "delete" | null>(null);
@@ -47,6 +50,7 @@ export function GoalPage({ open }: { open: OpenGoal }) {
 
   return (
     <Screen heading={student.name} page="Goal">
+      <ReadOnlyNotice c={c} />
       <Hint context={HINT} />
       <Go to={{ name: "goals", classId: c.id }}>All goals</Go>
       <div className={`flex flex-col gap-1 ${WRAP}`}>
@@ -75,11 +79,11 @@ export function GoalPage({ open }: { open: OpenGoal }) {
         </Go>
         {change ? (
           <>
-            <Button aria-haspopup="dialog" onClick={() => setEditing(true)}>
+            <Button aria-haspopup="dialog" onClick={() => setEditing(true)} {...off}>
               Change the goal
             </Button>
             {goal.endedAt === null ? (
-              <Button aria-haspopup="dialog" onClick={() => setAsking("end")}>
+              <Button aria-haspopup="dialog" onClick={() => setAsking("end")} {...off}>
                 End the goal
               </Button>
             ) : null}

@@ -13,6 +13,7 @@ import { may } from "../logic/permissions";
 import { CardSheet } from "./CardSheet";
 import { focusHeading, focusHeadingIfLost } from "./focus";
 import { useAction, useLoad } from "./hooks";
+import { useReadOnly } from "./keeping/useReadOnly";
 import { Confirm, Go, LIST, Problem, ROW, Select, STACK, WRAP } from "./ui";
 import { dayOf } from "./words";
 
@@ -64,6 +65,7 @@ function ClassCards({ c, onCards }: { c: ClassBody; onCards(cards: PrintedCard[]
   const [kind, setKind] = useState<CardKind>("shared");
   const [asking, setAsking] = useState(false);
   const action = useAction();
+  const { off } = useReadOnly();
   return (
     <section className={CARD} aria-labelledby="cards-heading">
       <h2 id="cards-heading" className="m-0 text-(length:--mc-text-lg)">
@@ -80,7 +82,7 @@ function ClassCards({ c, onCards }: { c: ClassBody; onCards(cards: PrintedCard[]
         value={kind}
         onValueChange={setKind}
       />
-      <Button aria-haspopup="dialog" onClick={() => setAsking(true)}>
+      <Button aria-haspopup="dialog" onClick={() => setAsking(true)} {...off}>
         Make cards for the class
       </Button>
       {asking ? (
@@ -110,6 +112,7 @@ function ClassCode({ classId }: { classId: string }) {
   const { data, failure, reload } = useLoad(classId, () => api.classCode(classId));
   const [large, setLarge] = useState(false);
   const action = useAction();
+  const { off } = useReadOnly();
   const open = data?.open;
   return (
     <section className={CARD} aria-labelledby="code-heading">
@@ -160,6 +163,7 @@ function ClassCode({ classId }: { classId: string }) {
                 await reload();
               })
             }
+            {...off}
           >
             Start a class code
           </Button>
@@ -183,6 +187,7 @@ function Waiting({ classId }: { classId: string }) {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [said, setSaid] = useState("");
   const [refused, setRefused] = useState<Failure | null>(null);
+  const { off } = useReadOnly();
   const watch = useRef<ReturnType<typeof watchWaitingList> | null>(null);
 
   // Every few seconds, only while this is on screen.
@@ -246,10 +251,15 @@ function Waiting({ classId }: { classId: string }) {
               />
             )}
             <span className="flex flex-wrap gap-(--mc-size-gap)">
-              <Button variant="primary" aria-label={`Let in ${person.name}`} onClick={() => answer(person, true)}>
+              <Button
+                variant="primary"
+                aria-label={`Let in ${person.name}`}
+                onClick={() => answer(person, true)}
+                {...off}
+              >
                 Let in
               </Button>
-              <Button aria-label={`Not this class: ${person.name}`} onClick={() => answer(person, false)}>
+              <Button aria-label={`Not this class: ${person.name}`} onClick={() => answer(person, false)} {...off}>
                 Not this class
               </Button>
             </span>

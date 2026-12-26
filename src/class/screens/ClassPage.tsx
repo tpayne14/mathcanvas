@@ -8,6 +8,11 @@ import { save } from "../logic/changes";
 import { checkForm, formOf, type ClassForm, type FormProblem } from "../logic/classForm";
 import { api } from "../logic/endpoints";
 import { saveFile } from "../logic/download";
+import { DownloadClass } from "./keeping/Download";
+import { LogList } from "./keeping/AccessLog";
+import { ReadOnly, ReadOnlyNotice } from "./keeping/readOnly";
+import { useReadOnly } from "./keeping/useReadOnly";
+import { YearEndWarning } from "./keeping/Warning";
 import { isOpen, may } from "../logic/permissions";
 import { navigate, type Route } from "../logic/router";
 import { AddStudents } from "./AddStudents";
@@ -24,7 +29,7 @@ import { Confirm, Go, Problem, Screen, STACK } from "./ui";
 import { day, FAILURES } from "./words";
 
 export type ClassPageName =
-  "goals" | "live" | "work" | "students" | "add-students" | "joining" | "people" | "class-settings";
+  "goals" | "live" | "work" | "students" | "add-students" | "joining" | "people" | "class-settings" | "access-log";
 
 const PAGE_TITLES: Record<ClassPageName, string> = {
   students: "Students",
@@ -35,6 +40,7 @@ const PAGE_TITLES: Record<ClassPageName, string> = {
   people: "Teachers and helpers",
   joining: "Joining",
   "class-settings": "Class settings",
+  "access-log": "Access log",
 };
 
 export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageName; classId: string }) {
@@ -57,47 +63,60 @@ export function ClassPage({ me, page, classId }: { me: MeBody; page: ClassPageNa
     </li>
   );
   return (
-    <Screen heading={c.name} page={PAGE_TITLES[page]}>
-      {!isOpen(c) ? (
-        <p className="rounded-(--mc-radius) bg-warn-bg p-3">
-          This class has ended, so it can only be read. It is deleted on {day(c.deleteOn)}.
-        </p>
-      ) : null}
-      <nav aria-label="Class">
-        <ul className="m-0 mb-4 flex list-none flex-wrap gap-(--mc-size-gap) border-0 border-b border-solid border-line p-0 pb-2">
-          {tab("work", "Work")}
-          {may(c).live ? tab("live", "Live") : null}
-          {tab("goals", "Goals")}
-          {tab("students", "Students")}
-          {may(c).change ? tab("joining", "Joining") : null}
-          {tab("people", "People")}
-          {c.role && c.role !== "aide" ? tab("class-settings", "Class settings") : null}
-        </ul>
-      </nav>
-      {page === "work" ? <Work me={me} c={c} /> : null}
-      {page === "live" ? <LiveTab me={me} c={c} /> : null}
-      {page === "goals" ? <GoalsTab me={me} c={c} /> : null}
-      {page === "students" ? <Students c={c} userId={me.user.id} /> : null}
-      {page === "add-students" ? <AddStudents c={c} /> : null}
-      {page === "joining" ? <JoiningTab c={c} /> : null}
-      {page === "people" ? <People c={c} school={school} /> : null}
-      {page === "class-settings" ? <Settings loaded={loaded} c={c} /> : null}
-    </Screen>
+    <ReadOnly organizationId={c.organizationId}>
+      <Screen heading={c.name} page={PAGE_TITLES[page]}>
+        <ReadOnlyNotice c={c} />
+        <YearEndWarning me={me} c={c} />
+        {!isOpen(c) ? (
+          <p className="rounded-(--mc-radius) bg-warn-bg p-3">
+            This class has ended, so it can only be read. It is deleted on {day(c.deleteOn)}.
+          </p>
+        ) : null}
+        <nav aria-label="Class">
+          <ul className="m-0 mb-4 flex list-none flex-wrap gap-(--mc-size-gap) border-0 border-b border-solid border-line p-0 pb-2">
+            {tab("work", "Work")}
+            {may(c).live ? tab("live", "Live") : null}
+            {tab("goals", "Goals")}
+            {tab("students", "Students")}
+            {may(c).change ? tab("joining", "Joining") : null}
+            {tab("people", "People")}
+            {c.role && c.role !== "aide" ? tab("class-settings", "Class settings") : null}
+            {may(c).manage ? tab("access-log", "Access log") : null}
+          </ul>
+        </nav>
+        {page === "work" ? <Work me={me} c={c} /> : null}
+        {page === "live" ? <LiveTab me={me} c={c} /> : null}
+        {page === "goals" ? <GoalsTab me={me} c={c} /> : null}
+        {page === "students" ? <Students c={c} userId={me.user.id} /> : null}
+        {page === "add-students" ? <AddStudents c={c} /> : null}
+        {page === "joining" ? <JoiningTab c={c} /> : null}
+        {page === "people" ? <People c={c} school={school} /> : null}
+        {page === "class-settings" ? <Settings me={me} loaded={loaded} c={c} /> : null}
+        {page === "access-log" ? <ClassLog c={c} /> : null}
+      </Screen>
+    </ReadOnly>
   );
 }
 
-function Settings({ loaded, c }: { loaded: Loaded<ClassBody>; c: ClassBody }) {
+function ClassLog({ c }: { c: ClassBody }) {
+  if (!may(c).manage) return <p>Only teachers and co-teachers see the access log.</p>;
+  return <LogList load={(before) => api.classAccessLog(c.id, before)} />;
+}
+
+function Settings({ me, loaded, c }: { me: MeBody; loaded: Loaded<ClassBody>; c: ClassBody }) {
+  const { ro, off, describedBy } = useReadOnly();
   const allowed = may(c);
   const [form, setForm] = useState<ClassForm>(() => formOf(c));
   const [version, setVersion] = useState(c.version);
   const [problem, setProblem] = useState<FormProblem | null>(null);
   const [said, setSaid] = useState("");
-  const [asking, setAsking] = useState<"end" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"end" | "delete" | "reopen" | null>(null);
   const change = useAction();
   const other = useAction();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (ro) return;
     setSaid("");
     const checked = checkForm(form);
     if ("problem" in checked) return setProblem(checked.problem);
@@ -126,12 +145,14 @@ function Settings({ loaded, c }: { loaded: Loaded<ClassBody>; c: ClassBody }) {
       {allowed.change ? (
         <form noValidate className={STACK} onSubmit={(e) => void submit(e)}>
           <h2 className="m-0 text-(length:--mc-text-lg)">Name and dates</h2>
-          <ClassFields form={form} onChange={setForm} problem={problem} />
+          <fieldset disabled={ro} aria-describedby={describedBy} className="m-0 w-full border-0 p-0">
+            <ClassFields form={form} onChange={setForm} problem={problem} />
+          </fieldset>
           <p role="status" className="m-0 font-bold">
             {said}
           </p>
           <Problem failure={change.failure} />
-          <Button type="submit" variant="primary" aria-disabled={change.busy}>
+          <Button type="submit" variant="primary" aria-disabled={change.busy} {...off}>
             Save
           </Button>
         </form>
@@ -145,7 +166,17 @@ function Settings({ loaded, c }: { loaded: Loaded<ClassBody>; c: ClassBody }) {
       >
         Download the class list
       </Button>
-      {allowed.change ? <Button onClick={() => setAsking("end")}>End the class</Button> : null}
+      <DownloadClass c={c} userId={me.user.id} />
+      {allowed.change ? (
+        <Button onClick={() => setAsking("end")} {...off}>
+          End the class
+        </Button>
+      ) : null}
+      {!isOpen(c) ? (
+        <Button onClick={() => setAsking("reopen")} {...off}>
+          Reopen the class
+        </Button>
+      ) : null}
       <Button variant="danger" onClick={() => setAsking("delete")}>
         Delete the class
       </Button>
@@ -181,6 +212,43 @@ function Settings({ loaded, c }: { loaded: Loaded<ClassBody>; c: ClassBody }) {
           <p>
             {c.name} becomes read-only: nobody can add or change students, and students can no longer sign in to it. It
             is still deleted on {day(c.deleteOn)}.
+          </p>
+        </Confirm>
+      ) : null}
+      {asking === "reopen" ? (
+        <Confirm
+          heading="Reopen this class?"
+          confirm="Reopen it"
+          keep="Leave it ended"
+          onClose={() => setAsking(null)}
+          busy={other.busy}
+          failure={other.failure}
+          onConfirm={() =>
+            void other.run(async () => {
+              const outcome = await save(
+                () => api.reopenClass(c.id, version),
+                () => api.class(c.id),
+              );
+              if (outcome.kind === "changed-elsewhere" && outcome.now) {
+                setVersion(outcome.now.version);
+                setForm(formOf(outcome.now));
+                await loaded.reload();
+                throw new ApiFailure("conflict");
+              }
+              if (outcome.kind !== "saved")
+                throw new ApiFailure(outcome.kind === "failed" ? outcome.failure : "not_found");
+              setVersion(outcome.value.version);
+              setForm(formOf(outcome.value));
+              await loaded.reload();
+              setAsking(null);
+              setNotice("The class is open again.");
+              navigate({ name: "students", classId: c.id });
+            })
+          }
+        >
+          <p>
+            {c.name} can be changed again and students can sign in to it. A last day that has passed is cleared. It is
+            still deleted on {day(c.deleteOn)}.
           </p>
         </Confirm>
       ) : null}

@@ -23,6 +23,7 @@ import { navigate } from "../../logic/router";
 import { workTransport } from "../../logic/boards/device";
 import { useAction, useLoad } from "../hooks";
 import { Problem, Select, WRAP } from "../ui";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { PauseDialog, ShowBoardDialog, ToolsDialog } from "./Controls";
 import { AskDialog, Answers } from "./Question";
 import { Tile } from "./Tile";
@@ -155,6 +156,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
   const [wide, setWide] = useState(() => window.matchMedia("(width >= 48rem)").matches);
   const [shownName, setShownName] = useState("");
   const action = useAction();
+  const { off: readOnly, ro } = useReadOnly();
   const close = () => {
     setOpen(null);
     action.clear();
@@ -165,7 +167,8 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
       after();
     });
   const openBoard = (tile: TileData) => {
-    if (tile.workId) navigate({ name: "live-board", classId: c.id, workId: tile.workId });
+    // A board is opened to write on it, which a read-only class doesn't take.
+    if (!ro && tile.workId) navigate({ name: "live-board", classId: c.id, workId: tile.workId });
   };
   const show = (shown: Parameters<typeof api.liveShow>[2], name = "") =>
     run(async () => {
@@ -198,7 +201,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
                 ? `Your board "${shownName}" is showing on every screen.`
                 : "A teacher's board is showing on every screen."}
           </p>
-          <Button aria-disabled={action.busy} onClick={() => show(null)}>
+          <Button aria-disabled={action.busy} onClick={() => show(null)} {...readOnly}>
             Stop showing
           </Button>
         </div>
@@ -210,16 +213,17 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
           onClick={() =>
             room?.paused ? run(() => api.livePause(userId, c.id, false, "")) : room && setOpen({ what: "pause" })
           }
+          {...readOnly}
         >
           {room?.paused ? "Resume all screens" : "Pause all screens"}
         </Button>
-        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "show" })}>
+        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "show" })} {...readOnly}>
           Show my board
         </Button>
-        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "tools" })}>
+        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "tools" })} {...readOnly}>
           Tools{off ? `: ${off} off` : ""}
         </Button>
-        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "ask" })}>
+        <Button aria-haspopup="dialog" onClick={() => setOpen({ what: "ask" })} {...readOnly}>
           Quick question
         </Button>
       </div>
@@ -268,6 +272,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
                       () => {},
                     )
                   }
+                  {...readOnly}
                 >
                   Clear<span className="sr-only"> stuck for {t.name}</span>
                 </Button>
@@ -347,10 +352,13 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
       {open?.what === "tile" ? (
         <Dialog open title={open.tile.name} onClose={close}>
           <div className="flex flex-col items-stretch gap-(--mc-size-gap)">
-            <Button onClick={() => openBoard(open.tile)}>Open their board</Button>
+            <Button onClick={() => openBoard(open.tile)} {...readOnly}>
+              Open their board
+            </Button>
             <Button
               aria-disabled={action.busy}
               onClick={() => open.tile.workId && show({ kind: "work", workId: open.tile.workId })}
+              {...readOnly}
             >
               Show to the class without a name
             </Button>
@@ -358,6 +366,7 @@ function Wall({ live, userId, c }: { live: ReturnType<typeof openLive>; userId: 
               <Button
                 aria-disabled={action.busy}
                 onClick={() => run(() => api.liveClearStuck(userId, c.id, open.tile.studentId))}
+                {...readOnly}
               >
                 Clear "I'm stuck"
               </Button>

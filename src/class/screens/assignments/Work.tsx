@@ -13,6 +13,7 @@ import { watchGrid } from "../../logic/marking/watch";
 import { createQuestionSet } from "../../logic/questions/set";
 import { useAction, useLoad } from "../hooks";
 import { Grid } from "../marking/Grid";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { Editor } from "../questions/Editor";
 import { CHECK, CHECKBOX, Confirm, Go, LIST, Problem, ROW, WRAP } from "../ui";
 import { dayOf } from "../words";
@@ -140,6 +141,7 @@ export function Work({ me, c }: { me: MeBody; c: ClassBody }) {
   const [notice, setNotice] = useState("");
   const [locks, setLocks] = useState(false);
   const action = useAction();
+  const { off } = useReadOnly();
   const [watch] = useState(() =>
     watchGrid({ students: () => api.students(c.id), given: () => api.given(c.id), detail: api.givenDetail }),
   );
@@ -199,14 +201,21 @@ export function Work({ me, c }: { me: MeBody; c: ClassBody }) {
                   setOpen({ what: "due", given });
                 })
               }
+              {...off}
             >
               Change due date or lock
             </Button>
             {given.releasedAt === null ? (
-              <Button onClick={() => withDetail(given, "release")}>Release the answers</Button>
+              <Button onClick={() => withDetail(given, "release")} {...off}>
+                Release the answers
+              </Button>
             ) : null}
-            <Button onClick={() => withDetail(given, "correct")}>Correct a question</Button>
-            <Button onClick={() => withDetail(given, "add")}>Add students</Button>
+            <Button onClick={() => withDetail(given, "correct")} {...off}>
+              Correct a question
+            </Button>
+            <Button onClick={() => withDetail(given, "add")} {...off}>
+              Add students
+            </Button>
             <Button variant="danger" onClick={() => setOpen({ what: "back", given })}>
               Take it back
             </Button>

@@ -43,6 +43,8 @@ import { ReviewBoard } from "./marking/ReviewBoard";
 import { HelpBoard } from "./live/HelpBoard";
 import { ReplayBoard } from "./marking/Replay";
 import { Invitations, School } from "./School";
+import { DeleteAccount } from "./keeping/DeleteAccount";
+import { Licenses } from "./keeping/Licenses";
 import { Go, LINK, Problem, Screen, WRAP } from "./ui";
 
 export function ClassApp() {
@@ -262,6 +264,7 @@ function Content({
     case "work":
     case "live":
     case "goals":
+    case "access-log":
       return <ClassPage me={me} page={route.name} classId={route.classId} />;
     case "goal":
     case "report":
@@ -282,6 +285,10 @@ function Content({
       return <School me={me} organizationId={route.organizationId} />;
     case "invitations":
       return <Invitations me={me} />;
+    case "licenses":
+      return <Licenses me={me} />;
+    case "delete-account":
+      return <DeleteAccount me={me} />;
     default:
       return (
         <Screen heading="There's nothing at this address">
@@ -333,6 +340,11 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
             Invitations
           </Go>
         ) : null}
+        {me?.user.owner ? (
+          <Go to={{ name: "licenses" }} current={route.name === "licenses"}>
+            Licenses
+          </Go>
+        ) : null}
       </nav>
       <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
         <Display />
@@ -344,6 +356,12 @@ function Header({ session, route }: { session: Session | null; route: Route }) {
 
 function Account({ me }: { me: MeBody }) {
   const [open, setOpen] = useState(false);
+  const path = useSyncExternalStore(subscribe, currentPath);
+  const [seen, setSeen] = useState(path);
+  if (path !== seen) {
+    setSeen(path);
+    setOpen(false);
+  }
   const [unsent, setUnsent] = useState(0);
   const { busy, failure, run } = useAction();
   useEffect(() => {
@@ -378,6 +396,9 @@ function Account({ me }: { me: MeBody }) {
           {me.user.email}
         </p>
         <p>Sign out everywhere also ends this account's sign-in on every other computer.</p>
+        <p className="m-0">
+          <Go to={{ name: "delete-account" }}>Delete my account…</Go>
+        </p>
         {unsent ? (
           <p role="alert" className="rounded-(--mc-radius) bg-warn-bg p-3">
             {unsent === 1 ? "1 change to your boards hasn't" : `${unsent} changes to your boards haven't`} been sent

@@ -51,6 +51,11 @@ export const MODES = [
   "license",
   "demo",
   "classPanel",
+  "keeping",
+  "download",
+  "accessLog",
+  "deleteAccount",
+  "licenses",
 ] as const;
 export type ModeKind = (typeof MODES)[number];
 
@@ -199,6 +204,12 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   license: [key("Tab", "to Try the demo class"), key("Enter", "opens it")],
   demo: [key("Tab", "through the demo"), key("Enter", "opens")],
   classPanel: [key("Tab", "through the class panel"), key("Esc", "closes it")],
+  // Keeping, deleting and licenses: read-only classes, the year-end warning, the download, the log and accounts.
+  keeping: [key("Tab", "to Download the class"), key("Enter", "starts it")],
+  download: [key("Tab", "to Cancel or Close"), key("Esc", "cancels")],
+  accessLog: [key("Tab", "to the filter"), words("Older lines are under Load more")],
+  deleteAccount: [words("Type DELETE, then press Delete my account"), key("Tab", "moves on")],
+  licenses: [words("Type to find a school"), key("Enter", "opens a button")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
@@ -260,6 +271,11 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "mode:license": [words("Tap Try the demo class to look around")],
   "mode:demo": [words("Tap to look around the demo")],
   "mode:classPanel": [words("Tap the X to close the class panel")],
+  "mode:keeping": [words("Tap Download the class to keep a copy")],
+  "mode:download": [words("Tap Cancel to stop")],
+  "mode:accessLog": [words("Tap Load more for older lines")],
+  "mode:deleteAccount": [words("Type DELETE, then tap Delete my account")],
+  "mode:licenses": [words("Type to find a school, then tap a button")],
   selection: [words("Tap to select"), words("Drag to move"), words("Tap again for more")],
   list: [words("Tap a row to select it"), words("tap it again for its details")],
   "editing:text": [words("Type"), words("tap outside when finished")],

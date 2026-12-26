@@ -7,6 +7,7 @@ import { Button, Dialog, Switch } from "../../../ui/base";
 import { failureOf } from "../../logic/api";
 import { api } from "../../logic/endpoints";
 import { useAction, useLoad } from "../hooks";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { Problem, Select, WRAP } from "../ui";
 
 const TIMES = [1, 1.25, 1.5, 2, 3];
@@ -29,6 +30,7 @@ function Fields({
 }) {
   const [profile, setProfile] = useState(start);
   const action = useAction();
+  const { off } = useReadOnly();
   const save = () =>
     void action.run(async () => {
       try {
@@ -71,7 +73,7 @@ function Fields({
       <Problem failure={action.failure} />
       <div className="flex flex-wrap gap-(--mc-size-gap)">
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="primary" aria-disabled={action.busy} onClick={save}>
+        <Button variant="primary" aria-disabled={action.busy} onClick={save} {...off}>
           Save
         </Button>
       </div>

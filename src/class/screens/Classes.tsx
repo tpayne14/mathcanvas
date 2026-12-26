@@ -10,6 +10,7 @@ import { isOpen } from "../logic/permissions";
 import { navigate } from "../logic/router";
 import type { Failure } from "../logic/api";
 import { useLoad } from "./hooks";
+import { YearEndWarning } from "./keeping/Warning";
 import { Go, LIST, NameField, PRIMARY_LINK, Problem, ROW, Screen, Select, STACK, WRAP } from "./ui";
 import { day, ROLES } from "./words";
 
@@ -24,6 +25,7 @@ export function Classes({ me }: { me: MeBody }) {
   const several = me.organizations.length > 1;
   return (
     <Screen heading="Your classes">
+      <YearEndWarning me={me} />
       <Problem failure={failure} onRetry={() => void reload()} />
       {placesForClasses(me).length ? (
         <p>

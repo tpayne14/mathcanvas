@@ -29,6 +29,14 @@ export function onSignedOut(listener: () => void): () => void {
   return () => signedOutListeners.delete(listener);
 }
 
+const licenseEndedListeners = new Set<() => void>();
+
+/** Called when a change is refused for want of a live license: what this page thinks it knows about it is out of date. */
+export function onLicenseEnded(listener: () => void): () => void {
+  licenseEndedListeners.add(listener);
+  return () => licenseEndedListeners.delete(listener);
+}
+
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 async function send(method: Method, path: string, body?: unknown): Promise<Response> {
@@ -69,6 +77,7 @@ async function answer(
   if (response.ok) return { response, type };
   const failure = await refusal(response, type);
   if (failure.code === "signed_out" && !quiet) for (const listener of signedOutListeners) listener();
+  if (failure.code === "license_ended") for (const listener of licenseEndedListeners) listener();
   throw failure;
 }
 

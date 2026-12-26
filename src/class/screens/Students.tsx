@@ -10,6 +10,7 @@ import { api } from "../logic/endpoints";
 import type { PrintedCard } from "../logic/joining";
 import { may } from "../logic/permissions";
 import { CardSheet } from "./CardSheet";
+import { useReadOnly } from "./keeping/useReadOnly";
 import { JoinWays } from "./JoinWays";
 import { Supports } from "./assignments/Supports";
 import { useAction, useLoad } from "./hooks";
@@ -28,6 +29,7 @@ export function Students({ c, userId }: { c: ClassBody; userId: string }) {
   const [said, setSaid] = useState("");
   const action = useAction();
   const allowed = may(c);
+  const { ro, off } = useReadOnly();
   // The row's button, where focus goes back when a dialog about that student closes.
   const opener = useRef<HTMLElement | null>(null);
 
@@ -61,9 +63,15 @@ export function Students({ c, userId }: { c: ClassBody; userId: string }) {
     <div className="flex flex-col gap-3">
       {allowed.change ? (
         <p className="m-0">
-          <Go to={{ name: "add-students", classId: c.id }} className={PRIMARY_LINK}>
-            Add students
-          </Go>
+          {ro ? (
+            <Button variant="primary" {...off}>
+              Add students
+            </Button>
+          ) : (
+            <Go to={{ name: "add-students", classId: c.id }} className={PRIMARY_LINK}>
+              Add students
+            </Go>
+          )}
         </p>
       ) : null}
       <p role="status" className="m-0 font-bold">
@@ -108,6 +116,7 @@ export function Students({ c, userId }: { c: ClassBody; userId: string }) {
                 key={what}
                 variant={what === "delete" ? "danger" : "default"}
                 onClick={() => setAsking({ what, student: asking.student })}
+                {...(what === "rename" ? off : {})}
               >
                 {words}
               </Button>
@@ -212,6 +221,7 @@ function Rename({
   const [version, setVersion] = useState(student.version);
   const [error, setError] = useState("");
   const action = useAction();
+  const { off } = useReadOnly();
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -245,7 +255,7 @@ function Rename({
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" aria-disabled={action.busy} onClick={() => void submit()}>
+          <Button variant="primary" aria-disabled={action.busy} onClick={() => void submit()} {...off}>
             Save
           </Button>
         </>
@@ -280,6 +290,7 @@ function CaseManagers({
   const [email, setEmail] = useState("");
   const [said, setSaid] = useState("");
   const action = useAction();
+  const { off } = useReadOnly();
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -334,7 +345,7 @@ function CaseManagers({
             value={email}
             onChange={setEmail}
           />
-          <Button type="submit" variant="primary" aria-disabled={action.busy || !email.trim()}>
+          <Button type="submit" variant="primary" aria-disabled={action.busy || !email.trim()} {...off}>
             Add
           </Button>
         </form>

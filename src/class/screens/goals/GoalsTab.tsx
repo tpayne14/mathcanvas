@@ -15,6 +15,7 @@ import type { Status } from "../../logic/reports/numbers";
 import { formatDate } from "../../logic/reports/dates";
 import { navigate } from "../../logic/router";
 import { useLoad } from "../hooks";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { Go, LIST, Problem, ROW, Select, WRAP } from "../ui";
 import { Hint } from "./fields";
 import { GoalFields } from "./GoalForm";
@@ -79,13 +80,14 @@ function AddGoal({
 export function GoalsTab({ me, c }: { me: MeBody; c: ClassBody }) {
   const { data, failure, reload } = useLoad(c.id, () => loadClassGoals(me.user.id, c.id));
   const [adding, setAdding] = useState(false);
+  const { off } = useReadOnly();
   if (!data) return <Problem failure={failure} onRetry={() => void reload()} />;
   return (
     <div className="flex flex-col items-start gap-4">
       <Hint context={HINT} />
       <Problem failure={failure} onRetry={() => void reload()} />
       {may(c).goalsChange && data.length ? (
-        <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+        <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)} {...off}>
           Add a goal
         </Button>
       ) : null}

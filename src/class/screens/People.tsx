@@ -6,12 +6,14 @@ import { Button, Dialog } from "../../ui/base";
 import { api } from "../logic/endpoints";
 import { may } from "../logic/permissions";
 import { useAction, useLoad } from "./hooks";
+import { useReadOnly } from "./keeping/useReadOnly";
 import { Confirm, LIST, Problem, ROW, Select, STACK, WRAP, NameField } from "./ui";
 import { focusHeading } from "./focus";
 import { ROLES } from "./words";
 
 export function People({ c, school }: { c: ClassBody; school: MeBody["organizations"][number] | undefined }) {
   const allowed = may(c);
+  const { off } = useReadOnly();
   const { data, failure, reload } = useLoad(c.id, async () => (allowed.manage ? api.staff(c.id) : { staff: [] }));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<StaffBody | null>(null);
@@ -30,7 +32,7 @@ export function People({ c, school }: { c: ClassBody; school: MeBody["organizati
       ) : null}
       {allowed.change && school?.kind !== "individual" ? (
         <p className="m-0">
-          <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+          <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)} {...off}>
             Add a person
           </Button>
         </p>

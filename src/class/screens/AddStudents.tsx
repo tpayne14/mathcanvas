@@ -9,6 +9,7 @@ import { may } from "../logic/permissions";
 import { navigate } from "../logic/router";
 import { findCandidates, readRoster, sendable, toAdd, type Candidate } from "../logic/roster";
 import { useAction } from "./hooks";
+import { useReadOnly } from "./keeping/useReadOnly";
 import { setNotice } from "./notice";
 import { CHECK, CHECKBOX, Go, LIST, Problem, ROW, STACK, WRAP } from "./ui";
 import { NAME_PROBLEMS } from "./words";
@@ -22,6 +23,7 @@ export function AddStudents({ c }: { c: ClassBody }) {
   const action = useAction();
   const roster = readRoster(input);
 
+  const { off } = useReadOnly();
   if (!may(c).change) return <p>Students can't be added to this class.</p>;
 
   const send = async (list: Candidate[]) => {
@@ -86,7 +88,12 @@ export function AddStudents({ c }: { c: ClassBody }) {
         <Problem failure={action.failure} />
         <p className="m-0 flex flex-wrap gap-(--mc-size-gap)">
           <Button onClick={() => setCandidates(null)}>Back to the list</Button>
-          <Button variant="primary" aria-disabled={action.busy} onClick={() => void action.run(() => send(candidates))}>
+          <Button
+            variant="primary"
+            aria-disabled={action.busy}
+            onClick={() => void action.run(() => send(candidates))}
+            {...off}
+          >
             Add students
           </Button>
         </p>
@@ -160,7 +167,7 @@ export function AddStudents({ c }: { c: ClassBody }) {
       </div>
       <Problem failure={action.failure} />
       <p className="m-0 flex flex-wrap items-center gap-(--mc-size-gap)">
-        <Button variant="primary" aria-disabled={action.busy || !sendable(roster)} onClick={() => void add()}>
+        <Button variant="primary" aria-disabled={action.busy || !sendable(roster)} onClick={() => void add()} {...off}>
           Add students
         </Button>
         <Go to={{ name: "students", classId: c.id }}>Cancel</Go>

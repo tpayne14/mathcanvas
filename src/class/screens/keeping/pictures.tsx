@@ -1,0 +1,64 @@
+/**
+ * A board as pictures for the download: drawn out of sight as the live wall draws it, one page at a time, then turned
+ * into a picture by the board's own "Copy as PNG" code. Where the browser can't make a PNG, the picture's SVG is given.
+ */
+import { createRoot } from "react-dom/client";
+import { Suspense } from "react";
+import { BoardStill, loadPicture } from "../../../canvas";
+import { referenceOn } from "../../../doc/pages";
+import { pagesOf, type WorkspaceDocument } from "../../../doc/types";
+import { boundsOfObjects } from "../../../canvas/svg/drawing";
+import type { PictureOfBoard } from "../../logic/classDownload";
+
+/** The longest side of a picture, in pixels: browsers refuse a bigger canvas. */
+const SIDE = 4000;
+
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+
+async function picturePage(doc: WorkspaceDocument) {
+  const objects = doc.order.flatMap((id) => doc.objects[id] ?? []);
+  const box = boundsOfObjects(objects);
+  if (!box) return null;
+  const { boardPicture, pictureAsPng } = await loadPicture();
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = `position:fixed;left:-100000px;top:0;display:flex;width:${Math.min(SIDE, box.maxX - box.minX + 8)}px;height:${Math.min(SIDE, box.maxY - box.minY + 8)}px`;
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    root.render(
+      <Suspense>
+        <BoardStill document={doc} theme="light" />
+      </Suspense>,
+    );
+    for (let i = 0; i < 300 && !host.querySelector(".mc-board-svg .mc-objects"); i++) await frame();
+    await document.fonts.ready;
+    await frame();
+    await frame();
+    const svg = host.querySelector<SVGSVGElement>(".mc-board-svg");
+    const board = host.querySelector<HTMLElement>(".mc-board");
+    if (!svg || !board) throw new Error("The board couldn't be drawn.");
+    const picture = await boardPicture(objects, svg, board);
+    if (!picture) return null;
+    try {
+      const png = await pictureAsPng(picture, Math.min(1, SIDE / Math.max(picture.width, picture.height)));
+      return { type: "png" as const, data: new Uint8Array(await png.arrayBuffer()) };
+    } catch (error) {
+      console.warn(error);
+      return { type: "svg" as const, data: new TextEncoder().encode(picture.svg) };
+    }
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+}
+
+export const boardPictures: PictureOfBoard = async (doc) => {
+  const found = [];
+  for (const page of pagesOf(doc)) {
+    const shown = referenceOn(doc, doc, page.id);
+    const picture = shown && (await picturePage(shown));
+    if (picture) found.push(picture);
+  }
+  return found;
+};

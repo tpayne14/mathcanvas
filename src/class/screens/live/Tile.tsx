@@ -14,6 +14,7 @@ import type { Tile as TileData } from "../../logic/live/wall";
 import { createQuestionSlot } from "../questions/slot";
 import { VERDICTS } from "../questions/words";
 import { WRAP } from "../ui";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { PRESENCE } from "./words";
 
 const ICONS = { stuck: Hand, here: UserCheck, away: LogOut };
@@ -115,6 +116,7 @@ export function Tile({
   onOptions(): void;
 }) {
   const { here, wanted } = useSeen(thumbs, tile.workId);
+  const { off } = useReadOnly();
   return (
     <li ref={here} className="flex min-w-0 flex-col gap-1" data-student={tile.studentId} data-presence={tile.presence}>
       {tile.workId ? (
@@ -123,6 +125,7 @@ export function Tile({
           <button
             type="button"
             onClick={onOpen}
+            {...off}
             className={`flex w-full min-w-0 flex-col items-start gap-1 border-0 bg-transparent p-0 text-start font-sans text-(length:--mc-text-base) text-fg after:absolute after:inset-0 after:content-[''] ${TARGET} ${FOCUS_RING}`}
           >
             <span className={`font-bold ${WRAP}`}>{tile.name}</span>

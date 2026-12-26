@@ -1,7 +1,7 @@
 /** Who is using the class area: found out once on arrival, and again whenever the server says the session is over. */
 import { create } from "zustand";
 import type { MeBody, ProvidersBody, RETURN_PATHS } from "../../../shared/auth";
-import { ApiFailure, failureOf, onSignedOut, type Failure } from "./api";
+import { ApiFailure, failureOf, onLicenseEnded, onSignedOut, type Failure } from "./api";
 import { clearSaved } from "./assignments/record";
 import { forgetMe, rememberedMe, rememberMe } from "./boards/identity";
 import { clearCopies } from "./boards/library";
@@ -90,6 +90,19 @@ async function sessionEnded() {
   }
 }
 onSignedOut(() => void sessionEnded());
+
+/** Asks who they are again, leaving the screens up: what `me` says about licenses or classes may have changed. */
+export async function refreshMe(): Promise<void> {
+  if (useSession.getState().session.status !== "signed-in") return;
+  try {
+    const me = await api.me();
+    rememberMe(me);
+    if (useSession.getState().session.status === "signed-in") set({ status: "signed-in", me });
+  } catch (caught) {
+    console.warn(caught);
+  }
+}
+onLicenseEnded(() => void refreshMe());
 
 /** Signs out, here or everywhere. */
 export async function signOut(everywhere: boolean): Promise<void> {

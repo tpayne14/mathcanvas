@@ -7,6 +7,7 @@ import type { MeBody } from "../../../../shared/auth";
 import { api } from "../../logic/endpoints";
 import { createGoals, goalsApi } from "../../logic/goals/goals";
 import { useLoad } from "../hooks";
+import { ReadOnly } from "../keeping/readOnly";
 import { Go, Problem, Screen } from "../ui";
 
 export type Goals = ReturnType<typeof createGoals>;
@@ -43,7 +44,11 @@ export function GoalScreen({
   const gone = state.status === "ready" && !goal;
   const missing = gone || (who.data !== null && !who.data.student);
   if (who.data?.student && goal) {
-    return <>{children({ me, c: who.data.c, student: who.data.student, goal, goals })}</>;
+    return (
+      <ReadOnly organizationId={who.data.c.organizationId}>
+        {children({ me, c: who.data.c, student: who.data.student, goal, goals })}
+      </ReadOnly>
+    );
   }
   return (
     <Screen

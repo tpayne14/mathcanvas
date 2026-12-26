@@ -16,6 +16,10 @@ export type Route =
   | { name: "people"; classId: string }
   | { name: "joining"; classId: string }
   | { name: "class-settings"; classId: string }
+  | { name: "access-log"; classId: string }
+  | { name: "delete-account" }
+  /** The app's owner: every organization's licenses. */
+  | { name: "licenses" }
   | { name: "school"; organizationId: string }
   | { name: "invitations" }
   | { name: "join" }
@@ -55,6 +59,8 @@ const RESERVED = [
   "copy",
   "license",
   "demo",
+  "account",
+  "licenses",
 ];
 const CLASS_PAGES = {
   "": "students",
@@ -65,6 +71,7 @@ const CLASS_PAGES = {
   work: "work",
   live: "live",
   goals: "goals",
+  "access-log": "access-log",
 } as const;
 
 const WORK_PAGES = { board: "work-board", replay: "work-replay" } as const;
@@ -149,6 +156,8 @@ function parse(pathname: string): Route {
   if (first === "invite" && !second) return { name: "invitations" };
   if (first === "boards" && !second) return { name: "boards" };
   if (first === "license" && !second) return { name: "license" };
+  if (first === "licenses" && !second) return { name: "licenses" };
+  if (first === "account" && !second) return { name: "delete-account" };
   if (first === "assignments" && !second) return { name: "assignments" };
   if (first === "copy" && !second) return { name: "shared-copy" };
   if (first === "board" && second && ID.test(second)) return { name: "board", boardId: second };
@@ -172,6 +181,12 @@ function plainPath(route: Route): string {
   switch (route.name) {
     case "license":
       return "/class/license";
+    case "licenses":
+      return "/class/licenses";
+    case "delete-account":
+      return "/class/account";
+    case "access-log":
+      return `/class/${route.classId}/access-log`;
     case "not-in-demo":
     case "classes":
       return "/class";

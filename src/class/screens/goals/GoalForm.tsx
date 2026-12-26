@@ -6,6 +6,7 @@ import { checkGoal, type GoalForm, type GoalProblem } from "../../logic/goals/fo
 import { DateField } from "../assignments/DateField";
 import { Select, STACK } from "../ui";
 import { TextBox } from "./fields";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { GOAL_PROBLEMS, HELP_VALUES, MEASURES } from "./words";
 
 /** A start or target: a number, or a choice on the help scale. */
@@ -53,6 +54,7 @@ export function GoalFields({
   fixedKind?: boolean;
   onSubmit(body: GoalBody): void;
 }) {
+  const { off } = useReadOnly();
   const [form, setForm] = useState(start);
   const [problem, setProblem] = useState<GoalProblem | null>(null);
   const set = (more: Partial<GoalForm>) => setForm((now) => ({ ...now, ...more }));
@@ -122,7 +124,7 @@ export function GoalFields({
           {GOAL_PROBLEMS[problem]}
         </p>
       ) : null}
-      <Button type="submit" variant="primary" aria-disabled={busy}>
+      <Button type="submit" variant="primary" aria-disabled={busy} {...off}>
         {submitWords}
       </Button>
     </form>

@@ -6,6 +6,7 @@ import { loadGivenTo, type GivenToStudent } from "../../logic/goals/load";
 import { formatDate } from "../../logic/reports/dates";
 import { useLoad } from "../hooks";
 import { CHECK, CHECKBOX, LIST, Problem, ROW, Select, WRAP } from "../ui";
+import { useReadOnly } from "../keeping/useReadOnly";
 import type { OpenGoal } from "./useGoal";
 
 function LinkDialog({ open, given, onClose }: { open: OpenGoal; given: GivenToStudent[]; onClose(): void }) {
@@ -85,6 +86,7 @@ function LinkDialog({ open, given, onClose }: { open: OpenGoal; given: GivenToSt
 }
 
 export function Links({ open, canChange }: { open: OpenGoal; canChange: boolean }) {
+  const { off } = useReadOnly();
   const { c, student, goal, goals } = open;
   const loaded = useLoad(`${c.id}/${student.id}`, () => loadGivenTo(c.id, student.id));
   const [linking, setLinking] = useState(false);
@@ -125,7 +127,12 @@ export function Links({ open, canChange }: { open: OpenGoal; canChange: boolean 
         ))}
       </ul>
       {canChange && goal.endedAt === null ? (
-        <Button aria-haspopup="dialog" aria-disabled={!loaded.data} onClick={() => loaded.data && setLinking(true)}>
+        <Button
+          aria-haspopup="dialog"
+          aria-disabled={!loaded.data}
+          onClick={() => loaded.data && setLinking(true)}
+          {...off}
+        >
           Link questions
         </Button>
       ) : null}

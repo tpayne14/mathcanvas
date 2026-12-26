@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { MeBody } from "../../../../shared/auth";
+import type { ClassBody } from "../../../../shared/classes";
 import type { StaffWork } from "../../../../shared/replies";
 import { COMMENT_MAX } from "../../../../shared/work";
 import { Button, Field } from "../../../ui/base";
@@ -15,6 +16,8 @@ import { may } from "../../logic/permissions";
 import { useAction, useLoad } from "../hooks";
 import { QuestionContent } from "../questions/QuestionCard";
 import { CHECK, CHECKBOX, Confirm, Go, Problem, Screen, STACK, WRAP } from "../ui";
+import { ReadOnly, ReadOnlyNotice } from "../keeping/readOnly";
+import { useReadOnly } from "../keeping/useReadOnly";
 import { SaveMark } from "./SaveMark";
 import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, typedSaveMark, when } from "./words";
 
@@ -29,10 +32,15 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
   const { work, drafts, problems } = useStore(marking.store);
   const draft = drafts[id]!;
   const group = useId();
+  const { ro, describedBy } = useReadOnly();
   const max = pointsMax(work, id);
   return (
     <div className="flex w-full flex-col items-start gap-(--mc-size-gap)">
-      <fieldset className="m-0 flex flex-wrap items-center gap-(--mc-size-gap) border-0 p-0">
+      <fieldset
+        disabled={ro}
+        aria-describedby={describedBy}
+        className="m-0 flex flex-wrap items-center gap-(--mc-size-gap) border-0 p-0"
+      >
         <legend className="mb-1 p-0">Your mark</legend>
         {DONE.map(([value, words]) => (
           <label key={words} className={CHECK}>
@@ -54,6 +62,8 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
           autoComplete="off"
           data-text-entry=""
           value={draft.points}
+          readOnly={ro}
+          aria-describedby={describedBy}
           error={problems.includes(id) ? (max === null ? "Type a number." : `Type a number from 0 to ${max}.`) : ""}
           onChange={(e) => marking.edit(id, { points: e.target.value })}
         />
@@ -63,6 +73,8 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
         <textarea
           data-text-entry=""
           rows={2}
+          readOnly={ro}
+          aria-describedby={describedBy}
           maxLength={COMMENT_MAX}
           value={draft.comment}
           onChange={(e) => marking.edit(id, { comment: e.target.value })}
@@ -109,11 +121,13 @@ function facts(work: StaffWork): string[] {
 }
 
 function Marked({
+  c,
   classId,
   marking,
   studentName,
   can,
 }: {
+  c: ClassBody;
   classId: string;
   marking: Marking;
   studentName: string;
@@ -143,6 +157,7 @@ function Marked({
   const [asking, setAsking] = useState<"back" | "late" | null>(null);
   const [said, setSaid] = useState("");
   const action = useAction();
+  const { off } = useReadOnly();
   useEffect(() => () => marking.stop(), [marking]);
   useEffect(() => keepFresh(() => marking.refresh()), [marking]);
   const close = () => {
@@ -161,6 +176,7 @@ function Marked({
   const part = (id: string) => (offered.mark ? <Fields marking={marking} id={id} /> : <Written work={work} id={id} />);
   const page = (
     <Screen heading={studentName} page={work.title}>
+      <ReadOnlyNotice c={c} />
       <p className={`m-0 font-bold ${WRAP}`}>{work.title}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="About this work">
         {facts(work).map((line) => (
@@ -201,9 +217,13 @@ function Marked({
       <p role="status" className="m-0 font-bold">
         {said}
       </p>
-      {offered.sendBack ? <Button onClick={() => ask("back")}>Send back to fix</Button> : null}
+      {offered.sendBack ? (
+        <Button onClick={() => ask("back")} {...off}>
+          Send back to fix
+        </Button>
+      ) : null}
       {offered.late ? (
-        <Button onClick={() => ask("late")}>
+        <Button onClick={() => ask("late")} {...off}>
           {offered.late === "count" ? "Count what came after the time" : "Stop counting what came late"}
         </Button>
       ) : null}
@@ -279,12 +299,15 @@ export function MarkingPage({ me, classId, workId }: { me: MeBody; classId: stri
       </Screen>
     );
   return (
-    <Marked
-      key={data.marking.store.getState().work.id}
-      classId={classId}
-      marking={data.marking}
-      studentName={data.studentName}
-      can={may(data.c)}
-    />
+    <ReadOnly organizationId={data.c.organizationId}>
+      <Marked
+        key={data.marking.store.getState().work.id}
+        c={data.c}
+        classId={classId}
+        marking={data.marking}
+        studentName={data.studentName}
+        can={may(data.c)}
+      />
+    </ReadOnly>
   );
 }

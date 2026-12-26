@@ -4,6 +4,8 @@ import { INVITATION_DAYS, type MeBody } from "../../../shared/auth";
 import { Button } from "../../ui/base";
 import { api } from "../logic/endpoints";
 import { useAction, useLoad } from "./hooks";
+import { LogList } from "./keeping/AccessLog";
+import { SchoolLicense } from "./keeping/Licenses";
 import { CHECK, CHECKBOX, Confirm, Go, LIST, Problem, ROW, Screen, STACK, WRAP, NameField } from "./ui";
 import { focusHeading } from "./focus";
 import { dayOf } from "./words";
@@ -54,6 +56,13 @@ export function School({ me, organizationId }: { me: MeBody; organizationId: str
         ))}
       </ul>
       <Invites organizationId={organizationId} />
+      <SchoolLicense organizationId={organizationId} />
+      <section aria-labelledby="log-heading" className={STACK}>
+        <h2 id="log-heading" className="m-0 text-(length:--mc-text-lg)">
+          Access log
+        </h2>
+        <LogList load={(before) => api.organizationAccessLog(organizationId, before)} />
+      </section>
       {removing ? (
         <Confirm
           heading="Remove this person from the school?"

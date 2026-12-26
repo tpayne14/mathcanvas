@@ -12,7 +12,9 @@ import { ApiFailure } from "../api";
 import { api } from "../endpoints";
 import { marksBoard, workAddress, workTransport } from "../boards/device";
 import { LOOK_EVERY, openBoard, type OpenBoard } from "../boards/open";
+import { readOnly } from "../keeping";
 import { may } from "../permissions";
+import { useSession } from "../session";
 import type { QuestionSetStore } from "../questions/set";
 import { onNews, watchLive, type Watch } from "../sync/live";
 import { createReader } from "../sync/reader";
@@ -75,7 +77,9 @@ export async function openMarkingBoard(
     calls.students(classId),
     calls.staffWork(userId, workId),
   ]);
-  const canMark = may(c).mark;
+  // A class without a live license takes no marks (the server refuses them).
+  const session = useSession.getState().session;
+  const canMark = may(c).mark && !(session.status === "signed-in" && readOnly(session.me, c.organizationId));
   // Marks are the teacher's, whatever mode the app is in.
   const workspace = createWorkspace(() => false);
   const marksTransport = parts.marks ?? workTransport(userId, workId, "marks");
