@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Checked, Part } from "../../../../shared/checking";
 import { splitInlineMath } from "../../../doc/inlineMath";
 import { EquationView } from "../../../ui/math/EquationView";
-import { PARTS, VERDICTS } from "./words";
+import { PARTS, THEIR_PARTS, THEIR_VERDICTS, VERDICTS } from "./words";
 
 /**
  * The mark in front of a choice, so a picked one is told by shape as well as color. Drawn by CSS, so that it is in
@@ -69,10 +69,10 @@ function Chip({ tone, sign, children }: { tone: keyof typeof TONE; sign: string;
   );
 }
 
-/** The computer's verdict, in words and a sign as well as a color. */
-export function Verdict({ result }: { result: Checked | undefined }) {
+/** The computer's verdict, in words and a sign as well as a color. `theirs`: said to a teacher, of a student's answer. */
+export function Verdict({ result, theirs }: { result: Checked | undefined; theirs?: boolean }) {
   if (!result) return null;
-  const { sign, words } = VERDICTS[result.verdict];
+  const { sign, words } = (theirs ? THEIR_VERDICTS : VERDICTS)[result.verdict];
   return (
     <p className="m-0" data-verdict={result.verdict}>
       <Chip tone={result.verdict} sign={sign}>
@@ -84,9 +84,9 @@ export function Verdict({ result }: { result: Checked | undefined }) {
 }
 
 /** One line, cell, item or point, right or not. */
-export function PartMark({ part, of }: { part: Part | undefined; of: string }) {
+export function PartMark({ part, of, theirs }: { part: Part | undefined; of: string; theirs?: boolean }) {
   if (!part) return null;
-  const { sign, words } = PARTS[part];
+  const { sign, words } = (theirs ? THEIR_PARTS : PARTS)[part];
   return (
     <Chip tone={part} sign={sign}>
       <span className="sr-only">{of}: </span>

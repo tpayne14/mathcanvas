@@ -185,7 +185,7 @@ export function AnswerBody({ question, name, answer, result, onAnswer, theirs }:
                 value={lines[i] ?? ""}
                 onChange={onAnswer && ((text) => onAnswer(setLine(answer, i, text)))}
               />
-              <PartMark part={parts?.[i]} of={`Line ${i + 1}`} />
+              <PartMark part={parts?.[i]} of={`Line ${i + 1}`} theirs={theirs} />
             </div>
           ))}
           {onAnswer && count < LINES_MAX ? (
@@ -235,7 +235,7 @@ export function AnswerBody({ question, name, answer, result, onAnswer, theirs }:
                             ) : (
                               <span>{cells[cell]?.trim() || "empty"}</span>
                             )}
-                            <PartMark part={parts?.[cell]} of={label} />
+                            <PartMark part={parts?.[cell]} of={label} theirs={theirs} />
                           </div>
                         )}
                       </td>
@@ -275,7 +275,7 @@ export function AnswerBody({ question, name, answer, result, onAnswer, theirs }:
                   <Words text={question.targets.find((t) => t.id === pairs[item.id])?.text ?? "nothing chosen"} />
                 </span>
               )}
-              <PartMark part={parts?.[item.id]} of={item.text} />
+              <PartMark part={parts?.[item.id]} of={item.text} theirs={theirs} />
             </fieldset>
           ))}
         </div>

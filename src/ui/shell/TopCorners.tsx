@@ -17,6 +17,8 @@ export interface TopCornersProps extends Pick<
   menuFooter: ReactNode;
   /** The board's name, if it has one. */
   boardName?: string;
+  /** A quiet mark that says whether the work is saved, first in the right island, where it stays in sight. */
+  saved?: ReactNode;
   /** "Read selected" or "Read board". */
   readLabel: string;
   speechSupported: boolean;
@@ -93,6 +95,7 @@ export function TopCorners(props: TopCornersProps) {
         {props.hint}
       </div>
       <div data-canvas-bar="top" data-scan-anchor="" inert={props.inert} className={`${ISLAND} z-(--mc-z-top) ms-auto`}>
+        {props.saved}
         <ToolButton
           nameBySize
           tooltipPlacement="bottom"

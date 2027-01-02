@@ -272,8 +272,10 @@ export const api = {
     assignmentId: string,
     body: { classId: string; studentIds?: string[]; leaveOut: LeaveOut; due: number | null },
   ) => call("POST", `assignments/${id(assignmentId)}/give?as=${id(as)}`, parseGiveResult, body),
-  given: (classId: string) => call("GET", `classes/${id(classId)}/given`, parseGivenList),
-  givenDetail: (givenId: string) => call("GET", `given/${id(givenId)}`, parseGivenDetail),
+  given: (classId: string, quiet?: boolean) =>
+    call("GET", `classes/${id(classId)}/given`, parseGivenList, undefined, { quiet }),
+  givenDetail: (givenId: string, quiet?: boolean) =>
+    call("GET", `given/${id(givenId)}`, parseGivenDetail, undefined, { quiet }),
   givenKeys: (givenId: string, questions: readonly Question[]) =>
     call("GET", `given/${id(givenId)}/key`, (v) => parseKeys(questions, v)),
   changeGiven: (as: string, givenId: string, change: GivenChange) =>

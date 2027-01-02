@@ -159,7 +159,7 @@ export function GraphAnswer({
           {points.map((p, i) => (
             <li key={i} className="flex flex-wrap items-center gap-(--mc-size-gap)">
               <span>{pointWords(p)}</span>
-              <PartMark part={parts?.[i]} of={`Point ${pointWords(p)}`} />
+              <PartMark part={parts?.[i]} of={`Point ${pointWords(p)}`} theirs={theirs} />
               {onRemove ? (
                 <Button aria-label={`Remove the point ${pointWords(p)}`} onClick={() => onRemove(i)}>
                   Remove

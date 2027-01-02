@@ -32,6 +32,8 @@ export interface PageControlsProps {
     Partial<Pick<WorkspaceActions, "editBackground">>;
   /** The page has a background a teacher can change (a template or a worksheet): locked behind the work, or open. */
   background?: "locked" | "open" | undefined;
+  /** The board can't be changed here (a replay, a board a teacher shows): only going from page to page is offered. */
+  looking?: boolean;
 }
 
 /** Where the page being looked at is, and what it is called, for a button's name: "Warm-up, page 2 of 3". */
@@ -219,26 +221,27 @@ const NEXT = { label: "Next page", shortcut: "Alt + Page Down", keys: "Alt+PageD
  * Track Q, Q7): Previous page and Next page (only when there is more than one page), "2 of 3", which opens a
  * menu of every page and of what can be done to the page being looked at, and New page (always). Items that can't
  * be used are left out, not disabled. Each is a button of the usual size, so keys, switch scanning and dwell reach
- * it, and none needs a drag. It has no island of its own: the History island holds it.
+ * it, and none needs a drag. It has no island of its own: the History island holds it. On a board that is only looked at
+ * (`looking`) it goes from page to page and changes nothing.
  */
 export function PageBar(props: PageControlsProps) {
-  const { pages, actions, background } = props;
+  const { pages, actions, background, looking } = props;
   const [renaming, setRenaming] = useState(false);
   const [templating, setTemplating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const teacher = useSettings((s) => s.mode) === "teacher";
   const { at, label, name } = describePage(props);
   const only = pages.length < 2;
-  const items: MenuItem[] = [
-    // Every page by number and name, the one being looked at checked: the way to a page by its number.
-    ...(only
-      ? []
-      : pages.map((p, i) => ({
-          label: listName(pages, i),
-          check: { on: p.id === props.current, kind: "radio" as const },
-          data: { "data-page-item": String(i + 1) } as Record<`data-${string}`, string>,
-          onSelect: () => void actions.goToPage(p.id),
-        }))),
+  // Every page by number and name, the one being looked at checked: the way to a page by its number.
+  const going: MenuItem[] = only
+    ? []
+    : pages.map((p, i) => ({
+        label: listName(pages, i),
+        check: { on: p.id === props.current, kind: "radio" as const },
+        data: { "data-page-item": String(i + 1) } as Record<`data-${string}`, string>,
+        onSelect: () => void actions.goToPage(p.id),
+      }));
+  const changing: MenuItem[] = [
     ...(teacher
       ? [
           {
@@ -306,11 +309,11 @@ export function PageBar(props: PageControlsProps) {
           />
         )}
         <Menu
-          items={items}
+          items={looking ? going : [...going, ...changing]}
           preferAbove
           data-testid="page-menu"
           aria-label={`Pages, ${label}`}
-          title="Pages: go to a page, rename, move or delete this one"
+          title={looking ? "Go to a page" : "Pages: go to a page, rename, move or delete this one"}
         >
           <span className="whitespace-nowrap tabular-nums">{only ? "Page 1" : `${at + 1} of ${pages.length}`}</span>
         </Menu>
@@ -326,13 +329,15 @@ export function PageBar(props: PageControlsProps) {
             onClick={() => void actions.goToPage("next")}
           />
         )}
-        <Button
-          iconOnly
-          icon={<FilePlus2 size={20} />}
-          aria-label="New page"
-          tooltip="New page"
-          onClick={() => void actions.addPage()}
-        />
+        {looking ? null : (
+          <Button
+            iconOnly
+            icon={<FilePlus2 size={20} />}
+            aria-label="New page"
+            tooltip="New page"
+            onClick={() => void actions.addPage()}
+          />
+        )}
       </ButtonGroup>
       <NamePageDialog
         open={renaming}

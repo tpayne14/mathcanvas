@@ -25,9 +25,6 @@ import { Go, Problem, WRAP } from "../ui";
 import { stepWords } from "./replayWords";
 import { teacherMarkWords } from "./words";
 
-/** A button that wraps its words rather than run off a narrow screen at the largest text. */
-const FITS = "max-w-full [overflow-wrap:anywhere] whitespace-normal";
-
 function Watched({ opened, classId }: { opened: OpenedReplay; classId: string }) {
   const { replay, work, studentName, names } = opened;
   const { n, total, playing, speed } = useStore(replay.store);
@@ -85,7 +82,7 @@ function Watched({ opened, classId }: { opened: OpenedReplay; classId: string })
     viewOnly: true,
     note: (
       <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
-        <span className="font-bold">
+        <span className="font-semibold">
           Replay of {studentName}'s work: {work.title}
         </span>
         <span>The answers in the question boxes are as they were at this step.</span>
@@ -96,64 +93,71 @@ function Watched({ opened, classId }: { opened: OpenedReplay; classId: string })
       <div
         role="group"
         aria-label="Replay"
-        className="pointer-events-auto flex min-w-0 max-w-[min(100%,calc(100vw_-_3rem))] flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius) bg-bg p-1"
+        className="pointer-events-auto flex w-176 max-w-full min-w-0 flex-col tgap-2 rounded-(--mc-radius-lg) border border-solid border-line bg-raised p-2 shadow-(--mc-shadow)"
       >
-        <Button
-          className={FITS}
-          icon={<StepBack size={20} />}
-          aria-disabled={n <= 0 || undefined}
-          onClick={() => go(n - 1)}
-        >
-          Back one step
-        </Button>
-        <ToggleButton
-          icon={playing ? <Pause size={20} /> : <Play size={20} />}
-          pressed={playing}
-          aria-disabled={!total || undefined}
-          onPressedChange={(on) => {
-            setTouched(true);
-            if (on) replay.play();
-            else replay.pause();
-          }}
-        >
-          Play
-        </ToggleButton>
-        <Button
-          className={FITS}
-          icon={<StepForward size={20} />}
-          aria-disabled={n >= total || undefined}
-          onClick={() => go(n + 1)}
-        >
-          Forward one step
-        </Button>
-        <label htmlFor={sliderId} className="font-bold">
-          {label}
-        </label>
-        <input
-          id={sliderId}
-          type="range"
-          min={0}
-          max={total}
-          step={1}
-          value={n}
-          onChange={(e) => go(Number(e.target.value))}
-          className={`w-[min(12rem,100%)] min-w-0 accent-(--mc-accent) ${TARGET} ${FOCUS_RING}`}
-        />
-        <label className="flex items-center gap-2">
-          Speed
-          <select
-            value={speed}
-            onChange={(e) => replay.setSpeed(Number(e.target.value) as Speed)}
-            className={`px-2 ${TARGET} ${FIELD_LOOK}`}
-          >
-            {SPEEDS.map((s) => (
-              <option key={s} value={s}>
-                {s}×
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className={`m-0 basis-full ${WRAP}`}>{words}</p>
+        {/* Two lines kept for it, so the buttons stay where they are while it plays. */}
+        <p className={`m-0 flex min-h-[2lh] items-center px-2 leading-snug font-medium ${WRAP}`}>{words}</p>
+        <div className="flex flex-wrap items-center tgap-x-3 tgap-y-2">
+          <span className="flex flex-wrap items-center tgap-1">
+            <Button
+              variant="quiet"
+              iconOnly
+              icon={<StepBack size={20} />}
+              aria-label="Back one step"
+              aria-disabled={n <= 0 || undefined}
+              onClick={() => go(n - 1)}
+            />
+            <ToggleButton
+              icon={playing ? <Pause size={20} /> : <Play size={20} />}
+              pressed={playing}
+              aria-disabled={!total || undefined}
+              onPressedChange={(on) => {
+                setTouched(true);
+                if (on) replay.play();
+                else replay.pause();
+              }}
+            >
+              Play
+            </ToggleButton>
+            <Button
+              variant="quiet"
+              iconOnly
+              icon={<StepForward size={20} />}
+              aria-label="Forward one step"
+              aria-disabled={n >= total || undefined}
+              onClick={() => go(n + 1)}
+            />
+          </span>
+          <span className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center tgap-x-3">
+            <label htmlFor={sliderId} className="text-(length:--mc-text-sm) font-medium whitespace-nowrap tabular-nums">
+              {label}
+            </label>
+            <input
+              id={sliderId}
+              type="range"
+              min={0}
+              max={total}
+              step={1}
+              value={n}
+              onChange={(e) => go(Number(e.target.value))}
+              className={`mc-range min-w-0 flex-[1_1_8rem] ${TARGET} ${FOCUS_RING}`}
+            />
+          </span>
+          <label className="flex items-center gap-2 text-(length:--mc-text-sm) font-medium">
+            Speed
+            <select
+              value={speed}
+              onChange={(e) => replay.setSpeed(Number(e.target.value) as Speed)}
+              className={`px-2 ${TARGET} ${FIELD_LOOK}`}
+            >
+              {SPEEDS.map((s) => (
+                <option key={s} value={s}>
+                  {s}×
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
     ),
     menuItems: [

@@ -22,12 +22,27 @@ export const VERDICTS: Record<Verdict, { sign: string; words: string }> = {
   none: { sign: "○", words: "No answer yet" },
 };
 
+/** The same, said to a teacher who looks at a student's answer. */
+export const THEIR_VERDICTS: typeof VERDICTS = {
+  right: { ...VERDICTS.right, words: "Right" },
+  wrong: { ...VERDICTS.wrong, words: "Not right" },
+  partly: VERDICTS.partly,
+  look: { ...VERDICTS.look, words: "For you to check" },
+  none: { ...VERDICTS.none, words: "No answer" },
+};
+
 export const PARTS: Record<Part, { sign: string; words: string }> = {
   right: { sign: "✓", words: "Right" },
   wrong: { sign: "↻", words: "Check this" },
   look: { sign: "👁", words: "Your teacher will look" },
   form: { sign: "≈", words: "Right value, not the form asked for" },
   none: { sign: "○", words: "Empty" },
+};
+
+export const THEIR_PARTS: typeof PARTS = {
+  ...PARTS,
+  wrong: { ...PARTS.wrong, words: "Not right" },
+  look: { ...PARTS.look, words: "For you to check" },
 };
 
 export const PROBLEMS: Record<ProblemCode, string> = {

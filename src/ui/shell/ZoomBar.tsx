@@ -26,6 +26,8 @@ export interface HistoryBarProps {
   redoLabel?: string;
   onUndo(): void;
   onRedo(): void;
+  /** The board can't be changed here: no undo and redo. */
+  looking?: boolean;
   /** The page bar, in the same island, after undo and redo. */
   pages?: ReactNode;
 }
@@ -143,33 +145,37 @@ export function HistoryBar(props: HistoryBarProps) {
       data-testid="history-island"
       className={`${ISLAND} max-w-[calc(100vw-1.625rem)] flex-wrap justify-end`}
     >
-      <ButtonGroup
-        label="History"
-        orientation={props.stacked ? "vertical" : "horizontal"}
-        className="flex-auto [&>button]:flex-auto"
-      >
-        <Button
-          iconOnly
-          icon={<Undo2 size={20} />}
-          aria-label="Undo"
-          tooltip={props.undoLabel ? `Undo: ${props.undoLabel}` : "Undo"}
-          shortcut="Ctrl + Z"
-          onClick={props.onUndo}
-          disabled={!props.canUndo}
-          aria-keyshortcuts="Control+Z"
-        />
-        <Button
-          iconOnly
-          icon={<Redo2 size={20} />}
-          aria-label="Redo"
-          tooltip={props.redoLabel ? `Redo: ${props.redoLabel}` : "Redo"}
-          shortcut="Ctrl + Y"
-          onClick={props.onRedo}
-          disabled={!props.canRedo}
-          aria-keyshortcuts="Control+Y Control+Shift+Z"
-        />
-      </ButtonGroup>
-      {props.pages ? <span aria-hidden="true" className="mx-0.5 my-1.5 w-px shrink-0 self-stretch bg-line" /> : null}
+      {props.looking ? null : (
+        <ButtonGroup
+          label="History"
+          orientation={props.stacked ? "vertical" : "horizontal"}
+          className="flex-auto [&>button]:flex-auto"
+        >
+          <Button
+            iconOnly
+            icon={<Undo2 size={20} />}
+            aria-label="Undo"
+            tooltip={props.undoLabel ? `Undo: ${props.undoLabel}` : "Undo"}
+            shortcut="Ctrl + Z"
+            onClick={props.onUndo}
+            disabled={!props.canUndo}
+            aria-keyshortcuts="Control+Z"
+          />
+          <Button
+            iconOnly
+            icon={<Redo2 size={20} />}
+            aria-label="Redo"
+            tooltip={props.redoLabel ? `Redo: ${props.redoLabel}` : "Redo"}
+            shortcut="Ctrl + Y"
+            onClick={props.onRedo}
+            disabled={!props.canRedo}
+            aria-keyshortcuts="Control+Y Control+Shift+Z"
+          />
+        </ButtonGroup>
+      )}
+      {props.pages && !props.looking ? (
+        <span aria-hidden="true" className="mx-0.5 my-1.5 w-px shrink-0 self-stretch bg-line" />
+      ) : null}
       {props.pages}
     </div>
   );

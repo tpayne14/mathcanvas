@@ -53,7 +53,7 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
   const whole = teacherMarkWords(state.work.marks[""]);
   const about = (
     <div className={`flex min-w-0 flex-col gap-1 ${WRAP}`}>
-      <span className="font-bold">
+      <span className="font-semibold">
         {board.studentName}'s work: {board.canMark ? "your marks are kept apart from it." : "you can look, not mark."}
       </span>
       {whole ? <span>{whole}</span> : null}
@@ -76,16 +76,14 @@ function Kept({ board, classId }: { board: MarkingBoard; classId: string }) {
       board.sync && trouble ? (
         <SaveWarning board={board.sync} />
       ) : (
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-(--mc-size-gap)">
-          {board.sync ? <BoardSaveMark board={board.sync} /> : null}
-          {state.unread ? (
-            <p className="m-0 flex items-center gap-1 rounded-(--mc-radius) bg-warn-bg p-2">
-              <CloudOff size={20} aria-hidden="true" />
-              Their board isn't up to date
-            </p>
-          ) : null}
-        </div>
+        state.unread && (
+          <p className="m-0 flex items-center gap-2 rounded-full border border-solid border-line bg-warn-bg px-4 py-2 font-medium shadow-(--mc-shadow-sm)">
+            <CloudOff size={20} aria-hidden="true" />
+            Their board isn't up to date
+          </p>
+        )
       ),
+    saved: board.sync ? <BoardSaveMark board={board.sync} /> : null,
     menuItems: [
       {
         label: "Replay their work",

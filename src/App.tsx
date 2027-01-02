@@ -265,9 +265,12 @@ export interface BoardKeeper {
   note: ReactNode;
   /** What goes on the board itself when something needs saying: small, as it shares the bottom with the zoom buttons. */
   warning: ReactNode;
+  /** A quiet mark that says whether the work is saved, in the top right corner. */
+  saved?: ReactNode;
   /**
    * Controls of its own, always there (Hand in, the replay): where the warning goes, but in a tray they scroll with the
-   * rest, where a warning floats so that it stays in sight.
+   * rest, where a warning floats so that it stays in sight. On a board nobody may change (the replay) there is no dock,
+   * and they have its place.
    */
   controls?: ReactNode;
   /** This board's own menu items, in place of New board and Classes. */
@@ -1985,7 +1988,9 @@ export function App({ workspace: given = defaultWorkspace, db = null, keeper }: 
   // The corners sit beside the dock only while it keeps to one row there (useDockFit); otherwise in a row above it.
   // A keeper's own controls (Hand in) need the room the dock would take, so the corners go above it.
   const dockFit = useDockFit(bottomBar, `${textScale} ${buttonSize} ${covered} ${Boolean(keeper?.paused)}`);
-  const beside = !phone && buttonSize === "compact" && !keeper?.controls && dockFit.beside ? dockFit : null;
+  const inDockPlace = Boolean(keeper?.viewOnly && keeper.controls);
+  const beside =
+    !phone && buttonSize === "compact" && (inDockPlace || !keeper?.controls) && dockFit.beside ? dockFit : null;
   const cornersBesideDock = beside !== null;
   const panelButton = useRef<HTMLButtonElement>(null);
   // Large text and buttons on a short or narrow screen: the floating rows become two scrolling trays (useCramped).
@@ -2103,6 +2108,7 @@ export function App({ workspace: given = defaultWorkspace, db = null, keeper }: 
                       selected={selectedTypes}
                       onRun={runFromCommandBox}
                       onReturnFocus={() => canvas.current?.focus()}
+                      saved={keeper?.saved}
                       onClass={onClass}
                       classOpen={teacherRemembered() ? classOpen : undefined}
                       classRef={classButton}
@@ -2198,7 +2204,7 @@ export function App({ workspace: given = defaultWorkspace, db = null, keeper }: 
                       {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                       {keeper ? (
                         <>
-                          {keeper.controls ? (
+                          {keeper.controls && !inDockPlace ? (
                             <div className="pointer-events-auto min-w-0 max-w-full self-center">{keeper.controls}</div>
                           ) : null}
                           <div data-save-warning="" className="pointer-events-auto self-center">
@@ -2211,15 +2217,27 @@ export function App({ workspace: given = defaultWorkspace, db = null, keeper }: 
                         </div>
                       ) : null}
                     </div>
-                    <div className={paused ? "hidden" : "flex items-end gap-2"}>
+                    {/* A board that is only looked at has nothing to undo, and no pages to turn when it has one. */}
+                    <div
+                      className={paused || (keeper?.viewOnly && pages.length < 2) ? "hidden" : "flex items-end gap-2"}
+                    >
                       <HistoryBar
+                        looking={keeper?.viewOnly}
                         canUndo={Boolean(lastPast)}
                         canRedo={Boolean(lastFuture)}
                         undoLabel={lastPast}
                         redoLabel={lastFuture}
                         onUndo={() => actions.undo()}
                         onRedo={() => actions.redo()}
-                        pages={<PageBar pages={pages} current={page} actions={actions} background={pageBackground} />}
+                        pages={
+                          <PageBar
+                            pages={pages}
+                            current={page}
+                            actions={actions}
+                            background={pageBackground}
+                            looking={keeper?.viewOnly}
+                          />
+                        }
                       />
                     </div>
                   </div>
@@ -2248,7 +2266,13 @@ export function App({ workspace: given = defaultWorkspace, db = null, keeper }: 
                         />
                       </div>
                     ) : null}
-                    {dock}
+                    {inDockPlace ? (
+                      <div data-dock-controls="" className="flex w-full min-w-0 justify-center">
+                        {keeper?.controls}
+                      </div>
+                    ) : (
+                      dock
+                    )}
                   </div>
                 </div>
               </div>

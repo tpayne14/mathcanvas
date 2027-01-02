@@ -12,7 +12,7 @@ import { answerLines } from "../../logic/live/latest";
 import type { Answered, Thumbs } from "../../logic/live/thumbs";
 import type { Tile as TileData } from "../../logic/live/wall";
 import { createQuestionSlot } from "../questions/slot";
-import { VERDICTS } from "../questions/words";
+import { THEIR_VERDICTS } from "../questions/words";
 import { WRAP } from "../ui";
 import { useReadOnly } from "../keeping/useReadOnly";
 import { PRESENCE } from "./words";
@@ -60,7 +60,7 @@ function AnswerList({ thumbs, workId, name }: { thumbs: Thumbs; workId: string; 
     <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={`${name}'s answers`}>
       {lines.map((line) => {
         const question = answered!.work.questions[line.number - 1]!;
-        const verdict = line.verdict && line.verdict !== "none" ? VERDICTS[line.verdict] : null;
+        const verdict = line.verdict && line.verdict !== "none" ? THEIR_VERDICTS[line.verdict] : null;
         return (
           <li key={line.questionId} className={WRAP}>
             Question {line.number}: {answerWords(question, line.answer) || "nothing written"}

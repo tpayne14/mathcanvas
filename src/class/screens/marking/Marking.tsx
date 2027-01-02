@@ -1,63 +1,67 @@
 /** One student's work, for the teacher: what they answered, what the computer made of it, and the marks to type. */
-import { useEffect, useId, useMemo, useState } from "react";
+import { ArrowLeft, ChevronLeft, ChevronRight, History, PenLine, Timer, Undo2 } from "lucide-react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { MeBody } from "../../../../shared/auth";
 import type { ClassBody } from "../../../../shared/classes";
 import type { StaffWork } from "../../../../shared/replies";
 import { COMMENT_MAX } from "../../../../shared/work";
-import { Button, Field } from "../../../ui/base";
-import { FIELD_LOOK } from "../../../ui/fields";
+import { Button, Field, SegmentedControl } from "../../../ui/base";
+import { FIELD } from "../../../ui/base/styles";
+import { api } from "../../logic/endpoints";
 import { hasPoints, offers, pointsMax, WHOLE, type Marking } from "../../logic/marking/editor";
 import { hold } from "../../logic/leave";
 import { lookSet, openMarking } from "../../logic/marking/open";
 import { keepFresh } from "../../logic/marking/watch";
 import { shownMark } from "../../logic/marking/grid";
+import { loadRound } from "../../logic/marking/round";
 import { may } from "../../logic/permissions";
 import { useAction, useLoad } from "../hooks";
 import { QuestionContent } from "../questions/QuestionCard";
-import { CHECK, CHECKBOX, Confirm, Go, Problem, Screen, STACK, WRAP } from "../ui";
+import { TypeIcon } from "../questions/TypeIcon";
+import { TYPE_NAMES } from "../questions/words";
+import { CARD, Confirm, CONTROL_LINK, Go, Problem, QUIET_LINK, Said, Screen, WRAP } from "../ui";
 import { ReadOnly, ReadOnlyNotice } from "../keeping/readOnly";
 import { useReadOnly } from "../keeping/useReadOnly";
 import { SaveMark } from "./SaveMark";
 import { FLAGS, markText, NOT_COUNTED, saveWords, STATUS, teacherMarkWords, typedSaveMark, when } from "./words";
 
-const DONE: [value: boolean | null, words: string][] = [
-  [null, "No mark"],
-  [true, "Done"],
-  [false, "Not yet"],
-];
+const DONE = [
+  { value: "none", label: "No mark" },
+  { value: "done", label: "Done" },
+  { value: "not-yet", label: "Not yet" },
+] as const;
+const LABEL = "text-(length:--mc-text-sm) leading-tight font-medium text-fg";
 
-/** Done or not yet, points, and a comment, for one question or for the whole. */
+/** Done or not yet, points, and a comment, for one question or for the whole: on one line where it fits. */
 function Fields({ marking, id }: { marking: Marking; id: string }) {
   const { work, drafts, problems } = useStore(marking.store);
   const draft = drafts[id]!;
-  const group = useId();
   const { ro, describedBy } = useReadOnly();
   const max = pointsMax(work, id);
+  const commentId = useId();
   return (
-    <div className="flex w-full flex-col items-start gap-(--mc-size-gap)">
-      <fieldset
-        disabled={ro}
-        aria-describedby={describedBy}
-        className="m-0 flex flex-wrap items-center gap-(--mc-size-gap) border-0 p-0"
-      >
-        <legend className="mb-1 p-0">Your mark</legend>
-        {DONE.map(([value, words]) => (
-          <label key={words} className={CHECK}>
-            <input
-              type="radio"
-              name={group}
-              className={CHECKBOX}
-              checked={draft.done === value}
-              onChange={() => marking.edit(id, { done: value })}
-            />
-            {words}
-          </label>
-        ))}
-      </fieldset>
+    <div className="flex w-full flex-wrap items-start tgap-x-4 tgap-y-3">
+      <div className="flex flex-col gap-1.5">
+        <span aria-hidden="true" className={LABEL}>
+          Your mark
+        </span>
+        <SegmentedControl
+          // Its parts are one control (docs/design-system.md, section 5).
+          className="seg"
+          label="Your mark"
+          aria-describedby={describedBy}
+          disabled={ro}
+          options={DONE}
+          value={draft.done === null ? "none" : draft.done ? "done" : "not-yet"}
+          onValueChange={(value) => marking.edit(id, { done: value === "none" ? null : value === "done" })}
+        />
+      </div>
       {hasPoints(work, id) ? (
         <Field
           label={max === null ? "Points for the whole work" : `Points (0 to ${max})`}
+          containerClassName={max === null ? "w-full" : "w-32"}
+          className="tabular-nums"
           inputMode="decimal"
           autoComplete="off"
           data-text-entry=""
@@ -68,20 +72,23 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
           onChange={(e) => marking.edit(id, { points: e.target.value })}
         />
       ) : null}
-      <label className="flex w-full flex-col gap-1">
-        <span>Comment</span>
+      <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1.5">
+        <label htmlFor={commentId} className={LABEL}>
+          Comment
+        </label>
         <textarea
+          id={commentId}
           data-text-entry=""
-          rows={2}
+          rows={1}
           readOnly={ro}
           aria-describedby={describedBy}
           maxLength={COMMENT_MAX}
           value={draft.comment}
           onChange={(e) => marking.edit(id, { comment: e.target.value })}
           // Grows with what is typed where the browser can, so large text on a narrow screen isn't cut off.
-          className={`min-h-[calc(2lh+1rem)] w-full px-3 py-2 [field-sizing:content] ${FIELD_LOOK}`}
+          className={`field-sizing-content min-h-(--mc-size-target) w-full resize-none px-3 py-2 leading-(--mc-leading) ${FIELD}`}
         />
-      </label>
+      </div>
     </div>
   );
 }
@@ -89,7 +96,7 @@ function Fields({ marking, id }: { marking: Marking; id: string }) {
 /** For who may look but not mark (a case manager, or a class that has ended). */
 function Written({ work, id }: { work: StaffWork; id: string }) {
   const words = teacherMarkWords(work.marks[id]);
-  return words ? <p className={`m-0 ${WRAP}`}>{words}</p> : null;
+  return words ? <p className={`m-0 leading-snug font-medium ${WRAP}`}>{words}</p> : null;
 }
 
 /** Answers that don't count, and why (they are kept). */
@@ -97,7 +104,7 @@ function NotCounted({ work, id }: { work: StaffWork; id: string }) {
   const counts = new Map<keyof typeof NOT_COUNTED, number>();
   for (const why of Object.values(work.results[id]?.notCounted ?? {})) counts.set(why, (counts.get(why) ?? 0) + 1);
   return [...counts].map(([why, n]) => (
-    <p key={why} className="m-0 text-muted">
+    <p key={why} className="m-0 text-(length:--mc-text-sm) leading-snug text-muted">
       {n === 1 ? "1 answer that doesn't count" : `${n} answers that don't count`}: {n === 1 ? "it" : "they"}{" "}
       {NOT_COUNTED[why]}.
     </p>
@@ -174,60 +181,97 @@ function Marked({
     work.questions.map((q) => q.id),
   );
   const part = (id: string) => (offered.mark ? <Fields marking={marking} id={id} /> : <Written work={work} id={id} />);
-  const page = (
-    <Screen heading={studentName} page={work.title}>
+  return (
+    <Screen heading={studentName} page={work.title} actions={<Others classId={classId} work={work} />}>
       <ReadOnlyNotice c={c} />
-      <p className={`m-0 font-bold ${WRAP}`}>{work.title}</p>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="About this work">
-        {facts(work).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <Go to={{ name: "work-board", classId, workId: work.id }}>Open their board</Go>
-      <Go to={{ name: "work-replay", classId, workId: work.id }}>Replay their work</Go>
-      {work.questions.map((q, i) => (
-        <section
-          key={q.id}
-          aria-label={`Question ${i + 1}`}
-          className="flex flex-col items-start gap-(--mc-size-gap) rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-line p-3"
-        >
-          <h2 className="m-0 text-(length:--mc-text-lg)">Question {i + 1}</h2>
-          <QuestionContent set={set} id={q.id} name={`Question ${i + 1}`} theirs />
-          <NotCounted work={work} id={q.id} />
-          {part(q.id)}
-        </section>
-      ))}
-      <section aria-label="The whole work" className={STACK}>
-        <h2 className="m-0 text-(length:--mc-text-lg)">The whole work</h2>
-        {part(WHOLE)}
-      </section>
-      {offered.mark ? (
-        <div className="flex flex-wrap items-center gap-(--mc-size-gap)">
-          {/* Not read out at each save: SaveMark says when something is wrong, and when it is right again. */}
-          <p role="status" aria-live="off" className="m-0 font-bold">
-            {savedLine}
-          </p>
-          {save.kind === "signed_out" || save.kind === "refused" ? (
-            <Button onClick={() => void marking.save()}>Try again</Button>
-          ) : null}
+      <div className="mb-1 flex flex-wrap items-center justify-between tgap-x-4 tgap-y-2">
+        <Go to={{ name: "work", classId }} className={`-ms-[min(1rem,4vw)] ${QUIET_LINK}`}>
+          <ArrowLeft size={18} aria-hidden="true" className="rtl:-scale-x-100" />
+          Back to the class's work
+        </Go>
+        <span className="flex flex-wrap tgap-2">
+          <Go to={{ name: "work-board", classId, workId: work.id }} className={CONTROL_LINK}>
+            <PenLine size={18} aria-hidden="true" />
+            Open their board
+          </Go>
+          <Go to={{ name: "work-replay", classId, workId: work.id }} className={CONTROL_LINK}>
+            <History size={18} aria-hidden="true" />
+            Replay their work
+          </Go>
+        </span>
+      </div>
+      {/* The questions, and what is about all of them beside them, in sight all the way down. On a narrow screen that comes
+          after them, and the quiet mark has a column of its own, so it stays in sight and lies over nothing. */}
+      <div
+        className={`grid items-start tgap-4 lg:grid-cols-[minmax(0,1fr)_19rem] ${offered.mark ? "max-lg:grid-cols-[minmax(0,1fr)_auto]" : "max-lg:grid-cols-1"}`}
+      >
+        <div className="flex min-w-0 flex-col tgap-3">
+          {work.questions.map((q, i) => (
+            <section key={q.id} aria-label={`Question ${i + 1}`} className={`flex flex-col tgap-3 ${CARD}`}>
+              <div className="flex items-center gap-3">
+                <TypeIcon type={q.type} tile />
+                <h2 className="m-0 text-(length:--mc-text-base) leading-snug font-semibold">
+                  Question {i + 1}
+                  <span className="font-normal text-muted"> · {TYPE_NAMES[q.type]}</span>
+                </h2>
+              </div>
+              <QuestionContent set={set} id={q.id} name={`Question ${i + 1}`} theirs />
+              <NotCounted work={work} id={q.id} />
+              <div className="border-0 border-t border-solid border-line pt-3 empty:hidden">{part(q.id)}</div>
+            </section>
+          ))}
         </div>
-      ) : (
-        <p className="m-0">You can look at this work, not mark it.</p>
-      )}
-      <p role="status" className="m-0 font-bold">
-        {said}
-      </p>
-      {offered.sendBack ? (
-        <Button onClick={() => ask("back")} {...off}>
-          Send back to fix
-        </Button>
-      ) : null}
-      {offered.late ? (
-        <Button onClick={() => ask("late")} {...off}>
-          {offered.late === "count" ? "Count what came after the time" : "Stop counting what came late"}
-        </Button>
-      ) : null}
-      <Go to={{ name: "work", classId }}>Back to the class's work</Go>
+        {offered.mark ? (
+          <div className="sticky top-2 z-1 shrink-0 self-start lg:top-22 lg:col-start-2 lg:row-start-1 lg:me-2 lg:justify-self-end">
+            <SaveMark state={typedSaveMark(save.kind)} trouble={savedLine} />
+          </div>
+        ) : null}
+        <section
+          aria-label="The whole work"
+          className={`flex flex-col tgap-4 max-lg:col-start-1 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 ${CARD}`}
+        >
+          <div className="lg:pe-10">
+            <h2 className="m-0 text-(length:--mc-text-lg) leading-snug font-semibold">The whole work</h2>
+            <p className={`m-0 mt-0.5 text-muted ${WRAP}`}>{work.title}</p>
+          </div>
+          <ul
+            className="m-0 flex list-none flex-col gap-1 p-0 text-(length:--mc-text-sm) leading-snug"
+            aria-label="About this work"
+          >
+            {facts(work).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          {part(WHOLE)}
+          {offered.mark ? null : <p className="m-0 text-muted">You can look at this work, not mark it.</p>}
+          {offered.mark ? (
+            <div className="flex flex-wrap items-center tgap-x-3 tgap-y-2">
+              {/* Not read out at each save: SaveMark says when something is wrong, and when it is right again. */}
+              <p
+                role="status"
+                aria-live="off"
+                className={`m-0 text-(length:--mc-text-sm) leading-snug ${typedSaveMark(save.kind) === "unsaved" ? "font-medium text-danger" : "text-muted"}`}
+              >
+                {savedLine}
+              </p>
+              {save.kind === "signed_out" || save.kind === "refused" ? (
+                <Button onClick={() => void marking.save()}>Try again</Button>
+              ) : null}
+            </div>
+          ) : null}
+          <Said>{said}</Said>
+          {offered.sendBack ? (
+            <Button icon={<Undo2 size={18} />} onClick={() => ask("back")} {...off}>
+              Send back to fix
+            </Button>
+          ) : null}
+          {offered.late ? (
+            <Button icon={<Timer size={18} />} onClick={() => ask("late")} {...off}>
+              {offered.late === "count" ? "Count what came after the time" : "Stop counting what came late"}
+            </Button>
+          ) : null}
+        </section>
+      </div>
       {asking === "back" ? (
         <Confirm
           heading="Send it back to fix?"
@@ -277,15 +321,32 @@ function Marked({
       ) : null}
     </Screen>
   );
-  if (!offered.mark) return page;
-  // The quiet mark has a column of its own, so it stays on screen at any scroll and lies over nothing.
+}
+
+/** From one student's work to the next one's, in the order of the grid. What is typed is saved on the way (LeaveGuard). */
+function Others({ classId, work }: { classId: string; work: StaffWork }) {
+  const { data: round } = useLoad(`round:${work.id}`, () => loadRound(api, classId, work));
+  if (!round) return null;
+  const { at, all } = round;
+  const step = (by: -1 | 1, label: string, icon: ReactNode) => {
+    const to = all[at + by];
+    return to ? (
+      <Go to={{ name: "marking", classId, workId: to.workId }} className={CONTROL_LINK}>
+        {by < 0 ? icon : null}
+        <span className="sr-only">{label}: </span>
+        {to.name}
+        {by > 0 ? icon : null}
+      </Go>
+    ) : null;
+  };
   return (
-    <div className="flex items-start gap-(--mc-size-gap)">
-      <div className="min-w-0 flex-1">{page}</div>
-      <div className="sticky top-2 shrink-0">
-        <SaveMark state={typedSaveMark(save.kind)} trouble={savedLine} />
-      </div>
-    </div>
+    <nav aria-label="Students with this work" className="flex flex-wrap items-center tgap-2">
+      <span className="px-2 text-(length:--mc-text-sm) text-muted tabular-nums">
+        {at + 1} of {all.length}
+      </span>
+      {step(-1, "Student before", <ChevronLeft size={18} aria-hidden="true" className="rtl:-scale-x-100" />)}
+      {step(1, "Next student", <ChevronRight size={18} aria-hidden="true" className="rtl:-scale-x-100" />)}
+    </nav>
   );
 }
 

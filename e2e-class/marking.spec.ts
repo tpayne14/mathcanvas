@@ -112,7 +112,7 @@ test("marking one student's work by keyboard, the student reading it, and sendin
   await expect(about).toContainText("Mark now: 8 of 10 points.");
   const five = page.getByRole("region", { name: "Question 5" });
   await expect(five).toContainText("Their answer: 11");
-  await expect(five).toContainText("Check this again");
+  await expect(five).toContainText("Not right");
   // Nothing to press and nothing said until something is typed.
   await expect(button(page, "Save marks")).toHaveCount(0);
   const saved = page.getByRole("status").filter({ hasText: "All marks saved." });
@@ -163,6 +163,32 @@ test("marking one student's work by keyboard, the student reading it, and sendin
   await press(page, cell(page, "Ben K."));
   await expect(five.getByRole("textbox", { name: "Comment" })).toHaveValue("Count five twice.");
   await expect(five.getByRole("radio", { name: "Not yet" })).toBeChecked();
+});
+
+test("from one student's work to the next, in the order of the grid, with what was typed saved on the way", async ({
+  page,
+  people,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { made } = await setUp(page, browser, people);
+  await page.goto(`/class/${made.id}/work`);
+  await press(page, cell(page, "Ana R."));
+  const others = page.getByRole("navigation", { name: "Students with this work" });
+  await expect(others).toContainText("1 of 3");
+  await expect(others.getByRole("link")).toHaveCount(1);
+  const comment = page.getByRole("region", { name: "Question 1" }).getByRole("textbox", { name: "Comment" });
+  await type(page, comment, "Well done.");
+  await press(page, others.getByRole("link", { name: "Next student: Ben K." }));
+  await expect(heading(page, "Ben K.: Doubles")).toBeFocused();
+  await expect(others).toContainText("2 of 3");
+  await expect(comment).toHaveValue("");
+  await press(page, others.getByRole("link", { name: "Next student: Cleo M." }));
+  await expect(heading(page, "Cleo M.: Doubles")).toBeFocused();
+  await expect(others.getByRole("link")).toHaveCount(1);
+  await press(page, others.getByRole("link", { name: "Student before: Ben K." }));
+  await press(page, others.getByRole("link", { name: "Student before: Ana R." }));
+  await expect(comment).toHaveValue("Well done.");
 });
 
 test("with no internet the marks are held, the browser asks before leaving, and they go when it is back", async ({

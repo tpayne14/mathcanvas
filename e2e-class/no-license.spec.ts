@@ -67,7 +67,7 @@ test("the demo class: marks, the live wall and goals, nothing sent and nothing k
   await checkScreen(page, testInfo, "demo-work");
 
   // A mark is opened, marked, and held in the page.
-  await press(page, page.getByRole("table").getByRole("button").first());
+  await press(page, page.getByRole("table").getByRole("cell").getByRole("button").first());
   await marked(page, /Maximiliano-Alexander V\./);
   await type(page, page.getByLabel("Comment").first(), "Nice working.");
   await checkScreen(page, testInfo, "demo-marking");

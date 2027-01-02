@@ -45,7 +45,8 @@ function rowWidth(row: Element | null | undefined): number {
 }
 
 /**
- * Measures the bottom bar (`[data-corners]` with its two sides, and the dock in `[data-dock-column]`) and says where the
+ * Measures the bottom bar (`[data-corners]` with its two sides, and in `[data-dock-column]` the dock, or a replay's
+ * controls in its place, `[data-dock-controls]`, whose width doesn't depend on where they go) and says where the
  * dock goes. None of what is measured depends on the answer, so it cannot go back and forth.
  */
 export function useDockFit(bar: RefObject<HTMLElement | null>, redo: string): DockFit & DockRoom {
@@ -64,7 +65,9 @@ export function useDockFit(bar: RefObject<HTMLElement | null>, redo: string): Do
       const [left, right] = el.querySelector("[data-corners]")?.children ?? [];
       const nav = el.querySelector<HTMLElement>("[data-dock-column] nav");
       const tools = nav?.querySelector<HTMLElement>('[role="group"]');
-      const dock = nav?.offsetWidth && tools ? rowWidth(tools) + nav.offsetWidth - tools.offsetWidth : 0;
+      const own = el.querySelector<HTMLElement>("[data-dock-controls] > *");
+      const dock =
+        own?.offsetWidth || (nav?.offsetWidth && tools ? rowWidth(tools) + nav.offsetWidth - tools.offsetWidth : 0);
       const sides = [rowWidth(left), rowWidth(right)] as const;
       const place = dockFit(el.clientWidth, sides[0], dock, sides[1]);
       const spare = (margin: number, side: number) => Math.max(0, margin - side - GAP);
@@ -80,7 +83,10 @@ export function useDockFit(bar: RefObject<HTMLElement | null>, redo: string): Do
       frame = requestAnimationFrame(measure);
     };
     const sizes = new ResizeObserver(later);
-    for (const part of [el, ...el.querySelectorAll("[data-corners] > *, [data-corners] > * > *, nav, nav button")])
+    for (const part of [
+      el,
+      ...el.querySelectorAll("[data-corners] > *, [data-corners] > * > *, [data-dock-controls] > *, nav, nav button"),
+    ])
       sizes.observe(part);
     later();
     return () => {

@@ -476,19 +476,19 @@ The teacher's online boards, a file-manager-like area with its own save states.
 
 ## Batch 15: Marking, review and replay
 
-- [ ] **Batch 15 done** (all items ticked and its checks pass)
+- [x] **Batch 15 done** (all items ticked and its checks pass)
 
 Looking at and marking students' work.
 **Shared:** Batches 3, 13; the question card. **Depends on:** 11, 13.
 **Check:** e2e-class `marking`, `marks-layer`, `replay`, `student-feedback`; unit `class/logic/marking/*.test.ts`, `screens/marking/*.test.ts`.
 
-- [ ] **Marks grid (students × assignments, CSV)** · T, CM · class → Work · `marking/Grid.tsx` · Not started, Started, Handed in, Sent back, Late, offline, after the time, needs a look, no students, not given
-- [ ] **Marking page (one student's work: per question, points, comment, Done / Not yet)** · T, CM · grid → student · `marking/Marking.tsx` · could not open, "you can look, not mark". **Known issue, 31 Dec 2026:** "No mark ○ Done ○ Not yet": unclear which label each circle belongs to
-- [ ] **Whole-work mark and comment box** · T · · `Marking.tsx`
-- [ ] **Send back to fix / count late answers confirms** · T · · `Marking.tsx`
-- [ ] **Save mark indicator ("Saving…", "All marks saved")** · T · · `marking/SaveMark.tsx`
-- [ ] **Their board (review board with marks, stickers, notes)** · T, CM · "Open their board" `/work/:id/board` · `marking/ReviewBoard.tsx` · locked student work under, out of date, read-only, hint "marks"
-- [ ] **Replay their work (play, step, speed, slider)** · T, CM · `/replay` · `marking/Replay.tsx`, `logic/marking/replay.ts` · loading, cannot replay, view only
+- [x] **Marks grid (students × assignments, CSV)** · T, CM · class → Work · `marking/Grid.tsx` · Not started, Started, Handed in, Sent back, Late, offline, after the time, needs a look, no students, not given
+- [x] **Marking page (one student's work: per question, points, comment, Done / Not yet)** · T, CM · grid → student · `marking/Marking.tsx` · could not open, "you can look, not mark". Fixed: the known issue of 31 Dec 2026 ("No mark ○ Done ○ Not yet": unclear which label each circle belongs to); the student before and the next one
+- [x] **Whole-work mark and comment box** · T · · `Marking.tsx`
+- [x] **Send back to fix / count late answers confirms** · T · · `Marking.tsx`
+- [x] **Save mark indicator ("Saving…", "All marks saved")** · T · · `marking/SaveMark.tsx`
+- [x] **Their board (review board with marks, stickers, notes)** · T, CM · "Open their board" `/work/:id/board` · `marking/ReviewBoard.tsx` · locked student work under, out of date, read-only, hint "marks"
+- [x] **Replay their work (play, step, speed, slider)** · T, CM · `/replay` · `marking/Replay.tsx`, `logic/marking/replay.ts` · loading, cannot replay, view only
 
 ## Batch 16: Live class (teacher)
 

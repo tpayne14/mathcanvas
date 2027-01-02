@@ -56,7 +56,8 @@ function Kept({ board, classId, workId }: { board: Opened; classId: string; work
         <SaveNote board={board.sync} />
       </div>
     ),
-    warning: <SaveMark state={boardSaveMark(status)} trouble={null} />,
+    warning: null,
+    saved: <SaveMark state={boardSaveMark(status)} trouble={null} />,
     menuItems: [
       { label: "All boards", icon: <LayoutGrid size={20} />, onSelect: back },
       {

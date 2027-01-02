@@ -27,9 +27,9 @@ export function SaveMark({ state, trouble }: { state: SaveMarkState; trouble: st
         type="button"
         aria-label={words}
         data-save-mark={state}
-        className={`${BUTTON_BASE} min-h-(--mc-size-target-key) min-w-(--mc-size-target-key) shrink-0 border-transparent bg-bg ${state === "unsaved" ? "text-fg" : "text-muted"}`}
+        className={`${BUTTON_BASE} min-h-(--mc-size-target-key) min-w-(--mc-size-target-key) shrink-0 border-transparent bg-transparent ${state === "unsaved" ? "text-fg" : "text-muted"}`}
       >
-        <Icon size={20} aria-hidden="true" />
+        <Icon aria-hidden="true" className="size-(--mc-size-icon)" />
       </button>
     </Tooltip>
   );

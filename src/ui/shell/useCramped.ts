@@ -95,8 +95,8 @@ function measure(shell: HTMLElement, head: HTMLElement, foot: HTMLElement, panel
   shell.style.setProperty("--mc-panel-top", `${Math.ceil(headBottom + 0.25 * rem)}px`);
   shell.style.setProperty("--mc-panel-max", `${Math.floor(footTop - headBottom - 0.5 * rem)}px`);
   scrollTray(head, scrolled[0]);
-  // In the bottom tray the dock's first row shows first; the zoom and undo corners are a scroll up.
-  const dock = foot.querySelector("nav");
+  // In the bottom tray the dock's first row (or a replay's controls) shows first; the zoom and undo corners are a scroll up.
+  const dock = foot.querySelector("nav, [data-dock-controls]");
   if (was) scrollTray(foot, scrolled[1]);
   else if (dock)
     scrollTray(foot, foot.scrollTop + dock.getBoundingClientRect().top - foot.getBoundingClientRect().top - 4);

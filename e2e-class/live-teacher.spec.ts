@@ -52,7 +52,7 @@ const tile = (page: Page, name: string) =>
 const tileNames = (page: Page) =>
   page
     .getByRole("list", { name: "Student boards" })
-    .locator("li > div button span:first-child, li > div > span:first-child")
+    .locator("li > div > button > span:first-child, li > div > span:first-child:not([aria-hidden])")
     .allTextContents();
 
 async function openLiveTab(page: Page, classId: string) {

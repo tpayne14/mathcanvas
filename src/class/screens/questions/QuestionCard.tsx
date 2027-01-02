@@ -74,7 +74,7 @@ export function QuestionContent({
               Tries left: {Math.max(0, state.tries - (state.used[id] ?? 0))} of {state.tries}
             </p>
           ) : null}
-          <Verdict result={result} />
+          <Verdict result={result} theirs={theirs} />
         </>
       )}
     </div>
